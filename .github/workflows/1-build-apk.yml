@@ -1,0 +1,177 @@
+name: app-build
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "branch to build (default: the release branch, main)"
+        required: false
+        default: ""
+  schedule:
+    - cron: "*/15 * * * *"
+permissions:
+  contents: write
+concurrency:
+  group: app-build
+  cancel-in-progress: false
+env:
+  APP_REPO: hishamghazy-creator/gempire-mobile
+  RELEASE_BRANCH: main
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.head.outputs.sha }}
+      build: ${{ steps.head.outputs.build }}
+    steps:
+      - id: head
+        env:
+          APP_TOKEN: ${{ secrets.APP_REPO_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WANT_REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          ref="${WANT_REF:-$RELEASE_BRANCH}"
+          sha=$(curl -sf -H "Authorization: Bearer $APP_TOKEN" \
+            "https://api.github.com/repos/$APP_REPO/commits/$ref" | jq -r .sha)
+          last=$(curl -sf -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/state/last-built.txt" \
+            | jq -r '.content' | base64 -d 2>/dev/null || true)
+          echo "head of $ref is $sha, last built $last"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [ "$ref" = "$RELEASE_BRANCH" ] && [ "$sha" != "$last" ]; then
+            echo "build=yes" >> "$GITHUB_OUTPUT"
+          elif [ -n "$WANT_REF" ]; then
+            echo "build=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=no" >> "$GITHUB_OUTPUT"
+          fi
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      HAS_KEYSTORE: ${{ secrets.KEYSTORE_B64 != '' }}
+    outputs:
+      version: ${{ steps.stamp.outputs.version }}
+      code: ${{ steps.stamp.outputs.code }}
+      apk: ${{ steps.stamp.outputs.apk }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: hishamghazy-creator/gempire-mobile
+          ref: ${{ needs.check.outputs.sha }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: give gradle room to build (CI copy only, his repo keeps its own tuning)
+        run: |
+          set -eu
+          f=android/gradle.properties
+          sed -i 's#^org.gradle.jvmargs=.*#org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1536m -XX:ReservedCodeCacheSize=512m#' "$f"
+          sed -i 's#^kotlin.daemon.jvmargs=.*#kotlin.daemon.jvmargs=-Xmx2g#' "$f"
+          sed -i 's#^org.gradle.workers.max=.*#org.gradle.workers.max=4#' "$f"
+          sed -i 's#^kotlin.incremental=.*#kotlin.incremental=true#' "$f"
+          sed -i 's#^org.gradle.parallel=.*#org.gradle.parallel=true#' "$f"
+          grep -E 'jvmargs|workers|incremental|parallel' "$f"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+      - name: accept android licenses
+        run: yes | flutter doctor --android-licenses > /dev/null 2>&1 || true
+      - run: flutter pub get
+      - run: timeout 2700 flutter build apk --release --target-platform android-arm64 --verbose
+      - name: sign with the G-Empire release key
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -eu
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ks.jks"
+          cd build/app/outputs/flutter-apk
+          "$BT/zipalign" -p -f 4 app-release.apk aligned.apk
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/ks.jks" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS" \
+            --out signed.apk aligned.apk
+          "$BT/apksigner" verify --print-certs signed.apk | grep -i "SHA-256"
+          rm -f app-release.apk aligned.apk
+          mv signed.apk app-release.apk
+          rm -f "$RUNNER_TEMP/ks.jks"
+      - id: stamp
+        run: |
+          set -eu
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          BADGING=$("$BT/aapt2" dump badging "$APK" | head -1)
+          CODE=$(echo "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          NAME=$(echo "$BADGING" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          echo "version=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-release-${{ needs.check.outputs.sha }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+      - name: publish release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ needs.check.outputs.sha }}
+          VER: ${{ steps.stamp.outputs.version }}
+          CODE: ${{ steps.stamp.outputs.code }}
+          APK: ${{ steps.stamp.outputs.apk }}
+        run: |
+          set -eu
+          TAG="app-$VER-$CODE"
+          SUM=$(sha256sum "$APK" | cut -d' ' -f1)
+          SIZE=$(stat -c%s "$APK")
+          cat > manifest.json <<JSON
+          {"version_code": $CODE, "version_name": "$VER", "size_bytes": $SIZE, "sha256": "$SUM",
+           "apk_url": "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/app-release.apk",
+           "commit": "$SHA", "built_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+          JSON
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" manifest.json -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$APK" manifest.json -R "$GITHUB_REPOSITORY" --title "G-Empire app $VER ($CODE)" \
+              --notes "built from $APP_REPO@$SHA"
+          fi
+  record:
+    needs: [check, build]
+    if: needs.check.outputs.build == 'yes' && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          set -eu
+          body=$(printf '{"message":"record built commit %s","content":"%s","branch":"main"}' \
+            "$SHA" "$(printf '%s' "$SHA" | base64 -w0)")
+          existing=$(curl -sf -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/state/last-built.txt" || true)
+          if [ -n "$existing" ]; then
+            sha_file=$(printf '%s' "$existing" | jq -r .sha)
+            body=$(printf '{"message":"record built commit %s","content":"%s","branch":"main","sha":"%s"}' \
+              "$SHA" "$(printf '%s' "$SHA" | base64 -w0)" "$sha_file")
+          fi
+          curl -sf -X PUT -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/state/last-built.txt" \
+            -d "$body" > /dev/null
+          echo recorded
