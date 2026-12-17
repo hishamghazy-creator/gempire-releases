@@ -5,7 +5,10 @@
 /// conflict handling.
 library;
 
+export 'src/api.dart';
 export 'src/engine.dart';
 export 'src/models.dart';
+export 'src/nav_rail.dart';
+export 'src/policy.dart';
 export 'src/store.dart';
 export 'src/transport.dart';

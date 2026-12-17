@@ -9,8 +9,24 @@ import '../theme.dart';
 /// like a comment: saved here, sent when the line is back, and the person's
 /// own words stay visible if the server refuses it.
 class LeaveRequestPanel extends StatefulWidget {
-  const LeaveRequestPanel({super.key, required this.app});
+  const LeaveRequestPanel({
+    super.key,
+    required this.app,
+    this.submitLabel = Ar.send,
+    this.showRequests = true,
+  });
   final AppState app;
+
+  /// The page and the dialog say the same thing in different words on purpose:
+  /// the dialog's button is إرسال, the page's is his ابعت الطلب. The label is
+  /// passed in rather than read from a global so neither surface can change the
+  /// other's word by accident.
+  final String submitLabel;
+
+  /// The page puts the person's requests under its own heading, with an empty
+  /// state; the dialog draws them right under the form. One row rendering, two
+  /// arrangements.
+  final bool showRequests;
 
   @override
   State<LeaveRequestPanel> createState() => _LeaveRequestPanelState();
@@ -64,22 +80,24 @@ class _LeaveRequestPanelState extends State<LeaveRequestPanel> {
                 _end.clear();
                 _reason.clear();
               },
-              child: const Text(Ar.send),
+              child: Text(widget.submitLabel),
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        for (final r in requests) _LeaveRow(op: r),
-        // What the server says about them, including the decider's own words,
-        // so the person can read the answer offline.
-        for (final row in widget.app.leaves) _ServerLeave(row: row),
+        if (widget.showRequests) ...[
+          const SizedBox(height: 10),
+          for (final r in requests) LeaveRow(op: r),
+          // What the server says about them, including the decider's own words,
+          // so the person can read the answer offline.
+          for (final row in widget.app.leaves) ServerLeaveRow(row: row),
+        ],
       ],
     );
   }
 }
 
-class _LeaveRow extends StatelessWidget {
-  const _LeaveRow({required this.op});
+class LeaveRow extends StatelessWidget {
+  const LeaveRow({super.key, required this.op});
   final OutboxOp op;
 
   @override
@@ -128,8 +146,8 @@ class _LeaveRow extends StatelessWidget {
   }
 }
 
-class _ServerLeave extends StatelessWidget {
-  const _ServerLeave({required this.row});
+class ServerLeaveRow extends StatelessWidget {
+  const ServerLeaveRow({super.key, required this.row});
   final Map<String, dynamic> row;
 
   @override

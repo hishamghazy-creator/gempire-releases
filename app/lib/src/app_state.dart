@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -54,6 +55,18 @@ class AppState extends ChangeNotifier {
   final IdleLock idleLock = IdleLock();
 
   bool busy = false;
+
+  /// The rail the server sends for this person, kept in the local file so the
+  /// menu is there with no line. The web, the phone and the PC read the same
+  /// endpoint, so a menu item cannot exist on one and not another - but only if
+  /// each of them reads the server's copy rather than keeping a list.
+  NavRail navRail = NavRail.empty;
+
+  /// Which stages carry the two publish transitions, by position in the
+  /// workspace's stage template. Empty means nothing lifts and every move is
+  /// the Move button.
+  Map<int, BoardPublishStep> publishSteps = const {};
+
   bool online = false;
   String? error;
   String? notice;
@@ -210,6 +223,7 @@ class AppState extends ChangeNotifier {
     _engine = SyncEngine(store: store, transport: _makeTransport(server, token));
     locked = false;
     _refreshFromStore();
+    _readCachedNavigation();
     // If this run moved the database out of the old folder, say what actually
     // came across - after it is open, counted, not before. One line in
     // %LOCALAPPDATA%\G-Empire\ERP\migration.log, so a missing row is visible
@@ -537,6 +551,10 @@ class AppState extends ChangeNotifier {
       if (online) {
         await engine.sync();
         lastSync = DateTime.now();
+        // The rail and the stage template are not part of the sync feed: they
+        // are fetched and cached here, so a PC that loses its line keeps the
+        // menu and the publish rule it last saw.
+        unawaited(refreshNavigation());
       }
     } on SyncAuthException {
       // The session is dead, so the file must not stay open behind the gate.
@@ -548,6 +566,56 @@ class AppState extends ChangeNotifier {
       busy = false;
       _refreshFromStore();
       notifyListeners();
+    }
+  }
+
+  /// The rail and the stage template as they were last seen on this PC.
+  void _readCachedNavigation() {
+    navRail = NavRail.decode(_store?.meta('nav_rail'));
+    publishSteps = _stepsFromCachedTemplate(_store?.meta('stage_template'));
+  }
+
+  static Map<int, BoardPublishStep> _stepsFromCachedTemplate(String? json) {
+    if (json == null || json.isEmpty) return const {};
+    try {
+      final raw = jsonDecode(json);
+      if (raw is! List) return const {};
+      final template = <StageTemplateEntry>[];
+      for (final entry in raw) {
+        final parsed = StageTemplateEntry.fromJson(entry);
+        if (parsed != null) template.add(parsed);
+      }
+      return publishStepsFromTemplate(template);
+    } on FormatException {
+      return const {};
+    }
+  }
+
+  /// Fetches the rail for this person and the workspace's stage template, and
+  /// keeps both in the local file. Never throws: a rail that cannot be fetched
+  /// leaves the last one in place, which is the whole point of keeping it.
+  Future<void> refreshNavigation() async {
+    final base = server;
+    final token = await secure.token;
+    if (base == null || base.isEmpty || token == null) return;
+    final api = HttpApiTransport(baseUrl: base, sessionToken: token);
+    try {
+      final nav = await api.send(const ApiRequest.get('/internal/workspace/nav'));
+      if (nav.ok) {
+        final rail = NavRail.fromJson(nav.json);
+        if (!rail.isEmpty) {
+          navRail = rail;
+          _store?.setMeta('nav_rail', rail.encode());
+        }
+      }
+      final template = await api.send(const ApiRequest.get('/production-board/template'));
+      if (template.ok && template.json is List) {
+        _store?.setMeta('stage_template', jsonEncode(template.json));
+        publishSteps = _stepsFromCachedTemplate(jsonEncode(template.json));
+      }
+      notifyListeners();
+    } on Object {
+      // Offline, or a server that does not answer: keep what is cached.
     }
   }
 

@@ -26,6 +26,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
+import 'data_location.dart';
+
 /// Where the channel pointer lives.
 ///
 /// A release asset, so it is a plain file that can be edited from Cairo without
@@ -290,10 +292,9 @@ class Updater {
   /// `%LOCALAPPDATA%\G-EMPIRE\updates`, beside the app folder the updater
   /// replaces, so a package is never inside the folder being swapped.
   static Future<Directory> defaultUpdatesDirectory() async {
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    final root = (localAppData != null && localAppData.isNotEmpty)
-        ? Directory('$localAppData\\G-EMPIRE')
-        : Directory('${Directory.systemTemp.path}/G-EMPIRE');
+    // Same root as the heartbeat and the database: %LOCALAPPDATA%\G-Empire\ERP.
+    // Never derived from the exe's folder - see data_location.dart.
+    final root = await erpStateDirectory();
     final updates = Directory('${root.path}${Platform.pathSeparator}updates');
     if (!await updates.exists()) await updates.create(recursive: true);
     return updates;
@@ -304,11 +305,8 @@ class Updater {
   /// like that teaches the person to ignore the strip, which is worse than
   /// having none.
   static Future<File> defaultRolledBackFile() async {
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    final root = (localAppData != null && localAppData.isNotEmpty)
-        ? '$localAppData\\G-EMPIRE'
-        : '${Directory.systemTemp.path}/G-EMPIRE';
-    return File('$root${Platform.pathSeparator}rolled-back-versions.txt');
+    final root = await erpStateDirectory();
+    return File('${root.path}${Platform.pathSeparator}rolled-back-versions.txt');
   }
 
   /// The entries as written. Older builds recorded only the release

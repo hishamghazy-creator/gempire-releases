@@ -298,6 +298,23 @@ void main() {
     reopened.close();
   });
 
+  // A file that belongs to someone else must not arrive as a bare StateError:
+  // that reaches the generic error path and the person gets an English sentence
+  // in a snackbar instead of the panel that tells them what to do.
+  test('a file that belongs to another account is refused as a local-file exception', () async {
+    final a = LocalStore.openForAccount(directory: tmp.path, userId: 9);
+    a.setMeta('note', 'mine');
+    a.close();
+    // How a PC gets into this state: a restored backup, or a file copied from
+    // another machine, sitting at this account's path.
+    File(LocalStore.accountPath(tmp.path, 9)).copySync(LocalStore.accountPath(tmp.path, 10));
+
+    expect(
+      () => LocalStore.openForAccount(directory: tmp.path, userId: 10),
+      throwsA(isA<WrongAccountFileException>()),
+    );
+  });
+
   test('signing out keeps the outbox: unsent work is not thrown away', () async {
     final server = FakeServer();
     final engine = newEngine(server);

@@ -5,6 +5,7 @@ import '../app_state.dart';
 import '../secure_store.dart';
 import '../strings.dart';
 import '../theme.dart';
+import '../widgets/file_blocked_frame.dart';
 
 /// The PIN is what opens the encrypted local database on this PC. It is not
 /// the account password: it protects the copy on this machine, which is what
@@ -81,6 +82,7 @@ class _PinGateScreenState extends State<PinGateScreen> {
     if (blocked is SchemaTooNewException ||
         blocked is SchemaMismatchException ||
         blocked is StoreKeyException ||
+        blocked is WrongAccountFileException ||
         blocked is LegacyPinRecordException) {
       return _FileBlockedPanel(app: widget.app, failure: blocked!, screen: widget);
     }
@@ -160,122 +162,101 @@ class _FileBlockedPanel extends StatelessWidget {
     // construction a wrong PIN never gets this far, and the file cannot say
     // whether it belongs to another account or is damaged, so the copy says
     // both and claims neither.
-    final keyMismatch = failure is StoreKeyException;
+    // A file that belongs to another account on this PC is the same shape of
+    // problem as a key that will not open it: the data is intact, this login
+    // is not the one that owns it, and the way out is to sign in as that
+    // person or start fresh here.
+    final keyMismatch = failure is StoreKeyException || failure is WrongAccountFileException;
     // An earlier build's PIN record is still on this PC: the data is there and
     // this build cannot open it.
     final legacy = failure is LegacyPinRecordException;
-    return Scaffold(
-      backgroundColor: ErpTheme.bg,
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Card(
-            color: ErpTheme.card,
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.lock_outline, size: 20, color: ErpTheme.gold),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(Ar.fileBlockedTitle,
-                            style: const TextStyle(color: ErpTheme.gold, fontSize: 17, fontWeight: FontWeight.w700)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    tooNew != null
-                        ? Ar.fileNewerBody
-                        : mismatch != null
-                            ? Ar.fileMismatchBody
-                            : legacy
-                                ? Ar.fileLegacyBody
-                                : Ar.fileKeyBody,
-                    style: const TextStyle(color: ErpTheme.text, fontSize: 13.5, height: 1.6),
-                  ),
-                  const SizedBox(height: 10),
-                  // The one sentence that must not be missed or softened.
-                  Text(Ar.fileNothingChanged,
-                      style: const TextStyle(color: ErpTheme.green, fontSize: 13, height: 1.6)),
-                  const SizedBox(height: 16),
-                  if (tooNew != null) ...[
-                    _Number(label: Ar.fileVersionsLabel, value: '${tooNew.fileVersion}'),
-                    const SizedBox(height: 6),
-                    _Number(label: Ar.fileBuildLabel, value: '${tooNew.buildVersion}'),
-                  ],
-                  if (mismatch != null) ...[
-                    _Number(label: Ar.fileTableLabel, value: mismatch.table),
-                    const SizedBox(height: 6),
-                    _Number(label: Ar.fileMissingLabel, value: mismatch.missing.join(' · ')),
-                  ],
-                  const SizedBox(height: 16),
-                  Text(legacy
-                      ? Ar.fileLegacyAdvice
-                      : keyMismatch
-                          ? Ar.fileKeyAdvice
-                          : Ar.fileAdvice,
-                      style: const TextStyle(color: ErpTheme.dim, fontSize: 12.5, height: 1.6)),
-                  const SizedBox(height: 18),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      // Updating the program is a way out of a version
-                      // mismatch only. For a file this key cannot open, and for
-                      // a PC still carrying the earlier build's record, it is
-                      // not the answer, so it is not offered there.
-                      if (!keyMismatch && !legacy)
-                        ElevatedButton(
-                          onPressed: screen.onUpdateProgram ?? () => _say(context, Ar.fileUpdateHint),
-                          child: const Text(Ar.updateProgram),
-                        ),
-                      keyMismatch || legacy
-                          ? ElevatedButton(
-                              onPressed: screen.onTellAdministrator ?? () => _say(context, Ar.fileAdminHint),
-                              child: const Text(Ar.tellAdmin),
-                            )
-                          : OutlinedButton(
-                              onPressed: screen.onTellAdministrator ?? () => _say(context, Ar.fileAdminHint),
-                              child: const Text(Ar.tellAdmin),
-                            ),
-                      // The updater's rollback skip list can leave the newer
-                      // build installed but not offered; that is the one case
-                      // where opening it anyway is the right way out.
-                      if (screen.onInstallAnyway != null)
-                        TextButton(onPressed: screen.onInstallAnyway, child: const Text(Ar.installAnyway)),
-                    ],
-                  ),
-                  if (app.error != null) ...[
-                    const SizedBox(height: 10),
-                    Text(arAppMessage(app.error),
-                        style: const TextStyle(color: ErpTheme.red, fontSize: 12.5, height: 1.6)),
-                  ],
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton(
-                      onPressed: app.busy ? null : () => _startFresh(context),
-                      child: const Text(Ar.startFresh, style: TextStyle(color: ErpTheme.gold, fontSize: 12.5)),
-                    ),
-                  ),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton(
-                      onPressed: app.busy ? null : () => app.signOut(),
-                      child: const Text(Ar.signOut, style: TextStyle(color: ErpTheme.dim, fontSize: 12)),
-                    ),
-                  ),
-                ],
+    return FileBlockedFrame(
+      title: Ar.fileBlockedTitle,
+      children: [
+        const SizedBox(height: 14),
+        Text(
+          tooNew != null
+              ? Ar.fileNewerBody
+              : mismatch != null
+                  ? Ar.fileMismatchBody
+                  : legacy
+                      ? Ar.fileLegacyBody
+                      : Ar.fileKeyBody,
+          style: const TextStyle(color: ErpTheme.text, fontSize: 13.5, height: 1.6),
+        ),
+        const SizedBox(height: 10),
+        // The one sentence that must not be missed or softened.
+        Text(Ar.fileNothingChanged,
+            style: const TextStyle(color: ErpTheme.green, fontSize: 13, height: 1.6)),
+        const SizedBox(height: 16),
+        if (tooNew != null) ...[
+          _Number(label: Ar.fileVersionsLabel, value: '${tooNew.fileVersion}'),
+          const SizedBox(height: 6),
+          _Number(label: Ar.fileBuildLabel, value: '${tooNew.buildVersion}'),
+        ],
+        if (mismatch != null) ...[
+          _Number(label: Ar.fileTableLabel, value: mismatch.table),
+          const SizedBox(height: 6),
+          _Number(label: Ar.fileMissingLabel, value: mismatch.missing.join(' · ')),
+        ],
+        const SizedBox(height: 16),
+        Text(legacy
+            ? Ar.fileLegacyAdvice
+            : keyMismatch
+                ? Ar.fileKeyAdvice
+                : Ar.fileAdvice,
+            style: const TextStyle(color: ErpTheme.dim, fontSize: 12.5, height: 1.6)),
+        const SizedBox(height: 18),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            // Updating the program is a way out of a version
+            // mismatch only. For a file this key cannot open, and for
+            // a PC still carrying the earlier build's record, it is
+            // not the answer, so it is not offered there.
+            if (!keyMismatch && !legacy)
+              ElevatedButton(
+                onPressed: screen.onUpdateProgram ?? () => _say(context, Ar.fileUpdateHint),
+                child: const Text(Ar.updateProgram),
               ),
-            ),
+            keyMismatch || legacy
+                ? ElevatedButton(
+                    onPressed: screen.onTellAdministrator ?? () => _say(context, Ar.fileAdminHint),
+                    child: const Text(Ar.tellAdmin),
+                  )
+                : OutlinedButton(
+                    onPressed: screen.onTellAdministrator ?? () => _say(context, Ar.fileAdminHint),
+                    child: const Text(Ar.tellAdmin),
+                  ),
+            // The updater's rollback skip list can leave the newer
+            // build installed but not offered; that is the one case
+            // where opening it anyway is the right way out.
+            if (screen.onInstallAnyway != null)
+              TextButton(onPressed: screen.onInstallAnyway, child: const Text(Ar.installAnyway)),
+          ],
+        ),
+        if (app.error != null) ...[
+          const SizedBox(height: 10),
+          Text(arAppMessage(app.error),
+              style: const TextStyle(color: ErpTheme.red, fontSize: 12.5, height: 1.6)),
+        ],
+        const SizedBox(height: 4),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: app.busy ? null : () => _startFresh(context),
+            child: const Text(Ar.startFresh, style: TextStyle(color: ErpTheme.gold, fontSize: 12.5)),
           ),
         ),
-      ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: app.busy ? null : () => app.signOut(),
+            child: const Text(Ar.signOut, style: TextStyle(color: ErpTheme.dim, fontSize: 12)),
+          ),
+        ),
+      ],
     );
   }
 
