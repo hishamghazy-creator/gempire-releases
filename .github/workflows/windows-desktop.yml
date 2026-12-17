@@ -207,6 +207,43 @@ jobs:
           Get-ChildItem $release | Sort-Object Name | Select-Object Name, Length |
             Format-Table -AutoSize | Out-String | Write-Host
 
+      # The number has to be inside the build, not only on the file name. Two
+      # independent paths carry it from that one pubspec line: the Flutter tool
+      # hands it to CMake, which stamps the exe, and the build command above
+      # passes it to the Dart code as GEMPIRE_VERSION. Delete that --dart-define
+      # and the exe still looks right while the app believes it is 0.0.0 and
+      # offers the same update for ever. So both are checked against pubspec.
+      # The setup's own number is asserted after it is installed, below.
+      - name: The build must know the version it was built as
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $want = '${{ steps.version.outputs.full }}'
+          $quad = '${{ steps.version.outputs.semver }}.${{ steps.version.outputs.build }}'
+          $release = 'build\windows\x64\runner\Release'
+          $exe = Join-Path $release 'gempire_desktop.exe'
+
+          $stamp = (Get-Item $exe).VersionInfo.FileVersion
+          Write-Host "exe FileVersion:      $stamp   (pubspec says $want, so $quad)"
+          if ($stamp -ne $quad) {
+            throw "the exe is stamped '$stamp' but this build is '$want'. The version never reached CMake, so the app will report the wrong number and offer an update it already has."
+          }
+
+          # The Dart side: the compiled-in GEMPIRE_VERSION. Looked for anywhere
+          # in the bundle rather than only in data\app.so, because a future
+          # Flutter may move the string without changing what it means.
+          $needle = $want
+          $found = $null
+          $files = @(Get-ChildItem $release -Recurse -File | Where-Object { $_.Length -lt 200MB })
+          foreach ($f in $files) {
+            $text = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($f.FullName))
+            if ($text.Contains($needle)) { $found = $f.FullName; break }
+          }
+          if (-not $found) {
+            throw "the string '$needle' is nowhere in the build, so the app does not know its own version. The build ran without --dart-define=GEMPIRE_VERSION=$want."
+          }
+          Write-Host "compiled-in version:  $needle   (found in $found)"
+
       - name: Nothing may need an OpenSSL DLL at run time
         shell: pwsh
         run: |
@@ -292,6 +329,9 @@ jobs:
           if (-not (Test-Path $key)) { throw 'there is no Add or Remove Programs entry' }
           $first = (Get-ItemProperty $key).DisplayVersion
           Write-Host "installed version reported to Windows: $first"
+          if ($first -ne '${{ steps.version.outputs.full }}') {
+            throw "Add or Remove Programs shows '$first' but this build is '${{ steps.version.outputs.full }}', so the setup was compiled without /DAppVersion."
+          }
 
           # Pretend the person has been working: a database where the app keeps it.
           New-Item -ItemType Directory -Force -Path $data | Out-Null
