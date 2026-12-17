@@ -263,3 +263,27 @@ A person on a fresh PC should unpack the zip and run the exe from the folder it
 creates. The supported install (shortcuts, self-updates) is `install.cmd` from
 the separate install-scripts zip, which downloads whatever the update channel
 publishes; it does not install a zip someone was handed by hand.
+
+## The setup, and the one number that must never change
+
+Releases are shipped as one setup exe built with Inno Setup on the Windows
+runner (`choco install innosetup`, then `ISCC.exe /DAppVersion=<version>
+windows\installer\gempire.iss`). It is a per-user install:
+
+- into `%LOCALAPPDATA%\Programs\G-Empire ERP`, so there is no UAC prompt and no
+  administrator on the office PC;
+- with a desktop icon (ticked the first time only), a Start menu entry, and an
+  entry in Add or Remove Programs that uninstalls like any other program;
+- the database is **not** installed and **not** removed: it lives in
+  `%LOCALAPPDATA%\G-Empire\ERP\data` and the uninstaller asks, in Arabic and
+  English, before deleting it. A silent uninstall keeps it, always.
+
+**AppId `{8B1F0E52-3C4A-4E7B-9F2D-6A1C5E8D4B37}` is immutable.** It is what
+makes an upgrade replace the installed copy instead of adding a second one
+beside it. Changing it is the one mistake that would leave two programs on a
+person's machine with the same name, and it cannot be undone from our side.
+
+The workflow proves the three things a person would notice, on every build:
+install, install again over the top (one entry in Add or Remove Programs, the
+version follows), then uninstall with a database file planted beforehand and
+check the file is still there afterwards.

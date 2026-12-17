@@ -27,8 +27,12 @@ process can load, and on Windows the only copy lives inside the built app
 bundle, so they run on the development machine (13 app tests, 11 engine tests,
 all passing there). This job's job is to produce the exe.
 
-The built app lands in `app/build/windows/x64/runner/Release/`, and the
-workflow uploads that folder zipped as the `gempire-desktop-windows` artifact.
+The built app lands in `app/build/windows/x64/runner/Release/`. The workflow
+then builds the setup people actually install (`windows/installer/gempire.iss`,
+Inno Setup, per-user, no administrator), proves on the runner that it installs,
+upgrades and uninstalls without losing the database, and uploads the setup as
+the `gempire-desktop-windows` artifact alongside a zip of the same folder for
+anyone who needs to look inside a build.
 
 ## What the app is
 

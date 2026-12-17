@@ -13,9 +13,9 @@ existing; each says which.
    build                    GitHub release                     office PC
    -----                    --------------                     ---------
    workflow (publish)  -->  desktop-v1.3.137/                  app starts
-                            gempire-desktop-1.3.137-12-...zip  -> reads latest.json
+                            G-Empire-ERP-Setup-1.3.137-12.exe -> reads latest.json
                             desktop-latest/latest.json  ---->  compares
-                                                               -> downloads zip
+                                                               -> downloads the setup
                                                                -> checks sha256
                                                                -> updater.ps1
                                                                -> app restarts
@@ -23,9 +23,9 @@ existing; each says which.
 
 Two releases in `hishamghazy-creator/gempire-releases`:
 
-* `desktop-v<version>` holds the zip for that version and never changes after
-  it is published. This is what a rollback or a reinstall fetches.
-* `desktop-latest` holds `latest.json` and the install scripts, and both are
+* `desktop-v<version>` holds the setup exe for that version and never changes
+  after it is published. This is what a rollback or a reinstall fetches.
+* `desktop-latest` holds `latest.json` and nothing else worth installing; it is
   overwritten on every release. It is the pointer, and the only URL the app has
   to know.
 
@@ -56,8 +56,8 @@ go. One Android release would take the desktop channel down with it.
   "version": "1.3.137",
   "build": 12,
   "display": "1.3.137 (12)",
-  "file": "gempire-desktop-1.3.137-12-windows-x64.zip",
-  "url": "https://github.com/hishamghazy-creator/gempire-releases/releases/download/desktop-v1.3.137/gempire-desktop-1.3.137-12-windows-x64.zip",
+  "file": "G-Empire-ERP-Setup-1.3.137-12.exe",
+  "url": "https://github.com/hishamghazy-creator/gempire-releases/releases/download/desktop-v1.3.137/G-Empire-ERP-Setup-1.3.137-12.exe",
   "sha256": "…",
   "size": 41234567,
   "min_supported": "1.0.0",
@@ -92,8 +92,8 @@ work:
 5. If a newer version is offered, show it the way the Android app does: the
    version, what changed, and an update button with a Windows-style progress
    bar, plus a cancel. He asked for exactly that on the Android app.
-6. Download to `%TEMP%`, check the SHA-256 against the manifest, then hand the
-   zip to the updater and exit.
+6. Download the setup into `%LOCALAPPDATA%\G-Empire\ERP\updates`, check its
+   size and SHA-256 against the manifest, then hand it to the updater and exit.
 
 Two guards, both from bugs that already happened on the Android app:
 
@@ -144,7 +144,7 @@ Handing over, with no console window (see below):
 final root = Directory('${Platform.environment['LOCALAPPDATA']}\\G-EMPIRE');
 await Process.start(
   'wscript.exe',
-  ['//nologo', '${root.path}\\updater.vbs', zipPath, Platform.resolvedExecutable],
+  ['//nologo', '${root.path}\\updater.vbs', setupPath, Platform.resolvedExecutable],
   mode: ProcessStartMode.detached,
 );
 exit(0);
@@ -173,23 +173,30 @@ Why it is laid out like this:
 * **Per user, no administrator.** Everything is under `%LOCALAPPDATA%`, so an
   update needs no UAC prompt. An office PC where staff cannot approve an
   elevation prompt would otherwise never update.
-* **The updater lives outside the folder it replaces.** A process cannot
-  overwrite the files it is running from, and Windows locks the exe and every
-  loaded DLL. `updater.ps1` waits for `gempire_desktop` to be gone (up to two
-  minutes), backs up `app` to `app.previous`, unpacks the zip into `app.new`,
-  copies it over `app`, and starts the new exe.
+* **The updater is a separate process, and the setup is what replaces the
+  program.** A process cannot overwrite the files it is running from, and
+  Windows locks the exe and every loaded DLL. `updater.ps1` waits for
+  `gempire_desktop` to be gone (up to two minutes), keeps the setup that
+  installed the running version as `previous-setup.exe`, then runs the new
+  setup silently. Inno replaces the program in place, writes its own uninstall
+  record and creates the shortcuts, so there is no folder for us to swap and no
+  half-replaced build to leave behind. The database is outside the program
+  folder and is never part of either step.
 * **No black window.** He objected to console windows on the Android app's
   Windows sibling, and a `cmd` flash on every update is exactly that. The app
   starts `wscript.exe updater.vbs`, which starts PowerShell with
   `-WindowStyle Hidden`. Nothing is shown. `install.cmd` and `rollback.cmd` do
   show a console on purpose: a person runs those.
-* **No mark-of-the-web.** The app writes the zip itself, so Windows does not tag
-  it as downloaded, and `Unblock-File` is called on every exe and DLL after
-  unpacking anyway. A zip a person downloads in a browser would get the tag, and
-  with an unsigned exe that means "Windows protected your PC" for every user on
-  the PC.
-* **Data is not in `app`.** The SQLCipher database lives in the app-support
-  folder `path_provider` hands the app, so replacing `app` cannot lose a queued
+* **No mark-of-the-web on an update.** The app downloads the setup itself and
+  writes the bytes, so Windows does not tag the file as downloaded, and
+  `Unblock-File` runs on it anyway before it is started. The first manual
+  install is different: a setup downloaded in a browser does get the tag, and an
+  unsigned exe means "Windows protected your PC" once. That is a real cost of
+  shipping unsigned, and it belongs in a conversation with him, not in a note
+  telling people to click past security prompts.
+* **Data is not in `app`.** The SQLCipher database lives in
+  `%LOCALAPPDATA%\G-Empire\ERP\data`, so replacing the program cannot lose a
+  queued
   write.
 
 ## Rollback, three ways
@@ -214,8 +221,8 @@ Why it is laid out like this:
    watchdog cannot see that at all, which is the whole reason for the file.
 2. **By hand, when the new build starts but is worse.**
    `%LOCALAPPDATA%\G-EMPIRE\rollback.cmd`, or a shortcut to it in the Start
-   menu. It swaps `app.previous` back and restarts. One previous version is kept,
-   so a rollback is always one step.
+   menu. It installs `previous-setup.exe` silently and restarts. One previous
+   version is kept, so a rollback is always one step.
 3. **By the channel, when a version must not run at all.** Put the version in
    `revoked` in `latest.json`. Every client that reaches the channel is told its
    version is withdrawn and is offered the current one. This is the lever to pull
