@@ -19,8 +19,14 @@
 ; touch the database; the uninstaller asks, and the answer is "keep" unless the
 ; person ticks the box.
 
+; A build that does not say which version it is must not produce a setup at
+; all. The 0.0.0 default this replaces shipped silently: the setup installed,
+; Windows showed 0.0.0 in Add or Remove Programs, and the app underneath
+; believed it was 0.0.0 too, so it offered the same update for ever. The
+; workflow always passes /DAppVersion; a person running ISCC by hand gets this
+; message instead of a plausible-looking wrong setup.
 #ifndef AppVersion
-  #define AppVersion "0.0.0"
+  #error AppVersion is not set. Build with: ISCC.exe /DAppVersion=<version from app/pubspec.yaml> windows\installer\gempire.iss
 #endif
 
 ; The file name cannot carry the '+' of the build counter without turning into

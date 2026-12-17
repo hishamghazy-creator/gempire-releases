@@ -60,16 +60,23 @@ IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
 // Version
 //
 
+// The numbers below come from app/pubspec.yaml: the Flutter tool reads that one
+// line and passes it to CMake, and runner/CMakeLists.txt turns it into these
+// defines. The fallbacks are kept because the resource compiler has no way to
+// fail on purpose, but they are now zeros rather than 1.0.0, and the build step
+// "The build must know the version it was built as" fails the run if it ever
+// sees them. A plausible-looking 1.0.0.0 was the wrong thing to fall back to:
+// it is a version number somebody might believe.
 #if defined(FLUTTER_VERSION_MAJOR) && defined(FLUTTER_VERSION_MINOR) && defined(FLUTTER_VERSION_PATCH) && defined(FLUTTER_VERSION_BUILD)
 #define VERSION_AS_NUMBER FLUTTER_VERSION_MAJOR,FLUTTER_VERSION_MINOR,FLUTTER_VERSION_PATCH,FLUTTER_VERSION_BUILD
 #else
-#define VERSION_AS_NUMBER 1,0,0,0
+#define VERSION_AS_NUMBER 0,0,0,0
 #endif
 
 #if defined(FLUTTER_VERSION)
 #define VERSION_AS_STRING FLUTTER_VERSION
 #else
-#define VERSION_AS_STRING "1.0.0"
+#define VERSION_AS_STRING "0.0.0"
 #endif
 
 VS_VERSION_INFO VERSIONINFO
