@@ -109,46 +109,76 @@ void main() {
     });
   });
 
-  group('publish steps', () {
-    List<StageTemplateEntry> template(List<String> names) => [
-          for (var i = 0; i < names.length; i++)
-            StageTemplateEntry(templateStageId: 100 + i, number: i + 1, name: names[i]),
-        ];
 
-    test('the last three columns are the publish steps, in order', () {
-      final steps = publishStepsFromTemplate(
-          template(['Content', 'Media Production', 'Design', 'Review', 'Ready to Publish', 'Published']));
-      expect(steps[103], BoardPublishStep.review);
-      expect(steps[104], BoardPublishStep.readyToPublish);
-      expect(steps[105], BoardPublishStep.published);
-      expect(steps.containsKey(100), isFalse, reason: 'Content never lifts');
+  group('publish roles', () {
+    // The live template, as the server sends it.
+    final live = stageTemplateFrom({
+      'stages': [
+        {'template_stage_id': 1, 'stage_number': 1, 'stage_name': 'كونتنت', 'stage_name_en': 'Content', 'role': 'work'},
+        {'template_stage_id': 2, 'stage_number': 2, 'stage_name': 'ميديا برودكشن', 'stage_name_en': 'Media Production', 'role': 'work'},
+        {'template_stage_id': 3, 'stage_number': 3, 'stage_name': 'تصميم', 'stage_name_en': 'Design', 'role': 'work'},
+        {'template_stage_id': 4, 'stage_number': 4, 'stage_name': 'مراجعة', 'stage_name_en': 'Review', 'role': 'review'},
+        {'template_stage_id': 5, 'stage_number': 5, 'stage_name': 'جاهز للنشر', 'stage_name_en': 'Ready to Publish', 'role': 'publishing'},
+      ],
+      'is_management': true,
     });
 
-    test('a custom column called Review does not get drag', () {
-      // Six columns, the word "Review" appears twice: the roles are positions.
-      final steps = publishStepsFromTemplate(
-          template(['Content', 'Review', 'Design', 'Review', 'Ready to Publish', 'Published']));
-      expect(steps.containsKey(101), isFalse);
-      expect(steps[103], BoardPublishStep.review);
+    List<StageTemplateEntry> withRoles(List<String?> roles) => [
+      for (var i = 0; i < roles.length; i++)
+        StageTemplateEntry(
+          templateStageId: 100 + i,
+          number: i + 1,
+          name: 'row $i',
+          role: roles[i],
+        ),
+    ];
+
+    test('the live template maps review and publishing, and nothing else', () {
+      expect(live.map((e) => e.role), ['work', 'work', 'work', 'review', 'publishing']);
+      final steps = publishStepsFromRoles(live);
+      expect(steps, {4: BoardPublishStep.review, 5: BoardPublishStep.readyToPublish});
+      expect(steps.containsKey(3), isFalse, reason: 'design is work, not review');
+      expect(steps.values, isNot(contains(BoardPublishStep.published)));
     });
 
-    test('fewer than four columns means nothing lifts', () {
-      expect(publishStepsFromTemplate(template(['Content', 'Review', 'Published'])), isEmpty);
-      expect(publishStepsFromTemplate(const []), isEmpty);
+    test('a bare list parses the same as the wrapped body', () {
+      final bare = stageTemplateFrom([
+        {'template_stage_id': 5, 'stage_number': 5, 'stage_name': 'جاهز للنشر', 'role': 'publishing'},
+        {'template_stage_id': 4, 'stage_number': 4, 'stage_name': 'مراجعة', 'role': 'review'},
+      ]);
+      expect(bare.map((e) => e.templateStageId), [4, 5], reason: 'sorted by number');
+      expect(publishStepsFromRoles(bare), {4: BoardPublishStep.review, 5: BoardPublishStep.readyToPublish});
     });
 
-    test('the order comes from the numbers, not the array', () {
-      final shuffled = [
-        StageTemplateEntry(templateStageId: 5, number: 6, name: 'Published'),
-        StageTemplateEntry(templateStageId: 1, number: 1, name: 'Content'),
-        StageTemplateEntry(templateStageId: 4, number: 4, name: 'Review'),
-        StageTemplateEntry(templateStageId: 2, number: 2, name: 'Media'),
-        StageTemplateEntry(templateStageId: 6, number: 5, name: 'Ready'),
-      ];
-      final steps = publishStepsFromTemplate(shuffled);
-      expect(steps[4], BoardPublishStep.review);
-      expect(steps[6], BoardPublishStep.readyToPublish);
-      expect(steps[5], BoardPublishStep.published);
+    test('a missing role refuses the whole template', () {
+      expect(publishStepsFromRoles(withRoles(['work', 'review', 'publishing', null])), isEmpty);
+      expect(publishStepsFromRoles(withRoles([null, 'review', 'publishing'])), isEmpty);
+    });
+
+    test('a role this build has never seen refuses the whole template', () {
+      for (final unknown in ['publish', 'approver', 'Review', 'REVIEW', ' work']) {
+        expect(
+          publishStepsFromRoles(withRoles(['work', 'review', 'publishing', unknown])),
+          isEmpty,
+          reason: 'role "$unknown" is not one of the three',
+        );
+      }
+    });
+
+    test('no review row, two review rows, or no publishing row refuses', () {
+      expect(publishStepsFromRoles(withRoles(['work', 'work'])), isEmpty);
+      expect(publishStepsFromRoles(withRoles(['review', 'review', 'publishing'])), isEmpty);
+      expect(publishStepsFromRoles(withRoles(['work', 'review'])), isEmpty);
+    });
+
+    test('a publishing row before the review row refuses', () {
+      expect(publishStepsFromRoles(withRoles(['publishing', 'review'])), isEmpty);
+    });
+
+    test('an empty template is no drag, not an error', () {
+      expect(publishStepsFromRoles(const []), isEmpty);
+      expect(stageTemplateFrom(null), isEmpty);
+      expect(stageTemplateFrom(const {'is_management': true}), isEmpty);
     });
   });
 }

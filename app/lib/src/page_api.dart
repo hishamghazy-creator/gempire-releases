@@ -17,17 +17,20 @@ import 'package:gempire_sync/gempire_sync.dart';
 import 'app_state.dart';
 
 class PageApi {
-  PageApi({required AppState app, required ApiTransport transport})
+  PageApi({required AppState app, required ApiTransport transport, bool Function()? isCurrent})
       : _app = app,
-        _transport = transport;
+        _transport = transport,
+        _isCurrent = isCurrent;
 
   /// For tests: always answers with the same canned result.
   PageApi.fake(ApiResult result)
       : _app = null,
-        _transport = _FixedTransport(result);
+        _transport = _FixedTransport(result),
+        _isCurrent = null;
 
   final AppState? _app;
   final ApiTransport _transport;
+  final bool Function()? _isCurrent;
 
   Future<ApiResult> get(String path, {Map<String, String> query = const {}}) =>
       _send(ApiRequest.get(path, query: query));
@@ -37,11 +40,13 @@ class PageApi {
 
   Future<ApiResult> _send(ApiRequest request) async {
     final app = _app;
+    if (_isCurrent?.call() == false) return const ApiResult.locked();
     if (app != null) {
       // Not signed in, or behind the PIN: nothing leaves the process.
       if (!app.signedIn || app.locked) return const ApiResult.locked();
     }
-    return _transport.send(request);
+    final result = await _transport.send(request);
+    return _isCurrent?.call() == false ? const ApiResult.locked() : result;
   }
 }
 

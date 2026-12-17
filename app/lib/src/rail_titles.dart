@@ -37,7 +37,8 @@ class RailRoutes {
   /// page he signed off says إجازة too, so this title comes from the rail like
   /// the rest - no exception. The web's hand-written rail is the one that says
   /// الإجازات; that is the web's drift to fix, not a reason for this app to stop
-  /// reading the payload.
+  /// reading the payload. The dialog that asks for a leave day is not this page
+  /// and does not take its title from here.
   static const leave = '/leave';
 
   /// العملاء.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
 import '../app_state.dart';
+import '../rail_titles.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../widgets/status_banner.dart';
@@ -20,7 +21,8 @@ class WorkStationScreen extends StatelessWidget {
           appBar: AppBar(
             title: Row(
               children: [
-                const Text(Ar.workStation, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                Text(railTitle(app, RailRoutes.productionBoard, Ar.workStation),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                 const SizedBox(width: 16),
                 _Pill(
                   text: app.online ? Ar.online : Ar.offline,

@@ -14,10 +14,10 @@ import 'package:gempire_desktop/src/app_state.dart';
 import 'package:gempire_desktop/src/strings.dart';
 import 'package:gempire_desktop/src/screens/attendance.dart';
 import 'package:gempire_desktop/src/screens/board.dart';
-import 'package:gempire_desktop/src/screens/work_station.dart';
 import 'package:gempire_desktop/src/theme.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
+import 'nav_manifest_test.dart' show payload;
 import 'app_wiring_test.dart' show FakeSecureStore;
 
 /// A key store that already has this person signed in, so the whole app can be
@@ -167,17 +167,18 @@ void main() {
     final app = AppState(secure: _SignedInSecure());
     addTearDown(app.dispose);
     app.seed(userName: 'نور', online: false);
+    app.navRail = NavRail.tryFromCurrentJson(payload('manager'))!;
 
     await tester.pumpWidget(GempireDesktopApp(app: app));
     await tester.pumpAndSettle();
 
-    // The board is what opens first; the list is one press away from it.
+    // Open Attendance through the permission-resolved HR rail, then leave it
+    // through the actual back control, without the retired global toolbar.
     expect(find.byType(BoardScreen), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.view_list_outlined));
+    await tester.tap(find.byKey(const ValueKey('rail-group-human_resources')));
     await tester.pumpAndSettle();
-    expect(find.byType(WorkStationScreen), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.fingerprint));
+    final attendance = app.navRail.groups.expand((g) => g.rows).singleWhere((r) => r.route == '/attendance');
+    await tester.tap(find.byKey(ValueKey(attendance.linkId)));
     await tester.pumpAndSettle();
     expect(find.byType(AttendanceScreen), findsOneWidget);
 
@@ -186,6 +187,6 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
     expect(find.byType(AttendanceScreen), findsNothing);
-    expect(find.byType(WorkStationScreen), findsOneWidget);
+    expect(find.byType(BoardScreen), findsOneWidget);
   });
 }

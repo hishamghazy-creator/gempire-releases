@@ -90,6 +90,18 @@ class Ar {
 
   // The update the app finds for itself. It never installs without a press,
   // and it never installs a file that does not match the manifest.
+  static const updatesTitle = 'تحديثات البرنامج';
+  static const updateNoOffer = 'مفيش تحديث متاح دلوقتي.';
+  static const updateCheckNow = 'تحقّق من التحديثات';
+  static const updateChecking = 'بنتحقّق من التحديثات…';
+  static const updateOfferedVersion = 'النسخة المتاحة: {version}';
+  static const updateDetails = 'تفاصيل التحديث';
+  static const updateRolledBack = 'الجهاز رجع للنسخة السابقة بعد محاولة تثبيت النسخة دي. تقدر تجرّب تثبّتها تاني بنفسك.';
+  static const updateCancelDownload = 'إلغاء التنزيل';
+  static const updateRetry = 'حاول تاني';
+  static const updateClose = 'إغلاق';
+  static const installOfferedVersion = 'ثبّت النسخة المتاحة';
+  static const fileOfferedUpdateAdvice = 'تقدر تجرّب النسخة المتاحة، أو تكلّم المسؤول لو الملف لسه مش بيفتح.';
   static const updateReadyTitle = 'نسخة جديدة جاهزة';
   static const updateReadyBody = 'النسخة {version} نزلت على قناة التحديث. تقدر تثبتها دلوقتي، أو تكمّل شغلك وتثبتها بعدين.';
   static const updateInstallNow = 'ثبّتها دلوقتي';
@@ -99,6 +111,7 @@ class Ar {
   static const updateMustBody = 'النسخة اللي على الجهاز دي مبقاش مسموح تشتغل. حدّثها عشان شغلك يفضل يوصل للسيرفر.';
   static const updateInstalling = 'البرنامج هيتقفل ويفتح تاني عشان يثبّت النسخة الجديدة.';
   static const updateFailed = 'مش قدرنا ننزّل النسخة الجديدة. جرّب تاني بعد شوية، وشغلك زي ما هو.';
+  static const updateHandoffFailed = 'النسخة نزلت، بس ما قدرناش نبدأ التثبيت. جرّب تاني، وشغلك زي ما هو.';
   static const updateHashMismatch = 'الملف اللي نزل مش مطابق للنسخة المعلنة، فاتمسح وماتثبتش حاجة.';
   static const updateVerifying = 'بنتأكد من الملف…';
   /// Start fresh could not delete the file. Ordinary causes: another copy of
@@ -118,7 +131,7 @@ class Ar {
   static const lastSync = 'آخر مزامنة';
   static const boardView = 'عرض اللوحة';
   static const listView = 'عرض القائمة';
-  static const requestLeave = 'طلب إجازة';
+  static const requestLeave = 'إجازة';
 
   // states
   static const synced = 'متزامن';

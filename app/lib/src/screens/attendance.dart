@@ -13,8 +13,9 @@ import '../theme.dart';
 /// the way out when the line was down is a correction request that a
 /// coordinator decides. Nothing here pretends a punch landed.
 class AttendanceScreen extends StatefulWidget {
-  const AttendanceScreen({super.key, required this.app});
+  const AttendanceScreen({super.key, required this.app, this.onBack});
   final AppState app;
+  final VoidCallback? onBack;
 
   @override
   State<AttendanceScreen> createState() => _AttendanceScreenState();
@@ -52,7 +53,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         actions: [
           IconButton(
             tooltip: Ar.backToList,
-            onPressed: () {
+            onPressed: widget.onBack ?? () {
               // The flag that puts this screen in front is cleared here too, or
               // the back button leaves the person looking at the same screen.
               app.attendanceView = false;

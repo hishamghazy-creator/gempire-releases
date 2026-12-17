@@ -215,6 +215,47 @@ class NavRail {
     return fromRows(rows);
   }
 
+  /// Accept a current permission response atomically. A wrong-shaped reply
+  /// must not overwrite a working cache with partial data or guessed labels.
+  static NavRail? tryFromCurrentJson(Object? value) {
+    final raw = value is List ? value : (value is Map ? value['rows'] : null);
+    if (raw is! List) return null;
+    final ids = <String>{};
+    final slots = <(String, int)>{};
+    final groups = <String, (int, String, String, String)>{};
+    final orders = <int, String>{};
+    final rows = <NavRow>[];
+    final token = RegExp(r'^[a-z0-9][a-z0-9_.-]{0,95}$');
+    final path = RegExp(r'^/(?:[a-z0-9][a-z0-9_-]*(?:/[a-z0-9][a-z0-9_-]*)*)?$');
+    for (final item in raw) {
+      if (item is! Map) return null;
+      for (final key in ['link_id', 'group_code', 'icon', 'group_icon']) {
+        final field = item[key];
+        if (field is! String || !token.hasMatch(field)) return null;
+      }
+      for (final key in ['label_ar', 'label_en', 'group_label_ar', 'group_label_en']) {
+        final field = item[key];
+        if (field is! String || field.trim().isEmpty || field.length > 180) return null;
+      }
+      final route = item['route'];
+      final scoped = item['permission_scoped'];
+      final codes = item['section_codes'];
+      if (route is! String || !path.hasMatch(route) || scoped is! bool ||
+          codes is! List || codes.any((code) => code is! String || !token.hasMatch(code))) return null;
+      final row = NavRow.fromJson(item)!;
+      if (item['order'] is! int || item['group_order'] is! int ||
+          row.order < 1 || row.groupOrder < 1 || !ids.add(row.linkId) ||
+          !slots.add((row.groupCode, row.order))) return null;
+      final group = (row.groupOrder, row.groupLabelAr, row.groupLabelEn, row.groupIcon);
+      if (groups.putIfAbsent(row.groupCode, () => group) != group ||
+          orders.putIfAbsent(row.groupOrder, () => row.groupCode) != row.groupCode) return null;
+      rows.add(row);
+    }
+    rows.sort((a, b) => a.groupOrder != b.groupOrder
+        ? a.groupOrder.compareTo(b.groupOrder) : a.order.compareTo(b.order));
+    return fromRows(rows);
+  }
+
   /// The whole rail as JSON, for the local copy.
   String encode() {
     final rows = <NavRow>[
@@ -236,21 +277,32 @@ class NavRail {
   }
 }
 
-/// The two transitions a card may be dragged through, in order.
+/// The roles a template row can carry, as the server names them.
 ///
-/// He set the rule on 2026-12-17: only Review -> Ready to Publish and
-/// Ready to Publish -> Published lift and accept a drop. Every other move is
-/// the Move button.
+/// [published] is not a template role: a published post leaves the board rather
+/// than occupying a column, so no row maps to it. It stays in the enum because
+/// a post's status maps onto it, and the two vocabularies should be one list
+/// with a gap in it rather than two lists that look alike.
 enum BoardPublishStep { review, readyToPublish, published }
 
 /// One column of the workspace's stage template, as the server orders it.
 class StageTemplateEntry {
-  const StageTemplateEntry({required this.templateStageId, required this.number, required this.name, this.nameEn = ''});
+  const StageTemplateEntry({
+    required this.templateStageId,
+    required this.number,
+    required this.name,
+    this.nameEn = '',
+    this.role,
+  });
 
   final int templateStageId;
   final int number;
   final String name;
   final String nameEn;
+
+  /// `work`, `review` or `publishing`, as the server sends it. Null when the
+  /// payload predates the field, which is a template nothing may drag on.
+  final String? role;
 
   static StageTemplateEntry? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -261,27 +313,58 @@ class StageTemplateEntry {
       number: NavRow._int(raw['stage_number'] ?? raw['number']),
       name: '${raw['stage_name'] ?? raw['name'] ?? ''}',
       nameEn: '${raw['stage_name_en'] ?? raw['name_en'] ?? ''}',
+      role: raw['role'] is String && (raw['role'] as String).isNotEmpty
+          ? raw['role'] as String
+          : null,
     );
   }
 }
 
-/// Which stages carry a publish step, by position in the template.
+/// The workspace's stage template, from the endpoint's body.
 ///
-/// **Never by label.** A workspace can rename a column to مراجعة or Review, and
-/// a custom column with the same word must not acquire drag: the roles are the
-/// last three positions of the ordered template, which is how the board itself
-/// is described server-side ("content -> media -> design -> review -> publishing
-/// station, then the post leaves the board when it is published").
+/// The endpoint answers `{stages: [...], is_management: true}`; an older build
+/// sent a bare list. Both are read here so a cached copy from either shape
+/// still parses, and a body that is neither is an empty template rather than an
+/// exception on the board.
+List<StageTemplateEntry> stageTemplateFrom(Object? payload) {
+  final list = payload is List ? payload : (payload is Map ? payload['stages'] : null);
+  if (list is! List) return const [];
+  final entries = <StageTemplateEntry>[];
+  for (final raw in list) {
+    final entry = StageTemplateEntry.fromJson(raw);
+    if (entry != null) entries.add(entry);
+  }
+  entries.sort((a, b) => a.number.compareTo(b.number));
+  return entries;
+}
+
+/// Which template rows carry a publish step, from the role the server sends.
 ///
-/// Fewer than four stages means no roles at all: a template that is not the
-/// pipeline gets no drag, and a card can still be moved with the Move button.
-Map<int, BoardPublishStep> publishStepsFromTemplate(List<StageTemplateEntry> template) {
-  final ordered = [...template]..sort((a, b) => a.number.compareTo(b.number));
-  if (ordered.length < 4) return const {};
-  final last = ordered.length - 1;
+/// The rule is `move_post`'s, and the server states it per row: `work`,
+/// `review`, `publishing`. A card in the review row may go to the publishing
+/// row and a card in the publishing row may go back to review - the free run
+/// between the last two template rows, in either direction. Nothing else lifts;
+/// every other move is the card's Move action, which asks the server.
+///
+/// **It refuses by default.** A role that is missing, empty or a word this
+/// build has never seen is not the nearest role, it is no drag at all: the
+/// whole template answers with an empty map. The same for a template with no
+/// review row, more than one, no publishing row, more than one, or a publishing
+/// row that does not come after the review row. This is the one place in the
+/// client where a wrong guess moves someone's work to a column the server never
+/// agreed to, so an absent answer beats a plausible one.
+Map<int, BoardPublishStep> publishStepsFromRoles(List<StageTemplateEntry> template) {
+  const known = {'work', 'review', 'publishing'};
+  if (template.isEmpty) return const {};
+  if (template.any((entry) => entry.role == null || !known.contains(entry.role))) {
+    return const {};
+  }
+  final review = template.where((entry) => entry.role == 'review').toList();
+  final publishing = template.where((entry) => entry.role == 'publishing').toList();
+  if (review.length != 1 || publishing.length != 1) return const {};
+  if (publishing.single.number <= review.single.number) return const {};
   return {
-    ordered[last - 2].templateStageId: BoardPublishStep.review,
-    ordered[last - 1].templateStageId: BoardPublishStep.readyToPublish,
-    ordered[last].templateStageId: BoardPublishStep.published,
+    review.single.templateStageId: BoardPublishStep.review,
+    publishing.single.templateStageId: BoardPublishStep.readyToPublish,
   };
 }

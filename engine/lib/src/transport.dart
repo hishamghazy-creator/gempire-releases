@@ -55,15 +55,23 @@ abstract class SyncTransport {
 /// sign-in and sends it on every call; the caller owns where that cookie
 /// lives at rest (on Windows: DPAPI/Credential Manager, never the database).
 class HttpSyncTransport implements SyncTransport {
-  HttpSyncTransport({required this.baseUrl, this.sessionToken});
+  HttpSyncTransport({required this.baseUrl, this.sessionToken, this.clientVersion});
 
   final String baseUrl;
   String? sessionToken;
+
+  /// `desktop-1.3.137+3`, `android-1.4.0+123`, `web-1.3.147`: one token saying
+  /// which build is talking. The server keeps one row per person and overwrites
+  /// it, and a missing or malformed value is stored as "unknown" rather than
+  /// refused - so this can never break a call, and it is how a behaviour change
+  /// waits until no old build is left.
+  final String? clientVersion;
   final http.Client _client = http.Client();
 
   Map<String, String> get _headers => {
         'accept': 'application/json',
         if (sessionToken != null) 'cookie': 'internal_session=$sessionToken',
+        if (clientVersion != null && clientVersion!.isNotEmpty) 'x-client-version': clientVersion!,
       };
 
   /// Signs in and keeps the session token. Returns the session body.

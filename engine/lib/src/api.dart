@@ -33,6 +33,7 @@
 ///   memory.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -128,6 +129,7 @@ class HttpApiTransport implements ApiTransport {
   HttpApiTransport({
     required this.baseUrl,
     this.sessionToken,
+    this.clientVersion,
     http.Client? client,
     this.timeout = const Duration(seconds: 20),
   }) : _client = client ?? http.Client();
@@ -138,12 +140,18 @@ class HttpApiTransport implements ApiTransport {
   /// holds the credentials; this class only sends it.
   String? sessionToken;
 
+  /// Which build is talking, as `desktop-<version>`. The server stores it and
+  /// never refuses a call for it, so it is a courtesy that buys a fact: which
+  /// builds are still out there.
+  final String? clientVersion;
+
   final Duration timeout;
   final http.Client _client;
 
   Map<String, String> get _headers => {
         'accept': 'application/json',
         if (sessionToken != null) 'cookie': 'internal_session=$sessionToken',
+        if (clientVersion != null && clientVersion!.isNotEmpty) 'x-client-version': clientVersion!,
       };
 
   @override
@@ -162,6 +170,10 @@ class HttpApiTransport implements ApiTransport {
             .timeout(timeout);
       }
       return _interpret(response);
+    } on TimeoutException {
+      return const ApiResult.offline(message: 'The request timed out.');
+    } on http.ClientException catch (e) {
+      return ApiResult.offline(message: e.message);
     } on SocketException catch (e) {
       return ApiResult.offline(message: e.message);
     } on HttpException catch (e) {
@@ -171,6 +183,8 @@ class HttpApiTransport implements ApiTransport {
       return ApiResult.failed(502, message: 'The server sent something that is not JSON: ${e.message}');
     }
   }
+
+  void close() => _client.close();
 
   ApiResult _interpret(http.Response response) {
     final status = response.statusCode;

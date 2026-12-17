@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:gempire_sync/gempire_sync.dart';
+
+import '../board_posts.dart';
 
 import '../strings.dart';
-import '../theme.dart';
 import 'board_data.dart';
 
 /// Board surface treatments sampled from the signed-in web reference. Kept
@@ -92,16 +92,16 @@ class ProductionBoardCard extends StatefulWidget {
     this.projectLabel,
     required this.ar,
     required this.isContent,
-    required this.onOpen,
+    this.onOpen,
     this.onAssign,
     this.onMove,
   });
-  final TaskRow task;
+  final BoardPost task;
   final BoardCardDetails? details;
   final String? projectLabel;
   final bool ar;
   final bool isContent;
-  final VoidCallback onOpen;
+  final VoidCallback? onOpen;
   final VoidCallback? onAssign;
   final VoidCallback? onMove;
 
@@ -129,6 +129,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
     final task = widget.task;
     final project = widget.details?.projectLabel ?? widget.projectLabel;
     final assigned = widget.details?.assignment;
+    final month = widget.details?.monthLabel;
     final color = switch (widget.details?.signal) {
       BoardCardSignal.warning || BoardCardSignal.finished => BoardPaint.amber,
       BoardCardSignal.approved => BoardPaint.green,
@@ -142,7 +143,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
     final assignmentLine = assigned == null
         ? null
         : '${widget.ar ? 'مُسند إلى' : 'Assigned to'} ${assigned.name}${stage == null || stage.isEmpty ? '' : ' · $stage'}';
-    final title = task.title ?? '';
+    final title = task.title;
     final titleArabic = RegExp(r'^[\s\d]*[\u0600-\u06ff]').hasMatch(title);
 
     return Material(
@@ -196,7 +197,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                   tooltip: _expanded
                       ? (widget.ar ? 'طي الكارت' : 'Collapse card')
                       : (widget.ar ? 'وسّع الكارت' : 'Expand card'),
-                  key: ValueKey('board-expand-${task.taskId}'),
+                  key: ValueKey('board-expand-${task.postId}'),
                   iconSize: 14,
                   color: BoardPaint.dim,
                   visualDensity: VisualDensity.compact,
@@ -212,7 +213,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                 ),
                 IconButton(
                   tooltip: widget.ar ? 'افتح الكارت' : 'Open card',
-                  key: ValueKey('board-open-${task.taskId}'),
+                  key: ValueKey('board-open-${task.postId}'),
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(
@@ -281,7 +282,6 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                       ),
                     ),
                   ),
-                if (task.syncState != 'synced') SyncBadge(task.syncState),
               ],
             ),
             if (assignmentLine != null)
@@ -292,7 +292,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                   alignment: AlignmentDirectional.centerStart,
                   child: Text(
                     assignmentLine,
-                    key: ValueKey('board-assign-line-${task.taskId}'),
+                    key: ValueKey('board-assign-line-${task.postId}'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -304,12 +304,29 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                 ),
               ),
             if (_expanded) ...[
-              if (task.description?.isNotEmpty == true)
+              if (task.content?.isNotEmpty == true)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: SelectableText(
-                    task.description!,
+                    task.content!,
                     style: const TextStyle(color: BoardPaint.dim, fontSize: 12),
+                  ),
+                ),
+              if (month != null && month.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Tooltip(
+                    message: month,
+                    child: Text(
+                      month,
+                      key: ValueKey('board-card-month-${task.postId}'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: BoardPaint.gold,
+                        fontSize: 12,
+                      ),
+                    ),
                   ),
                 ),
               if (widget.onAssign != null || widget.onMove != null)
@@ -318,13 +335,13 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                   children: [
                     if (widget.onAssign != null)
                       TextButton(
-                        key: ValueKey('board-assign-${task.taskId}'),
+                        key: ValueKey('board-assign-${task.postId}'),
                         onPressed: widget.onAssign,
                         child: Text(widget.ar ? 'إسناد' : 'Assign'),
                       ),
                     if (widget.onMove != null)
                       TextButton(
-                        key: ValueKey('board-move-${task.taskId}'),
+                        key: ValueKey('board-move-${task.postId}'),
                         onPressed: widget.onMove,
                         child: Text(widget.ar ? 'نقل' : 'Move'),
                       ),

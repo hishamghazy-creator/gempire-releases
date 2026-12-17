@@ -28,3 +28,21 @@ const Duration kIdleTimeout = Duration(minutes: 5);
 
 /// A gap this long between activity ticks is a suspend, not idleness.
 const Duration kSuspendGap = Duration(minutes: 2);
+
+/// Whether a card may be dragged between stages.
+///
+/// On, and it is still not a permission: it is the switch that lets the board
+/// consult the template's roles. Moving a post is the server's rule, stated in
+/// `move_post`: forward only by position, except a free run between the last
+/// two template rows in either direction, with Published not included, and the
+/// target must be an exact template name. The template payload carries that
+/// rule as a `role` on every row - `work`, `review`, `publishing` - derived from
+/// the same code path `move_post` enforces.
+///
+/// So the chain from a card lifting to a move being allowed is: this flag, then
+/// a role the build understands, then a single review row and a single
+/// publishing row in that order. Any of those missing means no publish steps,
+/// which means no card lifts. The gate refuses by default: an absent role is an
+/// absent answer, never the nearest guess, because a wrong guess here moves
+/// someone's work into a column the server never agreed to.
+const bool kBoardDragEnabled = true;

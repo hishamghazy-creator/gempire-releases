@@ -12,8 +12,9 @@ import '../theme.dart';
 /// row at once and queues the write, so it works with no line and replays
 /// harmlessly.
 class NotificationsScreen extends StatelessWidget {
-  const NotificationsScreen({super.key, required this.app});
+  const NotificationsScreen({super.key, required this.app, this.onBack});
   final AppState app;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +54,7 @@ class NotificationsScreen extends StatelessWidget {
             ),
           IconButton(
             tooltip: Ar.backToList,
-            onPressed: app.showList,
+            onPressed: onBack ?? app.showList,
             icon: const Icon(Icons.arrow_back, size: 19),
           ),
         ],

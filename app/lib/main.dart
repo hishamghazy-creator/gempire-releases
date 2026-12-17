@@ -10,12 +10,10 @@ import 'package:sqlite3/open.dart';
 
 import 'src/app_state.dart';
 import 'src/data_location.dart';
-import 'src/screens/attendance.dart';
-import 'src/screens/board.dart';
-import 'src/screens/notifications.dart';
 import 'src/screens/pin_gate.dart';
 import 'src/screens/sign_in.dart';
-import 'src/screens/work_station.dart';
+import 'src/screens/update_screen.dart';
+import 'src/shell/desktop_workspace.dart';
 import 'src/strings.dart';
 import 'src/startup_diagnostics.dart';
 import 'src/theme.dart';
@@ -246,13 +244,14 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
                   // "Update the program" on a file this build cannot open is a
                   // real action now: it asks the channel, and the strip above
                   // says what it found.
-                  screen = PinGateScreen(app: _app, onUpdateProgram: () => _app.checkForUpdates());
-                } else if (_app.attendanceView) {
-                  screen = AttendanceScreen(app: _app);
-                } else if (_app.notificationsView) {
-                  screen = NotificationsScreen(app: _app);
+                  final skipped = _app.rolledBackUpdate?.manifest;
+                  screen = PinGateScreen(
+                    app: _app,
+                    onUpdateProgram: () => showUpdateScreen(context, _app),
+                    onInstallAnyway: skipped == null ? null : () => showUpdateScreen(context, _app),
+                  );
                 } else {
-                  screen = _app.boardView ? BoardScreen(app: _app) : WorkStationScreen(app: _app);
+                  screen = DesktopWorkspace(key: ValueKey(_app.account?['user_id']), app: _app);
                 }
                 // The strip sits above whichever screen is showing, so an
                 // update is never a dialog over half-typed work.

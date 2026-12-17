@@ -13,6 +13,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../screens/update_screen.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../updater.dart';
@@ -26,7 +27,18 @@ class UpdateBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final decision = app.update;
     final manifest = decision?.manifest;
-    if (decision == null || manifest == null) return const SizedBox.shrink();
+    if (decision == null || manifest == null) {
+      if (!app.updatesEnabled) return const SizedBox.shrink();
+      // A quiet entry to the update screen, never an automatic rollback offer.
+      return Material(
+        color: ErpTheme.bg,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(onPressed: () => showUpdateScreen(context, app),
+              child: const Text(Ar.updatesTitle)),
+        ),
+      );
+    }
 
     final required = decision.verdict == UpdateVerdict.mustUpdate;
     final accent = required ? ErpTheme.red : ErpTheme.gold;
@@ -81,8 +93,8 @@ class UpdateBanner extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               FilledButton(
-                onPressed: app.updateInstalling ? null : () => app.takeUpdate(),
-                child: const Text(Ar.updateInstallNow),
+                onPressed: () => showUpdateScreen(context, app),
+                child: const Text(Ar.updateDetails),
               ),
               if (!required) ...[
                 const SizedBox(width: 6),

@@ -68,9 +68,17 @@ void main() {
       expect(decision.verdict, UpdateVerdict.mustUpdate);
     });
 
+    test('overflowing version components stay silent even in optional fields', () {
+      final huge = '9'.padRight(100, '9');
+      expect(AppVersion.tryParse('$huge.1.1'), isNull);
+      expect(AppVersion.tryParse('1.1.1+$huge'), isNull);
+      expect(Updater.decide(manifest(minSupported: '$huge.1.1',
+        revoked: ['1.1.1+$huge']), '1.3.137+1').verdict, UpdateVerdict.available);
+    });
+
     test('a manifest with nonsense in it is refused, not acted on', () {
       expect(UpdateManifest.tryParse('not json'), isNull);
-      expect(UpdateManifest.tryParse('{"version":"x","url":"y","sha256":"z"}'), isNotNull);
+      expect(UpdateManifest.tryParse('{"version":"x","url":"y","sha256":"z"}'), isNull);
       expect(Updater.decide(manifest(version: 'x.y.z'), '1.3.137+1').verdict,
           UpdateVerdict.unreadable);
     });
@@ -83,16 +91,16 @@ void main() {
         'display': '1.3.138 (3)',
         'file': 'gempire-desktop-1.3.138-3-windows-x64.zip',
         'url': 'https://github.com/o/r/releases/download/desktop-v1.3.138/x.zip',
-        'sha256': 'ABCDEF',
+        'sha256': 'ABCDEF'.padRight(64, 'A'),
         'size': 12345,
         'min_supported': '1.0.0',
         'revoked': <String>[],
         'published_at': '2026-12-17T12:00:00Z',
         'commit': 'abc',
       });
-      final parsed = UpdateManifest.tryParse(text)!;
+      final parsed = UpdateManifest.tryParse('\ufeff$text')!;
       expect(parsed.version, '1.3.138');
-      expect(parsed.sha256, 'abcdef', reason: 'normalised, so the comparison is honest');
+      expect(parsed.sha256, 'abcdef'.padRight(64, 'a'), reason: 'normalised, so the comparison is honest');
       expect(parsed.size, 12345);
       expect(parsed.file, endsWith('.zip'));
     });
@@ -100,43 +108,22 @@ void main() {
 
   group('a package that does not match its manifest is never installed', () {
     late Directory tmp;
-    late HttpServer server;
     late List<int> package;
 
     setUp(() async {
       tmp = Directory.systemTemp.createTempSync('gempire-update');
       package = List<int>.generate(4096, (i) => (i * 31) % 256);
-      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      server.listen((request) async {
-        if (request.uri.path == '/latest.json') {
-          request.response.headers.contentType = ContentType.json;
-          request.response.write(jsonEncode({
-            'channel': 'windows-desktop',
-            'version': '1.3.138',
-            'build': 1,
-            'display': '1.3.138 (1)',
-            'file': 'gempire-desktop.zip',
-            'url': 'http://127.0.0.1:${server.port}/package.zip',
-            'sha256': sha256.convert(package).toString(),
-            'size': package.length,
-            'min_supported': '1.0.0',
-            'revoked': <String>[],
-          }));
-        } else {
-          request.response.add(package);
-        }
-        await request.response.close();
-      });
+
     });
 
     tearDown(() async {
-      await server.close(force: true);
       tmp.deleteSync(recursive: true);
     });
 
     Updater updaterFor() => Updater(
           currentVersion: '1.3.137+1',
-          manifestUrl: 'http://127.0.0.1:${server.port}/latest.json',
+          manifestUrl: 'https://example.invalid/latest.json',
+          transport: FakeTransport(package: package),
           updatesDirectory: () async => tmp,
         );
 
@@ -221,15 +208,16 @@ void main() {
 
     test('the exact build that failed here is not offered', () async {
       final decision = await updaterWith(list: '1.3.138+1\n').check();
-      expect(decision.verdict, UpdateVerdict.upToDate);
+      expect(decision.verdict, UpdateVerdict.rolledBack);
       expect(decision.offersAnUpdate, isFalse);
+      expect(decision.canOverrideRollback, isTrue);
       expect(decision.reason, contains('rolled back'));
     });
 
     test('an older entry that named only the release still suppresses it', () async {
       // The updater used to record `1.3.138` with no build counter.
       final decision = await updaterWith(list: '1.3.138\n').check();
-      expect(decision.verdict, UpdateVerdict.upToDate);
+      expect(decision.verdict, UpdateVerdict.rolledBack);
     });
 
     test('a different build of the same release is still offered', () async {
@@ -329,6 +317,19 @@ void main() {
       expect(File('${tmp.path}/gempire-desktop.zip').existsSync(), isFalse);
     });
 
+    test('a rollback offer needs a deliberate override to launch', () async {
+      File('${tmp.path}/rolled-back-versions.txt').writeAsStringSync('1.3.138+1\n');
+      final app = buildApp();
+      await app.checkForUpdates();
+      expect(app.update, isNull);
+      expect(app.rolledBackUpdate?.manifest?.build, 1);
+      await app.takeUpdate();
+      expect(transport.downloads, 0);
+      await app.takeUpdate(overrideRollback: true);
+      expect(transport.downloads, 1);
+      expect(launches, hasLength(1));
+    });
+
     test('"later" clears the offer without downloading anything', () async {
       final app = buildApp();
       await app.checkForUpdates();
@@ -363,7 +364,7 @@ class FakeTransport implements UpdateTransport {
       });
 
   @override
-  Future<int> download(Uri uri, File target, {void Function(int received, int total)? onProgress}) async {
+  Future<int> download(Uri uri, File target, {void Function(int received, int total)? onProgress, UpdateCancellation? cancellation}) async {
     downloads++;
     final bytes = corrupt ? List<int>.filled(package.length, 0) : package;
     await target.writeAsBytes(bytes);
