@@ -145,14 +145,14 @@ class _BoardScreenState extends State<BoardScreen> {
 
   /// The step a drag may move a card to, from the step it sits in now.
   ///
-  /// The server's rule is a free run between the last two template rows in
-  /// either direction, so review leads to publishing and publishing leads back
-  /// to review. Every other column answers null and its cards do not lift; the
-  /// card's own Move action is the way to move those, because it asks the
+  /// Forward only, and only from review to publishing: a card in the review
+  /// row may be dragged on to the publishing row, and a card anywhere else does
+  /// not lift. The publishing row answers null - a card there is waiting to be
+  /// published, not to be sent back - so there is no reverse drag to wire up by
+  /// accident. Every other move is the card's own Move action, which asks the
   /// server which destinations exist.
   BoardPublishStep? _dragSuccessor(BoardPublishStep? from) => switch (from) {
     BoardPublishStep.review => BoardPublishStep.readyToPublish,
-    BoardPublishStep.readyToPublish => BoardPublishStep.review,
     _ => null,
   };
 

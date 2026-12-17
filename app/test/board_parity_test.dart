@@ -337,7 +337,6 @@ void main() {
 
   for (final (source, target, label) in [
     (4, 5, 'جاهز للنشر'),
-    (5, 4, 'مراجعة'),
   ]) {
     testWidgets('the free run lifts $source -> $target and asks first', (
       tester,
@@ -393,7 +392,9 @@ void main() {
     });
   }
 
-  for (final (source, target) in [(4, 6), (5, 6)]) {
+  // 5 is the publishing row: forward only, so nothing lifts out of it and a
+  // drag towards review must do nothing at all.
+  for (final (source, target) in [(4, 6), (5, 4), (5, 6)]) {
     testWidgets(
       'drag cannot go from $source to forbidden destination $target',
       (tester) async {
