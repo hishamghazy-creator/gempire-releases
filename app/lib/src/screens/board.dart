@@ -41,6 +41,7 @@ class _BoardScreenState extends State<BoardScreen> {
   AppState get app => widget.app;
   BoardData? get data => widget.data;
   bool get ar => Directionality.of(context) == TextDirection.rtl;
+  String get _boardTitle => ar ? 'خط السير' : 'Pipeline';
 
   @override
   void dispose() {
@@ -298,9 +299,12 @@ class _BoardScreenState extends State<BoardScreen> {
           ? AppBar(
               title: Row(
                 children: [
-                  const Text(
-                    Ar.workStation,
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                  Text(
+                    _boardTitle,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(width: 14),
                   _Pill(
@@ -414,7 +418,7 @@ class _BoardScreenState extends State<BoardScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              ar ? Ar.workStation : 'PRODUCTION',
+              _boardTitle,
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,

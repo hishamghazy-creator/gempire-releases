@@ -210,6 +210,8 @@ void main() {
     await mount(tester, fixture);
     expect(find.text('+'), findsOneWidget);
     expect(find.text('Never show this title'), findsNothing);
+    expect(find.text('خط السير'), findsOneWidget);
+    expect(find.text('ورك ستيشن'), findsNothing);
     expect(find.text('مُسند إلى مهاب'), findsOneWidget);
     await expectLater(
       find.byType(BoardScreen),
@@ -220,6 +222,7 @@ void main() {
   testWidgets('English left-to-right board render', (tester) async {
     await mount(tester, _Fixture(ar: false));
     expect(find.text('Content'), findsNWidgets(2));
+    expect(find.text('Pipeline'), findsOneWidget);
     await expectLater(
       find.byType(BoardScreen),
       matchesGoldenFile('goldens/board_parity_en.png'),
