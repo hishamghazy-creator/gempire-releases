@@ -19,7 +19,6 @@
 /// action it cannot honour. When the mutations land they land here, once.
 library;
 
-import 'package:flutter/foundation.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
 import 'app_state.dart';
