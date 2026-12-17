@@ -55,12 +55,12 @@ class AppVersion implements Comparable<AppVersion> {
   static AppVersion? tryParse(String text) {
     final match = RegExp(r'^\s*(\d+)\.(\d+)\.(\d+)(?:\+(\d+))?\s*$').firstMatch(text);
     if (match == null) return null;
-    return AppVersion(
-      int.parse(match.group(1)!),
-      int.parse(match.group(2)!),
-      int.parse(match.group(3)!),
-      int.tryParse(match.group(4) ?? '') ?? 0,
-    );
+    final major = int.tryParse(match.group(1)!);
+    final minor = int.tryParse(match.group(2)!);
+    final patch = int.tryParse(match.group(3)!);
+    final build = int.tryParse(match.group(4) ?? '0');
+    if (major == null || minor == null || patch == null || build == null) return null;
+    return AppVersion(major, minor, patch, build);
   }
 
   @override

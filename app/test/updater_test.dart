@@ -68,6 +68,14 @@ void main() {
       expect(decision.verdict, UpdateVerdict.mustUpdate);
     });
 
+    test('overflowing version components stay silent even in optional fields', () {
+      final huge = '9'.padRight(100, '9');
+      expect(AppVersion.tryParse('$huge.1.1'), isNull);
+      expect(AppVersion.tryParse('1.1.1+$huge'), isNull);
+      expect(Updater.decide(manifest(minSupported: '$huge.1.1',
+        revoked: ['1.1.1+$huge']), '1.3.137+1').verdict, UpdateVerdict.available);
+    });
+
     test('a manifest with nonsense in it is refused, not acted on', () {
       expect(UpdateManifest.tryParse('not json'), isNull);
       expect(UpdateManifest.tryParse('{"version":"x","url":"y","sha256":"z"}'), isNull);
