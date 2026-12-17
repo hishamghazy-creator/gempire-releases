@@ -44,9 +44,10 @@ class BoardMonth {
   final String label;
 }
 
-/// Canonical publish-pipeline roles from the board data source. A custom
-/// column with the same display label must not acquire drag and drop.
-enum BoardPublishStep { review, readyToPublish, published }
+// BoardPublishStep lives in the engine (gempire_sync/nav_rail.dart), not here:
+// the web, the phone and the PC all need the same three roles, and two copies
+// of an enum is how two surfaces end up disagreeing about what lifts. This file
+// keeps using the name; it comes through the gempire_sync import above.
 
 class BoardStage {
   const BoardStage({
