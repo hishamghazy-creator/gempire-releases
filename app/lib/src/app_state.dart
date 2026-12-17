@@ -14,6 +14,8 @@ import 'secure_store.dart';
 import 'strings.dart';
 import 'updater.dart';
 
+enum UpdatePhase { idle, downloading, verifying, handingOff }
+
 typedef StoreOpener = Future<LocalStore> Function(int userId, String? key);
 typedef AccountPathFor = Future<String> Function(int userId);
 typedef TransportFactory = SyncTransport Function(String baseUrl, String? token);
@@ -103,7 +105,11 @@ class AppState extends ChangeNotifier {
   /// Why the last install attempt did not happen, in one Arabic sentence.
   String? updateError;
 
-  bool updateInstalling = false;
+  UpdatePhase updatePhase = UpdatePhase.idle;
+  bool get updateInstalling => updatePhase != UpdatePhase.idle;
+  bool updateChecking = false;
+  UpdateCancellation? _updateCancellation;
+  UpdateDecision? rolledBackUpdate;
   DateTime? lastUpdateCheck;
 
   /// The updater itself. Created by main() with the build's own version, and
@@ -815,57 +821,74 @@ class AppState extends ChangeNotifier {
   /// Looks at the channel and decides. Windows only, never throws, and never
   /// interrupts what the person is doing: a failed check leaves no trace.
   Future<void> checkForUpdates() async {
-    if (!updatesEnabled || updateInstalling) return;
     final updater = this.updater;
-    if (updater == null) return;
-    final decision = await updater.check();
-    lastUpdateCheck = DateTime.now();
-    if (decision.verdict == UpdateVerdict.unreadable) {
-      // A broken or unreachable manifest is not worth a word on screen.
-      notifyListeners();
-      return;
-    }
-    update = decision.offersAnUpdate ? decision : null;
+    if (!updatesEnabled || updater == null || updateInstalling || updateChecking) return;
+    updateChecking = true;
     notifyListeners();
+    try {
+      final decision = await updater.check();
+      lastUpdateCheck = DateTime.now();
+      // A failed automatic check is silent and does not discard a prior offer.
+      if (decision.verdict == UpdateVerdict.unreadable || updateInstalling) return;
+      update = decision.offersAnUpdate ? decision : null;
+      rolledBackUpdate = decision.canOverrideRollback ? decision : null;
+    } finally {
+      updateChecking = false;
+      notifyListeners();
+    }
   }
 
-  /// Downloads the package the check found, verifies it, and hands it to the
-  /// updater. Nothing is installed unless the person pressed the button that
-  /// called this.
-  Future<void> takeUpdate() async {
-    final decision = update;
+  /// Never called from a check. A manual override installs exactly the skipped
+  /// build displayed at the moment of the press, after normal verification.
+  Future<void> takeUpdate({bool overrideRollback = false, UpdateManifest? shown}) async {
+    final decision = overrideRollback ? rolledBackUpdate : update;
     final updater = this.updater;
-    if (decision == null || updater == null || updateInstalling) return;
-    final manifest = decision.manifest;
-    if (manifest == null) return;
+    final manifest = decision?.manifest;
+    if (manifest == null || updater == null || updateInstalling ||
+        (shown != null && !identical(shown, manifest))) {
+      return;
+    }
 
-    updateInstalling = true;
+    final cancellation = UpdateCancellation();
+    _updateCancellation = cancellation;
+    updatePhase = UpdatePhase.downloading;
     updateProgress = 0;
     updateError = null;
     notifyListeners();
     try {
-      final package = await updater.download(manifest, onProgress: (received, total) {
-        updateProgress = total > 0 ? (received / total).clamp(0, 1) : null;
-        notifyListeners();
-      });
-      updateProgress = 1;
+      final package = await updater.download(manifest, cancellation: cancellation,
+          onProgress: (received, total) {
+            updateProgress = total > 0 ? (received / total).clamp(0.0, 1.0).toDouble() : null;
+            notifyListeners();
+          }, onVerifying: () {
+            updatePhase = UpdatePhase.verifying;
+            updateProgress = null;
+            notifyListeners();
+          });
+      cancellation.check();
+      updatePhase = UpdatePhase.handingOff;
+      updateProgress = null;
       notifyListeners();
       await updater.install(package, manifest);
-      notice = Ar.updateInstalling;
-      notifyListeners();
-      // The updater waits for this process to end before it runs the setup, so
-      // the app has to go. Long enough for the sentence to be read.
       await Future<void>.delayed(const Duration(milliseconds: 1200));
       (exitApp ?? exit)(0);
+    } on UpdateCancelled {
+      // Cancellation never runs the installer or changes the person's data.
     } on UpdateVerificationException {
       updateError = Ar.updateHashMismatch;
     } catch (_) {
-      updateError = Ar.updateFailed;
+      updateError = updatePhase == UpdatePhase.handingOff
+          ? Ar.updateHandoffFailed : Ar.updateFailed;
     } finally {
-      updateInstalling = false;
+      _updateCancellation = null;
+      updatePhase = UpdatePhase.idle;
       updateProgress = null;
       notifyListeners();
     }
+  }
+
+  void cancelUpdateDownload() {
+    if (updatePhase == UpdatePhase.downloading) _updateCancellation?.cancel();
   }
 
   /// The person said "later". The offer goes away until the next check, and the

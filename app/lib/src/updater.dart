@@ -131,32 +131,51 @@ class UpdateManifest {
 
   static UpdateManifest? tryParse(String text) {
     try {
-      final json = jsonDecode(text);
+      final json = jsonDecode(text.startsWith('\ufeff') ? text.substring(1) : text);
       if (json is! Map) return null;
       final version = json['version'];
       final url = json['url'];
       final sha = json['sha256'];
-      if (version is! String || url is! String || sha is! String) return null;
-      final size = json['size'];
-      final revoked = json['revoked'];
       final build = json['build'];
+      final channel = json['channel'];
+      if (version is! String || !RegExp(r'^\d+\.\d+\.\d+$').hasMatch(version) ||
+          AppVersion.tryParse(version) == null || build is! int || build < 0 ||
+          url is! String || sha is! String || !RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(sha) ||
+          (json.containsKey('channel') && channel != 'windows-desktop')) {
+        return null;
+      }
+      final uri = Uri.tryParse(url);
+      if (uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty) return null;
+      final size = json['size'];
+      if (json.containsKey('size') && (size is! int || size < 0)) return null;
+      final revoked = json['revoked'];
+      final display = json['display'];
+      final file = json['file'];
       return UpdateManifest(
-        channel: '${json['channel'] ?? ''}',
+        channel: 'windows-desktop',
         version: version,
-        build: build is int ? build : int.tryParse('$build') ?? 0,
-        display: '${json['display'] ?? version}',
-        file: '${json['file'] ?? ''}',
+        build: build,
+        display: display is String && display.isNotEmpty ? display : '$version ($build)',
+        file: _safeFileName(file) ??
+            _safeFileName(uri.pathSegments.lastOrNull) ?? 'G-Empire-ERP-Setup-$version-$build.exe',
         url: url,
         sha256: sha.toLowerCase(),
-        size: size is int ? size : int.tryParse('$size') ?? -1,
-        minSupported: '${json['min_supported'] ?? '0.0.0'}',
-        revoked: revoked is List ? revoked.map((e) => '$e').toList() : const [],
-        publishedAt: '${json['published_at'] ?? ''}',
+        size: size is int ? size : -1,
+        minSupported: json['min_supported'] is String ? json['min_supported'] as String : '',
+        revoked: revoked is List ? revoked.whereType<String>().toList() : const [],
+        publishedAt: json['published_at'] is String ? json['published_at'] as String : '',
       );
     } catch (_) {
       return null;
     }
   }
+
+  static String? _safeFileName(Object? name) =>
+      name is String && RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,180}$').hasMatch(name) &&
+          !name.endsWith('.') &&
+          !RegExp(r'^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\.|$)', caseSensitive: false).hasMatch(name)
+          ? name : null;
+
 }
 
 /// What the check decided. The screen shows one sentence per verdict, and the
@@ -175,6 +194,9 @@ enum UpdateVerdict {
   /// The manifest could not be read or made no sense. Nothing is offered, and
   /// nothing is downloaded.
   unreadable,
+
+  /// Hidden from automatic offers; available only by explicit override.
+  rolledBack,
 }
 
 @immutable
@@ -185,16 +207,30 @@ class UpdateDecision {
   final UpdateManifest? manifest;
   final String reason;
 
+  bool get canOverrideRollback => verdict == UpdateVerdict.rolledBack && manifest != null;
+
   bool get offersAnUpdate =>
       verdict == UpdateVerdict.available || verdict == UpdateVerdict.mustUpdate;
 }
 
 /// A package that did not match its manifest. Never handed to the updater.
 class UpdateVerificationException implements Exception {
-  UpdateVerificationException(this.message);
+  const UpdateVerificationException(this.message);
   final String message;
   @override
   String toString() => message;
+}
+
+class UpdateCancelled implements Exception {
+  const UpdateCancelled();
+}
+
+class UpdateCancellation {
+  final _cancelled = Completer<void>();
+  bool get isCancelled => _cancelled.isCompleted;
+  Future<void> get whenCancelled => _cancelled.future;
+  void cancel() { if (!isCancelled) _cancelled.complete(); }
+  void check() { if (isCancelled) throw const UpdateCancelled(); }
 }
 
 /// How the updater reaches the network. Injected so a test can serve a
@@ -203,7 +239,7 @@ abstract class UpdateTransport {
   Future<String> readText(Uri uri);
 
   /// Writes the body to [target]. Returns the number of bytes written.
-  Future<int> download(Uri uri, File target, {void Function(int received, int total)? onProgress});
+  Future<int> download(Uri uri, File target, {void Function(int received, int total)? onProgress, UpdateCancellation? cancellation});
 }
 
 /// The real one: `dart:io`, so the app gains no dependency and the lockfile the
@@ -235,8 +271,9 @@ class HttpUpdateTransport implements UpdateTransport {
   }
 
   @override
-  Future<int> download(Uri uri, File target, {void Function(int received, int total)? onProgress}) async {
+  Future<int> download(Uri uri, File target, {void Function(int received, int total)? onProgress, UpdateCancellation? cancellation}) async {
     final client = await _client();
+    if (cancellation != null) unawaited(cancellation.whenCancelled.then((_) => client.close(force: true)));
     try {
       final request = await client.getUrl(uri).timeout(timeout);
       final response = await request.close().timeout(timeout);
@@ -343,15 +380,14 @@ class Updater {
       return const UpdateDecision(UpdateVerdict.unreadable, reason: 'the manifest made no sense');
     }
     final decision = decide(manifest, currentVersion);
-    if (decision.verdict != UpdateVerdict.available) return decision;
+    if (!decision.offersAnUpdate) return decision;
 
-    // A version this PC already rolled back is not offered again. "Must
-    // update" is not filtered: a withdrawn or too-old build has to be
-    // replaced whatever happened last time.
+    // The rollback list suppresses automatic offers, including mandatory ones.
+    // The explicit install-anyway action still takes the same verified path.
     final bad = await rolledBackVersions();
     final identity = '${manifest.version}+${manifest.build}';
     if (bad.contains(identity) || bad.contains(manifest.version)) {
-      return UpdateDecision(UpdateVerdict.upToDate,
+      return UpdateDecision(UpdateVerdict.rolledBack,
           manifest: manifest, reason: 'this build was rolled back on this PC');
     }
     return decision;
@@ -369,8 +405,9 @@ class Updater {
     if (ours == null || theirs == null) {
       return const UpdateDecision(UpdateVerdict.unreadable, reason: 'a version number made no sense');
     }
+    if (!(theirs > ours)) return const UpdateDecision(UpdateVerdict.upToDate);
     final revoked = manifest.revoked.map(AppVersion.tryParse).whereType<AppVersion>().toList();
-    if (revoked.contains(ours)) {
+    if (revoked.any((v) => v == ours || (manifest.revoked.contains(v.short) && v.short == ours.short))) {
       return UpdateDecision(UpdateVerdict.mustUpdate, manifest: manifest,
           reason: 'this version was withdrawn');
     }
@@ -380,11 +417,8 @@ class Updater {
       return UpdateDecision(UpdateVerdict.mustUpdate, manifest: manifest,
           reason: 'this version is older than the oldest one the server supports');
     }
-    if (theirs > ours) {
-      return UpdateDecision(UpdateVerdict.available, manifest: manifest,
-          reason: 'a newer version is published');
-    }
-    return const UpdateDecision(UpdateVerdict.upToDate);
+    return UpdateDecision(UpdateVerdict.available, manifest: manifest,
+        reason: 'a newer version is published');
   }
 
   /// Downloads [manifest]'s package, checks its size and its SHA-256, and
@@ -392,30 +426,41 @@ class Updater {
   ///
   /// A package that fails either check is deleted, so a half-written or wrong
   /// file cannot be left where the next attempt would pick it up.
-  Future<File> download(UpdateManifest manifest, {void Function(int received, int total)? onProgress}) async {
+  Future<File> download(UpdateManifest manifest, {
+    void Function(int received, int total)? onProgress,
+    VoidCallback? onVerifying,
+    UpdateCancellation? cancellation,
+  }) async {
     final dir = await _updatesDirectory();
-    final name = manifest.file.isNotEmpty ? manifest.file : 'gempire-desktop-${manifest.version}.zip';
+    final name = UpdateManifest._safeFileName(manifest.file) ??
+        'G-Empire-ERP-Setup-${manifest.version}-${manifest.build}.exe';
     final target = File('${dir.path}${Platform.pathSeparator}$name');
     final partial = File('${target.path}.part');
-    if (await partial.exists()) await partial.delete();
-
-    final written = await _transport.download(Uri.parse(manifest.url), partial, onProgress: onProgress);
-
-    if (manifest.size > 0 && written != manifest.size) {
+    try {
+      cancellation?.check();
+      if (await partial.exists()) await partial.delete();
+      final written = await _transport.download(Uri.parse(manifest.url), partial,
+          onProgress: (received, total) {
+            cancellation?.check();
+            onProgress?.call(received, manifest.size > 0 ? manifest.size : total);
+          }, cancellation: cancellation);
+      cancellation?.check();
+      if (manifest.size >= 0 && written != manifest.size) {
+        throw const UpdateVerificationException('The downloaded package has the wrong size.');
+      }
+      onVerifying?.call();
+      final digest = await _sha256Of(partial);
+      cancellation?.check();
+      if (digest != manifest.sha256) {
+        throw const UpdateVerificationException('The downloaded package has the wrong hash.');
+      }
+      if (await target.exists()) await target.delete();
+      return await partial.rename(target.path);
+    } catch (_) {
       await _delete(partial);
-      throw UpdateVerificationException(
-          'The downloaded package is $written bytes and the manifest says ${manifest.size}. '
-          'Nothing was installed.');
+      cancellation?.check();
+      rethrow;
     }
-    final digest = await _sha256Of(partial);
-    if (digest != manifest.sha256) {
-      await _delete(partial);
-      throw UpdateVerificationException(
-          'The downloaded package does not match the manifest: expected ${manifest.sha256}, got $digest. '
-          'Nothing was installed.');
-    }
-    if (await target.exists()) await target.delete();
-    return partial.rename(target.path);
   }
 
   /// Hands a verified package to `updater.vbs`, which runs the PowerShell

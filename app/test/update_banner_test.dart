@@ -69,7 +69,7 @@ void main() {
 
     expect(find.text(Ar.updateReadyTitle), findsOneWidget);
     expect(find.textContaining('1.3.138 (1)'), findsOneWidget);
-    expect(find.text(Ar.updateInstallNow), findsOneWidget);
+    expect(find.text(Ar.updateDetails), findsOneWidget);
     expect(find.text(Ar.updateLater), findsOneWidget, reason: 'an available update is a choice');
 
     await expectLater(find.byType(UpdateBanner), matchesGoldenFile('goldens/update_banner.png'));
@@ -89,7 +89,7 @@ void main() {
 
     expect(find.text(Ar.updateMustTitle), findsOneWidget);
     expect(find.text(Ar.updateLater), findsNothing);
-    expect(find.text(Ar.updateInstallNow), findsOneWidget);
+    expect(find.text(Ar.updateDetails), findsOneWidget);
 
     await expectLater(find.byType(UpdateBanner), matchesGoldenFile('goldens/update_banner_required.png'));
   });
