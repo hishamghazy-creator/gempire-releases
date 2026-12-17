@@ -49,6 +49,17 @@ void main() {
     )..addFont(rootBundle.load('assets/fonts/cairo-variable.ttf'))).load();
     final sdk = Platform.environment['FLUTTER_ROOT'];
     if (sdk != null) {
+      // Widget tests use Ahem unless a real font is explicitly registered.
+      // This Linux proof uses a visible stand-in for Windows' Segoe UI.
+      final latin = File(
+        '$sdk/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
+      );
+      if (latin.existsSync()) {
+        await (FontLoader('Segoe UI')..addFont(
+              Future.value(ByteData.sublistView(latin.readAsBytesSync())),
+            ))
+            .load();
+      }
       final material = File(
         '$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
       );
@@ -59,6 +70,20 @@ void main() {
             .load();
       }
     }
+  });
+  test('shared SVG exports keep class masks and brand fills in Flutter', () {
+    final reports = File(
+      'assets/web_icons/financial-reports.svg',
+    ).readAsStringSync();
+    final brand = File('assets/web_icons/g-icon.svg').readAsStringSync();
+    expect(inlineIconPresentation(reports), contains('fill-rule="evenodd"'));
+    expect(inlineIconPresentation(brand), contains('fill="#ebc81a"'));
+    expect(inlineIconPresentation(brand), contains('fill="#fff"'));
+    expect(inlineIconPresentation(brand), isNot(contains('<style')));
+    expect(
+      File('assets/web_icons/financial-reports.svg').readAsStringSync(),
+      reports,
+    );
   });
   testWidgets(
     '1440px rail proof: Projects stream closed and open using shared icons and styling',
