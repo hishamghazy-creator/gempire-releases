@@ -1,0 +1,45 @@
+# Pictures of the program that was actually published.
+#
+# Downloads the setup the update channel points at, installs it per user, starts
+# it and photographs the screen. This is how the program is looked at before a
+# person is asked to look at it: the real installer, the real exe, the real
+# Windows fonts, not a widget tree.
+#
+# It publishes nothing and it signs in to nothing.
+name: Desktop screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the screenshots
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = '${{ github.repository }}'
+          $manifestUrl = "https://github.com/$repo/releases/download/desktop-latest/latest.json"
+          Write-Host "channel: $manifestUrl"
+          $manifest = Invoke-RestMethod -Uri $manifestUrl
+          Write-Host ($manifest | ConvertTo-Json -Depth 4)
+          $setup = Join-Path $env:RUNNER_TEMP $manifest.file
+          Invoke-WebRequest -Uri $manifest.url -OutFile $setup
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          Write-Host "downloaded $($manifest.file) sha256 $hash"
+          if ($hash -ne $manifest.sha256) { throw "the download does not match the channel's sha256" }
+          ./app/windows/test/take-screenshots.ps1 -Setup $setup -Out "${{ github.workspace }}\shots"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-screenshots
+          path: shots/*.png
+          if-no-files-found: warn
