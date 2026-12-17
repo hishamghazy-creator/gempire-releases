@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
 import '../app_state.dart';
+import '../rail_titles.dart';
 import '../strings.dart';
 import '../theme.dart';
 
@@ -23,7 +24,8 @@ class NotificationsScreen extends StatelessWidget {
       appBar: AppBar(
         title: Row(
           children: [
-            const Text(Ar.notifications, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            Text(railTitle(app, RailRoutes.notifications, Ar.notifications),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
             const SizedBox(width: 12),
             if (app.unreadNotifications > 0)
               Container(

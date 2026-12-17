@@ -59,7 +59,12 @@ class Ar {
   static const fileKeyBody =
       'الرقم السري اتقبل، بس الملف اللي على الجهاز ده مش هو اللي بيفتحه. يمكن يكون ملف حساب تاني على نفس الجهاز، '
       'ويمكن يكون الملف نفسه فيه مشكلة.';
-  static const fileKeyAdvice = 'بياناتك اللي على السيرفر زي ما هي، وتقدر تبدأ من جديد على الجهاز ده وتنزّلها من الأول.';
+  // The way out depends on which of the two it is, and the app cannot tell:
+  // if the file belongs to someone else on this PC, signing in as them is the
+  // whole fix, and starting fresh throws their queue away for nothing.
+  static const fileKeyAdvice =
+      'بياناتك اللي على السيرفر زي ما هي. لو الملف ده بتاع حساب تاني على الجهاز، سجّل دخول بالحساب ده. '
+      'ولو مش عارف، ابدأ من جديد على الجهاز ده وهينزّل شغلك من السيرفر من الأول.';
   // The fourth cause: this PC still carries the PIN record an earlier build
   // wrote. The data is untouched and this build cannot open it, so the only
   // honest choices are a fresh start or the administrator.
@@ -189,7 +194,7 @@ class Ar {
   static const noLongerShared = 'هذا السجل لم يعد مشتركاً معك';
   static const serverHas = 'السيرفر عنده';
   static const reasonHint = 'اكتب السبب هنا';
-  static const notifications = 'الإشعارات';
+  static const notifications = 'إشعارات التواصل';
   static const noNotifications = 'مفيش إشعارات';
   static const markAllRead = 'تعليم الكل كمقروء';
   static const unread = 'غير مقروء';
@@ -233,7 +238,7 @@ class Ar {
 
   // Attendance. The sentence about the office network is the whole reason the
   // offline story is honest, so it is written once and shown prominently.
-  static const attendance = 'الحضور';
+  static const attendance = 'بصمة الحضور';
   static const punchNeedsOffice =
       'البصمة لازم تكون من شبكة المكتب، فمش ممكن تتسجل من غير اتصال. لو النت كان قاطع، ابعت طلب تصحيح تحت وحد من المسؤولين يراجعه.';
   static const punchIn = 'تسجيل حضور';
@@ -303,6 +308,10 @@ class Ar {
   };
 
   // leave
+  // Not the rail's word for the leave page, deliberately. The rail's row is
+  // الإجازات - a page that lists leave - and this is a dialog that asks for one,
+  // opened from the board, with no page behind it. A dialog titled with the
+  // list's plural would name a page the person never sees.
   static const requestLeaveTitle = 'طلب إجازة';
   static const from = 'من (سنة-شهر-يوم)';
   static const to = 'إلى (سنة-شهر-يوم)';

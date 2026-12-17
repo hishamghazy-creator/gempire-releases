@@ -53,6 +53,21 @@ void main() {
       expect(rail.standalone.single.linkId, 'nav.settings', reason: 'one row that is its own link is not a heading');
     });
 
+    test('a route finds its row, and an unknown route finds nothing', () {
+      final rail = NavRail.fromRows([
+        NavRow.fromJson(row(linkId: 'nav.att', group: 'hr', route: '/attendance', ar: 'بصمة الحضور'))!,
+        NavRow.fromJson(row(linkId: 'nav.set', group: 'settings', route: '/settings', ar: 'الإعدادات'))!,
+      ]);
+
+      expect(rail.rowFor('/attendance')?.label('ar'), 'بصمة الحضور');
+      // Settings stands apart from the groups, and still answers.
+      expect(rail.rowFor('/settings')?.labelAr, 'الإعدادات');
+      // A route the rail does not carry is null, not the nearest label: the
+      // caller keeps its own word rather than showing the wrong page's title.
+      expect(rail.rowFor('/not-a-page'), isNull);
+      expect(NavRail.empty.rowFor('/attendance'), isNull);
+    });
+
     test('a label falls back rather than going blank', () {
       final r = NavRow.fromJson(row(linkId: 'nav.x', group: 'x', ar: 'عملي', en: ''))!;
       expect(r.label('en'), 'عملي');

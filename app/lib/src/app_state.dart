@@ -694,7 +694,9 @@ class AppState extends ChangeNotifier {
     final api = pageApi;
     final key = _navigationCacheKey(base);
     if (store == null || api == null || key == null || userId is! int ||
-        !_isNavScope(store, userId, base) || identical(_navRefreshStore, store)) return;
+        !_isNavScope(store, userId, base) || identical(_navRefreshStore, store)) {
+      return;
+    }
     _navRefreshStore = store;
     try {
       final nav = await api.get('/internal/workspace/nav');

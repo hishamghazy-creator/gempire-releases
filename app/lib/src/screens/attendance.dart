@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
 import '../app_state.dart';
+import '../rail_titles.dart';
 import '../strings.dart';
 import '../theme.dart';
 
@@ -43,7 +44,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            const Text(Ar.attendance, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            Text(railTitle(app, RailRoutes.attendance, Ar.attendance),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
             const SizedBox(width: 16),
             _Pill(text: app.online ? Ar.online : Ar.offline, color: app.online ? ErpTheme.green : ErpTheme.red),
           ],

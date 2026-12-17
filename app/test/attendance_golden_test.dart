@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/main.dart';
 import 'package:gempire_desktop/src/app_state.dart';
+import 'package:gempire_desktop/src/strings.dart';
 import 'package:gempire_desktop/src/screens/attendance.dart';
 import 'package:gempire_desktop/src/screens/board.dart';
 import 'package:gempire_desktop/src/theme.dart';
@@ -54,6 +55,47 @@ void main() {
     await _loadFont('NotoKufiArabic', '/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf');
     await _loadFont('MaterialIcons',
         '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+  });
+
+  testWidgets('the title comes from the rail, and falls back to its own word', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final app = AppState();
+    app.seed(userName: 'Nour', online: true, lastSync: DateTime(2026, 12, 17, 9, 42));
+    addTearDown(app.dispose);
+
+    // No rail on this PC yet: the screen keeps the word it always had rather
+    // than drawing a blank header.
+    await tester.pumpWidget(_shell(AttendanceScreen(app: app)));
+    await tester.pumpAndSettle();
+    expect(find.text(Ar.attendance), findsOneWidget);
+
+    // The rail arrives with its own label for this route. The screen follows it,
+    // so the menu item and the page it opens cannot drift apart again.
+    app.navRail = NavRail.fromJson([
+      {
+        'link_id': 'nav.hr.attendance',
+        'group_code': 'hr',
+        'group_order': 4,
+        'order': 1,
+        'route': '/attendance',
+        'label_ar': 'بصمة الحضور من السيرفر',
+        'label_en': 'Attendance',
+        'icon': 'fingerprint',
+        'group_icon': 'users',
+        'group_label_ar': 'الموارد البشرية',
+        'group_label_en': 'HR',
+        'section_codes': <String>[],
+        'section_code': null,
+        'permission_scoped': false,
+      },
+    ]);
+    await tester.pumpWidget(_shell(AttendanceScreen(app: app)));
+    await tester.pumpAndSettle();
+    expect(find.text('بصمة الحضور من السيرفر'), findsOneWidget);
+    expect(find.text(Ar.attendance), findsNothing);
   });
 
   testWidgets('attendance: the punch needs the office, the claim queues', (tester) async {
