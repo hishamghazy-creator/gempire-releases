@@ -7,6 +7,7 @@ import '../screens/attendance.dart';
 import '../screens/board.dart';
 import '../screens/notifications.dart';
 import '../strings.dart';
+import 'board_mount.dart';
 import 'desktop_shell.dart';
 import 'scoped_projects.dart';
 import 'workspace_chrome.dart';
@@ -14,8 +15,9 @@ import 'workspace_chrome.dart';
 /// Only registered pages get a body. The manifest, not this registration
 /// point, decides the title, link, visible group and access for each account.
 class DesktopWorkspace extends StatefulWidget {
-  const DesktopWorkspace({super.key, required this.app});
+  const DesktopWorkspace({super.key, required this.app, this.boardDataFactory});
   final AppState app;
+  final BoardDataFactory? boardDataFactory;
 
   @override
   State<DesktopWorkspace> createState() => _DesktopWorkspaceState();
@@ -23,12 +25,35 @@ class DesktopWorkspace extends StatefulWidget {
 
 class _DesktopWorkspaceState extends State<DesktopWorkspace> {
   bool _arabic = true;
+  BoardMount? _boardMount;
   AppState get app => widget.app;
 
   @override
   void initState() {
     super.initState();
+    _bindBoard();
     unawaited(app.refreshWebRailVersion());
+  }
+
+  void _bindBoard() {
+    _boardMount?.dispose();
+    final factory = widget.boardDataFactory;
+    _boardMount = factory == null ? null : BoardMount(app, factory);
+  }
+
+  @override
+  void didUpdateWidget(DesktopWorkspace oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.app, app) ||
+        oldWidget.boardDataFactory != widget.boardDataFactory) {
+      _bindBoard();
+    }
+  }
+
+  @override
+  void dispose() {
+    _boardMount?.dispose();
+    super.dispose();
   }
 
   @override
@@ -88,7 +113,11 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     if (allowed) {
       switch (destination.route) {
         case '/production-board':
-          return BoardScreen(app: app, showLegacyAppBar: false);
+          return BoardScreen(
+            app: app,
+            data: _boardMount?.acquire(),
+            showLegacyAppBar: false,
+          );
         case '/attendance':
           return AttendanceScreen(app: app, onBack: onBack);
         case '/notifications':
