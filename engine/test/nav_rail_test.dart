@@ -94,46 +94,4 @@ void main() {
     });
   });
 
-  group('publish steps', () {
-    List<StageTemplateEntry> template(List<String> names) => [
-          for (var i = 0; i < names.length; i++)
-            StageTemplateEntry(templateStageId: 100 + i, number: i + 1, name: names[i]),
-        ];
-
-    test('the last three columns are the publish steps, in order', () {
-      final steps = publishStepsFromTemplate(
-          template(['Content', 'Media Production', 'Design', 'Review', 'Ready to Publish', 'Published']));
-      expect(steps[103], BoardPublishStep.review);
-      expect(steps[104], BoardPublishStep.readyToPublish);
-      expect(steps[105], BoardPublishStep.published);
-      expect(steps.containsKey(100), isFalse, reason: 'Content never lifts');
-    });
-
-    test('a custom column called Review does not get drag', () {
-      // Six columns, the word "Review" appears twice: the roles are positions.
-      final steps = publishStepsFromTemplate(
-          template(['Content', 'Review', 'Design', 'Review', 'Ready to Publish', 'Published']));
-      expect(steps.containsKey(101), isFalse);
-      expect(steps[103], BoardPublishStep.review);
-    });
-
-    test('fewer than four columns means nothing lifts', () {
-      expect(publishStepsFromTemplate(template(['Content', 'Review', 'Published'])), isEmpty);
-      expect(publishStepsFromTemplate(const []), isEmpty);
-    });
-
-    test('the order comes from the numbers, not the array', () {
-      final shuffled = [
-        StageTemplateEntry(templateStageId: 5, number: 6, name: 'Published'),
-        StageTemplateEntry(templateStageId: 1, number: 1, name: 'Content'),
-        StageTemplateEntry(templateStageId: 4, number: 4, name: 'Review'),
-        StageTemplateEntry(templateStageId: 2, number: 2, name: 'Media'),
-        StageTemplateEntry(templateStageId: 6, number: 5, name: 'Ready'),
-      ];
-      final steps = publishStepsFromTemplate(shuffled);
-      expect(steps[4], BoardPublishStep.review);
-      expect(steps[6], BoardPublishStep.readyToPublish);
-      expect(steps[5], BoardPublishStep.published);
-    });
-  });
 }

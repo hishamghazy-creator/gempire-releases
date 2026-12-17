@@ -323,38 +323,41 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final (source, target, label) in [
-    (4, 5, 'جاهز للنشر'),
-    (5, 6, 'تم النشر'),
-  ]) {
-    testWidgets('only the specified publish pair $source → $target drags', (
-      tester,
-    ) async {
-      final fixture = _Fixture(taskStage: source);
-      await mount(tester, fixture);
-      await revealPublishStages(tester);
-      expect(
-        find.ancestor(of: card, matching: find.byType(Draggable<TaskRow>)),
-        findsOneWidget,
-      );
-      await tester.dragFrom(
-        tester.getCenter(card),
-        tester.getCenter(column(target)) - tester.getCenter(card),
-      );
-      await tester.pumpAndSettle();
-      expect(fixture.moveCount, 0);
-      final dialog = find.byType(SimpleDialog);
-      expect(find.text('نقل إلى مرحلة'), findsOneWidget);
-      await tester.tap(find.descendant(of: dialog, matching: find.text(label)));
-      await tester.pumpAndSettle();
-      expect(fixture.assignCount, 0);
-      expect(fixture.moveCount, 1);
-      expect(
-        find.descendant(of: column(target), matching: card),
-        findsOneWidget,
-      );
-    });
-  }
+  test('the drag gate is off until the template carries a role', () {
+    // This is the check that fails if someone turns drag on without the
+    // server's rule behind it. The web's move_post is the authority: forward
+    // only by position, a free run between the last two template rows either
+    // way, Published excluded, exact template names. Nothing in the template
+    // payload says which row is which yet, so the desktop may not guess.
+    expect(
+      kBoardDragEnabled,
+      isFalse,
+      reason: 'turn kBoardDragEnabled on only when the template payload carries '
+          'a role per row, derived from the same code path move_post enforces',
+    );
+  });
+
+  testWidgets('a card does not lift even when the board says it may move', (
+    tester,
+  ) async {
+    // The fixture supplies publish steps and canMove, which is exactly the case
+    // that used to drag. The gate has to hold against it.
+    final fixture = _Fixture(taskStage: 4);
+    await mount(tester, fixture);
+    await revealPublishStages(tester);
+    expect(
+      find.ancestor(of: card, matching: find.byType(Draggable<TaskRow>)),
+      findsNothing,
+    );
+    await tester.dragFrom(
+      tester.getCenter(card),
+      tester.getCenter(column(5)) - tester.getCenter(card),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(SimpleDialog), findsNothing);
+    expect(fixture.moveCount, 0);
+    expect(find.descendant(of: column(4), matching: card), findsOneWidget);
+  });
 
   for (final source in [1, 2, 3, 6]) {
     testWidgets('stage $source never lifts, even with Move permission', (

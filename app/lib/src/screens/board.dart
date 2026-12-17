@@ -143,6 +143,13 @@ class _BoardScreenState extends State<BoardScreen> {
     }
   }
 
+  /// The step a drag may move a card to, from the step it sits in now.
+  ///
+  /// This describes the mechanism, not the permission. Nothing supplies a
+  /// publish step today - the stage template carries no role - so this returns
+  /// null for every real card and no card lifts. [kBoardDragEnabled] is the
+  /// gate that keeps it that way even if something later starts supplying
+  /// steps from a guess.
   BoardPublishStep? _dragSuccessor(BoardPublishStep? from) => switch (from) {
     BoardPublishStep.review => BoardPublishStep.readyToPublish,
     BoardPublishStep.readyToPublish => BoardPublishStep.published,
@@ -151,6 +158,7 @@ class _BoardScreenState extends State<BoardScreen> {
 
   int? _dragDestination(TaskRow task) {
     final gateway = data;
+    if (!kBoardDragEnabled) return null;
     if (gateway == null ||
         !_visible(task) ||
         !gateway.canMove(task.taskId) ||
@@ -177,6 +185,10 @@ class _BoardScreenState extends State<BoardScreen> {
     return destinations.length == 1 ? destinations.single.id : null;
   }
 
+  /// Moves a card, either from the card's own Move action (which asks the
+  /// server which destinations exist, so the list is the server's answer and
+  /// not the client's guess) or from a drop, which can only happen when drag is
+  /// on. Offline the gateway refuses, and that refusal is the backstop.
   Future<void> _move(TaskRow task, [int? droppedStage]) async {
     final gateway = data;
     if (gateway == null ||

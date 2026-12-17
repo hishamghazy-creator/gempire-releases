@@ -65,6 +65,10 @@ class AppState extends ChangeNotifier {
   /// Which stages carry the two publish transitions, by position in the
   /// workspace's stage template. Empty means nothing lifts and every move is
   /// the Move button.
+  /// Publish steps by stage id. Empty, and it stays empty until the template
+  /// carries a role per row: the board may not infer which column is review
+  /// from its number, because `move_post` on the server is the rule and it does
+  /// not count positions. See [kBoardDragEnabled].
   Map<int, BoardPublishStep> publishSteps = const {};
 
   bool online = false;
@@ -576,24 +580,11 @@ class AppState extends ChangeNotifier {
   /// The rail and the stage template as they were last seen on this PC.
   void _readCachedNavigation() {
     navRail = NavRail.decode(_store?.meta('nav_rail'));
-    publishSteps = _stepsFromCachedTemplate(_store?.meta('stage_template'));
+    // The template is cached for its names and order; it carries no role yet,
+    // so nothing here becomes a publish step.
+    publishSteps = const {};
   }
 
-  static Map<int, BoardPublishStep> _stepsFromCachedTemplate(String? json) {
-    if (json == null || json.isEmpty) return const {};
-    try {
-      final raw = jsonDecode(json);
-      if (raw is! List) return const {};
-      final template = <StageTemplateEntry>[];
-      for (final entry in raw) {
-        final parsed = StageTemplateEntry.fromJson(entry);
-        if (parsed != null) template.add(parsed);
-      }
-      return publishStepsFromTemplate(template);
-    } on FormatException {
-      return const {};
-    }
-  }
 
   /// Fetches the rail for this person and the workspace's stage template, and
   /// keeps both in the local file. Never throws: a rail that cannot be fetched
@@ -615,7 +606,7 @@ class AppState extends ChangeNotifier {
       final template = await api.send(const ApiRequest.get('/production-board/template'));
       if (template.ok && template.json is List) {
         _store?.setMeta('stage_template', jsonEncode(template.json));
-        publishSteps = _stepsFromCachedTemplate(jsonEncode(template.json));
+        publishSteps = const {};
       }
       notifyListeners();
     } on Object {

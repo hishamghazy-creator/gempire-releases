@@ -246,23 +246,23 @@ class StageTemplateEntry {
   }
 }
 
-/// Which stages carry a publish step, by position in the template.
+/// Which stages carry a publish step.
 ///
-/// **Never by label.** A workspace can rename a column to مراجعة or Review, and
-/// a custom column with the same word must not acquire drag: the roles are the
-/// last three positions of the ordered template, which is how the board itself
-/// is described server-side ("content -> media -> design -> review -> publishing
-/// station, then the post leaves the board when it is published").
+/// There is no function here, and that is the fix. The board used to derive the
+/// roles from position: the last three numbered stages were review,
+/// ready-to-publish and published. That was wrong twice over. The live template
+/// is five rows (كونتنت، ميديا برودكشن، تصميم، مراجعة، جاهز للنشر), so there are two
+/// rows after design, not three; and Published is not a template row at all, it
+/// is a post status. Counting from the end therefore put design in a run the
+/// server refuses, which is a client inventing a permission.
 ///
-/// Fewer than four stages means no roles at all: a template that is not the
-/// pipeline gets no drag, and a card can still be moved with the Move button.
-Map<int, BoardPublishStep> publishStepsFromTemplate(List<StageTemplateEntry> template) {
-  final ordered = [...template]..sort((a, b) => a.number.compareTo(b.number));
-  if (ordered.length < 4) return const {};
-  final last = ordered.length - 1;
-  return {
-    ordered[last - 2].templateStageId: BoardPublishStep.review,
-    ordered[last - 1].templateStageId: BoardPublishStep.readyToPublish,
-    ordered[last].templateStageId: BoardPublishStep.published,
-  };
-}
+/// The authority is `move_post` on the server: forward only by position, except
+/// a free run between the last two template rows in either direction, with
+/// Published not included, and the target must be an exact template name. The
+/// server is adding a `role` per template row, derived from that same code
+/// path. The desktop reads the field when it arrives. It does not infer a role
+/// from a number, and it does not key on a name, because a workspace can rename
+/// a column to مراجعة or Review and a custom column with that word must not
+/// acquire drag.
+///
+/// [BoardPublishStep] stays: it is the vocabulary the role field maps onto.
