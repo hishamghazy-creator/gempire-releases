@@ -1,0 +1,12 @@
+name: gempire_sync
+description: Offline-first sync engine for the G-EMPIRE ERP (shared by the phone and the Windows desktop app).
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.6.0
+dependencies:
+  sqlite3: ^2.4.0
+  http: ^1.2.0
+dev_dependencies:
+  test: ^1.25.0
+  lints: ^4.0.0

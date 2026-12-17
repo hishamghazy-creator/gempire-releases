@@ -1,0 +1,95 @@
+/// A real render of the notifications screen: what the server told this person
+/// about their own work, in Arabic, with the unread count and mark-read.
+library;
+
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gempire_desktop/src/app_state.dart';
+import 'package:gempire_desktop/src/screens/notifications.dart';
+import 'package:gempire_desktop/src/theme.dart';
+import 'package:gempire_sync/gempire_sync.dart';
+
+Future<void> _loadFont(String family, String path) async {
+  final bytes = File(path).readAsBytesSync();
+  final loader = FontLoader(family)..addFont(Future.value(ByteData.view(bytes.buffer)));
+  await loader.load();
+}
+
+void main() {
+  setUpAll(() async {
+    await _loadFont('Roboto', '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf');
+    await _loadFont('NotoKufiArabic', '/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf');
+    await _loadFont('MaterialIcons',
+        '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+  });
+
+  testWidgets('notifications, unread and read', (tester) async {
+    tester.view.physicalSize = const Size(1000, 420);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final app = AppState();
+    app.seed(
+      userName: 'Nour',
+      online: true,
+      queued: 0,
+      lastSync: DateTime(2026, 12, 17, 9, 42),
+      tasks: [
+        TaskRow(
+          taskId: 3,
+          title: 'مراجعة بوست العيد الوطني',
+          description: 'بوست جاهز لاعتماد النشر',
+          status: 'Pending Approval',
+          dueDate: '2026-12-17',
+          stageId: 5,
+          syncState: 'synced',
+          syncNote: null,
+          hidden: false,
+        ),
+      ],
+      notifications: [
+        NotificationRow(
+          notificationId: 41,
+          triggerType: 'task_approval_modification_required',
+          relatedTaskId: 3,
+          createdAt: '2026-12-17T07:10:00Z',
+        ),
+        NotificationRow(
+          notificationId: 40,
+          triggerType: 'leave_decided',
+          createdAt: '2026-12-17T06:02:00Z',
+        ),
+        NotificationRow(
+          notificationId: 39,
+          triggerType: 'late_permission_granted',
+          createdAt: '2026-12-16T15:40:00Z',
+        ),
+        NotificationRow(
+          notificationId: 38,
+          triggerType: 'payslip_ready',
+          createdAt: '2026-12-15T09:00:00Z',
+          readAt: '2026-12-15T09:30:00Z',
+        ),
+      ],
+    );
+    addTearDown(app.dispose);
+
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ErpTheme.build(fontFamily: 'Roboto', fontFamilyFallback: const ['NotoKufiArabic']),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: NotificationsScreen(app: app),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(NotificationsScreen),
+      matchesGoldenFile('goldens/notifications.png'),
+    );
+  });
+}

@@ -1,0 +1,179 @@
+import 'package:flutter/material.dart';
+import 'package:gempire_sync/gempire_sync.dart';
+
+import '../app_state.dart';
+import '../strings.dart';
+import '../theme.dart';
+
+/// A leave request is complete at the moment it is typed, so it is queued
+/// like a comment: saved here, sent when the line is back, and the person's
+/// own words stay visible if the server refuses it.
+class LeaveRequestPanel extends StatefulWidget {
+  const LeaveRequestPanel({super.key, required this.app});
+  final AppState app;
+
+  @override
+  State<LeaveRequestPanel> createState() => _LeaveRequestPanelState();
+}
+
+class _LeaveRequestPanelState extends State<LeaveRequestPanel> {
+  final _start = TextEditingController();
+  final _end = TextEditingController();
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _start.dispose();
+    _end.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final requests = widget.app.leaveRequests;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(Ar.requestLeaveTitle, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5, letterSpacing: 0.8)),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            SizedBox(width: 185, child: TextField(controller: _start, decoration: const InputDecoration(labelText: Ar.from))),
+            const SizedBox(width: 10),
+            SizedBox(width: 185, child: TextField(controller: _end, decoration: const InputDecoration(labelText: Ar.to))),
+            const SizedBox(width: 10),
+            SizedBox(
+              width: 340,
+              child: TextField(
+                controller: _reason,
+                decoration: const InputDecoration(labelText: Ar.reason, hintText: Ar.reasonHint),
+              ),
+            ),
+            const Spacer(),
+            const SizedBox(width: 10),
+            ElevatedButton(
+              onPressed: () {
+                final start = _start.text.trim();
+                final end = _end.text.trim().isEmpty ? start : _end.text.trim();
+                if (start.isEmpty) return;
+                widget.app.requestLeave(startDate: start, endDate: end, reason: _reason.text.trim());
+                _start.clear();
+                _end.clear();
+                _reason.clear();
+              },
+              child: const Text(Ar.send),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        for (final r in requests) _LeaveRow(op: r),
+        // What the server says about them, including the decider's own words,
+        // so the person can read the answer offline.
+        for (final row in widget.app.leaves) _ServerLeave(row: row),
+      ],
+    );
+  }
+}
+
+class _LeaveRow extends StatelessWidget {
+  const _LeaveRow({required this.op});
+  final OutboxOp op;
+
+  @override
+  Widget build(BuildContext context) {
+    final body = (op.payload['body'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final span = '${Ar.spanFrom} ${arDate(body['start_date'] as String?)} '
+        '${Ar.spanTo} ${arDate(body['end_date'] as String?)}';
+    final reason = (body['reason'] as String?) ?? '';
+    final label = switch (op.state) {
+      'synced' || 'applied' || 'duplicate' => Ar.sent,
+      'conflict' => Ar.conflict,
+      'rejected' => Ar.refused,
+      _ => Ar.waiting,
+    };
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: ErpTheme.card,
+        border: Border.all(color: op.isRefused ? ErpTheme.red.withValues(alpha: 0.5) : ErpTheme.line),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Text(span, style: const TextStyle(fontSize: 13)),
+          if (reason.isNotEmpty) ...[
+            const SizedBox(width: 10),
+            Expanded(child: Text(reason, style: const TextStyle(color: ErpTheme.dim, fontSize: 12))),
+          ] else
+            const Spacer(),
+          // A refusal keeps the request and says why, in Arabic, from the
+          // server's stable code rather than its English sentence.
+          if (op.isRefused) ...[
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                arSyncNote(op.lastError),
+                style: const TextStyle(color: ErpTheme.red, fontSize: 12),
+              ),
+            ),
+          ],
+          SyncBadge(op.state, label: label),
+        ],
+      ),
+    );
+  }
+}
+
+class _ServerLeave extends StatelessWidget {
+  const _ServerLeave({required this.row});
+  final Map<String, dynamic> row;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = row['status'] as String?;
+    final color = switch (status) {
+      'approved' => ErpTheme.green,
+      'declined' => ErpTheme.red,
+      _ => ErpTheme.amber,
+    };
+    final note = (row['decision_note'] as String?) ?? '';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: ErpTheme.card,
+        border: Border.all(color: ErpTheme.line),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Text(
+            '${Ar.spanFrom} ${arDate(row['start_date'] as String?)} ${Ar.spanTo} ${arDate(row['end_date'] as String?)}',
+            style: const TextStyle(fontSize: 13),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              (row['reason'] as String?) ?? '',
+              style: const TextStyle(color: ErpTheme.dim, fontSize: 12),
+            ),
+          ),
+          if (note.isNotEmpty) ...[
+            Flexible(child: Text(note, style: const TextStyle(color: ErpTheme.dim, fontSize: 12))),
+            const SizedBox(width: 10),
+          ],
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+            decoration: BoxDecoration(
+              border: Border.all(color: color.withValues(alpha: 0.5)),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(arLeaveStatus(status), style: TextStyle(color: color, fontSize: 11.5)),
+          ),
+        ],
+      ),
+    );
+  }
+}

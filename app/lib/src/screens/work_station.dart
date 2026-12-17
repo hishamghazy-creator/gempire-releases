@@ -1,0 +1,284 @@
+import 'package:flutter/material.dart';
+import 'package:gempire_sync/gempire_sync.dart';
+
+import '../app_state.dart';
+import '../strings.dart';
+import '../theme.dart';
+import '../widgets/task_editor.dart';
+
+class WorkStationScreen extends StatelessWidget {
+  const WorkStationScreen({super.key, required this.app});
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: app,
+      builder: (context, _) {
+        return Scaffold(
+          appBar: AppBar(
+            title: Row(
+              children: [
+                const Text(Ar.workStation, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                const SizedBox(width: 16),
+                _Pill(
+                  text: app.online ? Ar.online : Ar.offline,
+                  color: app.online ? ErpTheme.green : ErpTheme.red,
+                ),
+                const SizedBox(width: 8),
+                if (app.queued > 0) _Pill(text: '${app.queued} ${Ar.queued}', color: ErpTheme.amber),
+                const SizedBox(width: 8),
+                if (app.lastSync != null)
+                  _Pill(text: '${Ar.lastSync} ${arTime(app.lastSync!)}', color: ErpTheme.dim),
+              ],
+            ),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Center(child: Text(app.userName, style: const TextStyle(color: ErpTheme.dim, fontSize: 12.5))),
+              ),
+              IconButton(
+                tooltip: Ar.attendance,
+                onPressed: app.showAttendance,
+                icon: const Icon(Icons.fingerprint, size: 19),
+              ),
+              IconButton(
+                tooltip: Ar.notifications,
+                onPressed: app.showNotifications,
+                icon: Badge(
+                  isLabelVisible: app.unreadNotifications > 0,
+                  label: Text('${app.unreadNotifications}'),
+                  child: const Icon(Icons.notifications_none, size: 19),
+                ),
+              ),
+              IconButton(
+                tooltip: Ar.boardView,
+                onPressed: app.showBoard,
+                icon: const Icon(Icons.view_kanban_outlined, size: 19),
+              ),
+              IconButton(
+                tooltip: Ar.syncNow,
+                onPressed: app.busy ? null : () => app.syncNow(),
+                icon: app.busy
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.sync, size: 19),
+              ),
+              PopupMenuButton<String>(
+                onSelected: (value) {
+                  if (value == 'signout') _signOut(context);
+                },
+                itemBuilder: (_) => const [PopupMenuItem(value: 'signout', child: Text(Ar.signOut))],
+              ),
+            ],
+          ),
+          body: RefreshIndicator(
+            onRefresh: app.syncNow,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(22, 14, 22, 28),
+              children: [
+                if (app.error != null)
+                  _Banner(text: app.error!, color: ErpTheme.red),
+                if (app.tasks.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 40),
+                    child: Center(
+                      child: Text(Ar.nothingAssigned, style: TextStyle(color: ErpTheme.dim)),
+                    ),
+                  ),
+                for (final group in _grouped(app.tasks)) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, bottom: 8),
+                    child: Text(group.key.toUpperCase(),
+                        style: const TextStyle(color: ErpTheme.dim, fontSize: 11.5, letterSpacing: 0.8)),
+                  ),
+                  for (final task in group.value) _TaskTile(app: app, task: task),
+                ],
+                if (app.refused.isNotEmpty) ...[
+                  const SizedBox(height: 26),
+                  const Text(Ar.notSavedNoLongerYours,
+                      style: TextStyle(color: ErpTheme.red, fontSize: 12, letterSpacing: 0.8, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  for (final row in app.refused) _RefusedTile(row: row),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// My Work: what is due first, grouped the way a person thinks about a week.
+List<MapEntry<String, List<TaskRow>>> _grouped(List<TaskRow> tasks) {
+  final today = DateTime.now();
+  DateTime? day(DateTime? d) => d == null ? null : DateTime(d.year, d.month, d.day);
+  final startOfToday = DateTime(today.year, today.month, today.day);
+  final groups = <String, List<TaskRow>>{};
+  String bucket(TaskRow t) {
+    final due = day(DateTime.tryParse(t.dueDate ?? ''));
+    if (due == null) return Ar.noDate;
+    final diff = due.difference(startOfToday).inDays;
+    if (diff < 0) return Ar.overdue;
+    if (diff == 0) return Ar.today;
+    if (diff <= 7) return Ar.thisWeek;
+    return Ar.later;
+  }
+
+  for (final task in tasks) {
+    groups.putIfAbsent(bucket(task), () => []).add(task);
+  }
+  const order = [Ar.overdue, Ar.today, Ar.thisWeek, Ar.later, Ar.noDate];
+  for (final list in groups.values) {
+    list.sort((a, b) => (a.dueDate ?? '9999').compareTo(b.dueDate ?? '9999'));
+  }
+  return [
+    for (final key in order)
+      if (groups.containsKey(key)) MapEntry(key, groups[key]!),
+  ];
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({required this.text, required this.color});
+  final String text;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+        decoration: BoxDecoration(
+          border: Border.all(color: color.withValues(alpha: 0.5)),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(text, style: TextStyle(color: color, fontSize: 11.5)),
+      );
+}
+
+class _Banner extends StatelessWidget {
+  const _Banner({required this.text, required this.color});
+  final String text;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          border: Border.all(color: color.withValues(alpha: 0.5)),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(text, style: TextStyle(color: color, fontSize: 12.5)),
+      );
+}
+
+class _TaskTile extends StatelessWidget {
+  const _TaskTile({required this.app, required this.task});
+  final AppState app;
+  final TaskRow task;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+      decoration: BoxDecoration(
+        color: ErpTheme.card,
+        border: Border.all(color: ErpTheme.line),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 46,
+            child: Text('#${task.taskId}', style: const TextStyle(color: ErpTheme.dim, fontSize: 12)),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(task.title ?? '', style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+                if ((task.description ?? '').isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(task.description!, style: const TextStyle(color: ErpTheme.dim, fontSize: 12.5)),
+                  ),
+                if (task.syncNote != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(arSyncNote(task.syncNote), style: const TextStyle(color: ErpTheme.red, fontSize: 12)),
+                  ),
+              ],
+            ),
+          ),
+          if ((task.dueDate ?? '').isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: Text('${Ar.due} ${arDate(task.dueDate)}', style: const TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
+            ),
+          const SizedBox(width: 12),
+          Text(arStatus(task.status), style: const TextStyle(color: ErpTheme.text, fontSize: 12.5)),
+          const SizedBox(width: 12),
+          SyncBadge(task.syncState),
+          IconButton(
+            tooltip: 'Edit',
+            onPressed: () => showTaskEditor(context, app, task),
+            icon: const Icon(Icons.edit_outlined, size: 17, color: ErpTheme.dim),
+          ),
+        ],
+      ),
+    );
+  }
+
+}
+
+/// Signing out on a shared PC keeps the queue, so the person is told that
+/// rather than discovering it. The outbox is theirs; it is not thrown away.
+Future<void> _signOut(BuildContext context) async {
+  final app = context.findAncestorWidgetOfExactType<WorkStationScreen>()!.app;
+  if (app.queued == 0) {
+    await app.signOut();
+    return;
+  }
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text(Ar.signOutWithQueueTitle),
+      content: Text('${Ar.signOutWithQueue}\n${app.queued} ${Ar.queued}'),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text(Ar.stay)),
+        FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text(Ar.signOutAnyway)),
+      ],
+    ),
+  );
+  if (go == true) await app.signOut();
+}
+
+class _RefusedTile extends StatelessWidget {
+  const _RefusedTile({required this.row});
+  final RefusedRow row;
+
+  @override
+  Widget build(BuildContext context) {
+    final own = row.ownChanges.entries.map((e) => '${arFieldName(e.key)}: ${e.value}').join(' · ');
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        border: Border.all(color: ErpTheme.red.withValues(alpha: 0.45)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('#${row.entityId}  ${Ar.yourText} — $own', style: const TextStyle(fontSize: 13)),
+          const SizedBox(height: 3),
+          Text(
+            arServerError(code: row.serverCode, values: row.serverValues, fallback: row.serverSays),
+            style: const TextStyle(color: ErpTheme.red, fontSize: 12),
+          ),
+          const SizedBox(height: 2),
+          const Text(Ar.noLongerShared, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
+        ],
+      ),
+    );
+  }
+}

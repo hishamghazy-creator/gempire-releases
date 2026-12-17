@@ -1,0 +1,30 @@
+name: gempire_desktop
+description: G-EMPIRE ERP desktop client - offline-first, carrying the shared sync engine.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+  gempire_sync:
+    path: ../engine
+  # SQLCipher is the SQLite this app ships: the local database holds company
+  # data on a shared office PC, so it is encrypted at rest.
+  sqlcipher_flutter_libs: ^0.6.4
+  flutter_secure_storage: ^9.2.2
+  path_provider: ^2.1.4
+  crypto: ^3.0.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
