@@ -1,0 +1,218 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:gempire_sync/gempire_sync.dart';
+
+import '../../page_api.dart';
+import 'finance_reader.dart';
+import 'finance_snapshot.dart';
+import 'finance_widgets.dart';
+import 'report_data.dart';
+
+class FinancialReportsPage extends StatefulWidget {
+  const FinancialReportsPage({
+    super.key,
+    required this.api,
+    this.onUnauthorized,
+  });
+  final PageApi api;
+  final VoidCallback? onUnauthorized;
+
+  @override
+  State<FinancialReportsPage> createState() => _FinancialReportsPageState();
+}
+
+class _FinancialReportsPageState extends State<FinancialReportsPage> {
+  final _reader = FinanceReader<List<ApiResult>>();
+  int _revision = 0;
+  String t(String ar, String en) =>
+      Directionality.of(context) == TextDirection.rtl ? ar : en;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  @override
+  void didUpdateWidget(covariant FinancialReportsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.api, widget.api)) _refresh();
+  }
+
+  @override
+  void dispose() {
+    _reader.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    final revision = ++_revision;
+    final api = widget.api;
+    await _reader.load(
+      () => Future.wait([
+        for (final part in ['revenue', 'receivables', 'aging'])
+          api.get('/financial-reports/$part'),
+      ]),
+    );
+    if (mounted &&
+        revision == _revision &&
+        _reader.value?.any(
+              (result) => result.kind == ApiResultKind.unauthorized,
+            ) ==
+            true) {
+      widget.onUnauthorized?.call();
+    }
+  }
+
+  T? _decode<T>(int index, T Function(Map<String, Object?>) read) {
+    final result = _reader.value?[index];
+    if (result == null || !result.ok) return null;
+    try {
+      return read(financeObject(result.json));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _reader,
+    builder: (context, _) {
+      if (_reader.value?.any(suppressFinanceBody) == true) {
+        return const SizedBox.shrink();
+      }
+      final loading = _reader.status == FinanceReadStatus.loading;
+      final revenue = _decode(0, RevenueReportData.fromJson);
+      final receivables = _decode(1, ReceivablesReportData.fromJson);
+      final aging = _decode(2, AgingReportData.fromJson);
+      final unavailable = t(
+        'تعذّر تحميل البيانات.',
+        'Could not load this data.',
+      );
+      return FinancePageBody(
+        eyebrow: t('الدفعة 12', 'Batch 12'),
+        title: t('التقارير المالية', 'Financial Reports'),
+        description: t(
+          'كل رقم هنا يُحتسب مباشرةً من سجلات الفواتير/المدفوعات/المصروفات — وليس رقمًا مخزّنًا مؤقتًا أبدًا.',
+          'Every figure comes directly from invoice, payment and expense records, never a cached number.',
+        ),
+        refreshLabel: loading
+            ? t('جارٍ التحديث...', 'Refreshing...')
+            : t('تحديث', 'Refresh'),
+        onRefresh: loading ? null : _refresh,
+        children: [
+          if (loading)
+            Center(
+              child: Text(t('جارٍ تحميل التقارير...', 'Loading reports...')),
+            )
+          else ...[
+            FinancePanel(
+              eyebrow: t('الإيرادات', 'Revenue'),
+              title: revenue?.issued.display() ?? unavailable,
+              headingGap: 29,
+              child: _muted(
+                revenue == null
+                    ? null
+                    : t(
+                        'المُحصّل ${revenue.collected.display()} عبر ${revenue.invoiceCount} فاتورة.',
+                        'Collected ${revenue.collected.display()} across ${revenue.invoiceCount} invoices.',
+                      ),
+              ),
+            ),
+            FinancePanel(
+              eyebrow: t('الذمم المدينة', 'Receivables'),
+              title: receivables == null
+                  ? unavailable
+                  : t(
+                      '${receivables.outstanding.display()} مستحقة',
+                      '${receivables.outstanding.display()} outstanding',
+                    ),
+              headingGap: 29,
+              child: receivables == null
+                  ? _muted(null)
+                  : receivables.items.isEmpty
+                  ? _muted(
+                      receivables.outstanding.amount.isZero
+                          ? t(
+                              'لا توجد ذمم مدينة مستحقة.',
+                              'No outstanding receivables.',
+                            )
+                          : t(
+                              'لم يرجع الخادم تفاصيل الذمم.',
+                              'The server did not return receivable rows.',
+                            ),
+                    )
+                  : _table(
+                      [
+                        t('الفاتورة', 'Invoice'),
+                        t('الاستحقاق', 'Due'),
+                        t('المستحق', 'Outstanding'),
+                        t('الحالة', 'Status'),
+                      ],
+                      [
+                        for (final item in receivables.items)
+                          [
+                            item.number ?? '#${item.id}',
+                            item.due ?? '-',
+                            item.outstanding.display(),
+                            item.status,
+                          ],
+                      ],
+                    ),
+            ),
+            FinancePanel(
+              eyebrow: t('الفئات', 'Aging'),
+              title: t('تقادم الذمم المدينة', 'Receivable Aging'),
+              headingGap: 29,
+              child: aging == null
+                  ? _muted(unavailable)
+                  : _table(
+                      [
+                        t('الفئة', 'Bucket'),
+                        t('المستحق', 'Outstanding'),
+                        t('الفواتير', 'Invoices'),
+                      ],
+                      [
+                        for (final bucket in aging.buckets)
+                          [
+                            bucket.name,
+                            bucket.outstanding.display(),
+                            '${bucket.invoiceCount}',
+                          ],
+                      ],
+                    ),
+            ),
+          ],
+        ],
+      );
+    },
+  );
+
+  Widget _muted(String? value) => SizedBox(
+    height: 40,
+    child: value == null
+        ? null
+        : Align(
+            alignment: AlignmentDirectional.topStart,
+            child: Text(
+              value,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+  );
+
+  Widget _table(List<String> labels, List<List<String>> cells) =>
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          columns: [for (final label in labels) DataColumn(label: Text(label))],
+          rows: [
+            for (final row in cells)
+              DataRow(cells: [for (final value in row) DataCell(Text(value))]),
+          ],
+        ),
+      );
+}
