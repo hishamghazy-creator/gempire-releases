@@ -51,3 +51,10 @@ flutter:
     # The web's own icon files, byte for byte, with MANIFEST.json recording the
     # sha256 of each. Registered here or they do not ship at all.
     - assets/web_icons/
+    # The Arabic face the design tokens name, and its licence, so the licence
+    # travels with the font.
+    - assets/fonts/Cairo-OFL.txt
+  fonts:
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/cairo-variable.ttf
