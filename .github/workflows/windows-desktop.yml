@@ -388,8 +388,12 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
           if (-not (Test-Path $iscc)) { throw 'ISCC.exe is not available, so the update path cannot be proven.' }
 
+      # Windows PowerShell 5.1 on purpose: the harness compiles its two stub
+      # programs with Add-Type -OutputType WindowsApplication, and PowerShell 7
+      # removed that: "Both the assembly types 'ConsoleApplication' and
+      # 'WindowsApplication' are not currently supported."
       - name: Prove install, setup-to-setup update and watchdog rollback
-        shell: pwsh
+        shell: powershell
         run: ./app/windows/test/test-updater.ps1
 
   # Only a hand-started run with `publish` ticked writes the channel pointer, so
