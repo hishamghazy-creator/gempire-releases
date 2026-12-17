@@ -303,11 +303,33 @@ requirement for web and mobile. The screen that shows it belongs to whoever owns
 The engine side is no longer on this list. The schema stamp described above has
 landed, and the rollback promise now covers the database as well as the code.
 
-1. The Dart side: the check, the download, the progress screen, reading
-   `rolled-back-versions.txt` and the two doors that override it, and the
-   hand-off to `updater.vbs`. `app/lib/src/` has none of it yet; the pieces it
-   needs are all in this document. The heartbeat half is done: `app/lib/main.dart`
-   writes `started.txt` on its first real frame.
-2. Code signing, if the "unknown publisher" line in the first install's dialog
+The Dart side of the update path has landed too. `app/lib/src/updater.dart`
+reads `latest.json`, compares `(major, minor, patch, build)` against the build
+it is running, downloads the package, checks its size and its SHA-256 against
+the manifest, and only then hands it to `updater.vbs`. `app/lib/src/widgets/
+update_banner.dart` is the strip that offers it. Three rules it keeps:
+
+* nothing is installed without a press - a check that finds a new version
+  changes a word on screen and nothing else;
+* a package whose size or hash does not match is deleted, never installed;
+* a version that must not keep running (listed in `revoked`, or below
+  `min_supported`) is not offered as a choice, and the strip has no "later".
+
+It checks once at launch and every six hours after that, plus once when the
+machine wakes. The person works on this PC all day, so this is a background
+check, not a poll: the request is a few hundred bytes.
+
+What is still missing:
+
+1. The two doors that override the rollback list. The app now reads
+   `rolled-back-versions.txt` and does not offer a build this PC already rolled
+   back, so the nag is gone; what is missing is the deliberate way past it when
+   the person wants to try that build again anyway. The updater records
+   `1.3.138+1` now rather than `1.3.138`, so a fixed build of the same release
+   is not suppressed by an older failure - and an entry written by the older
+   build still suppresses the release it names.
+2. A progress screen. The strip shows a percentage and a bar while the package
+   downloads; there is no separate screen for it.
+3. Code signing, if the "unknown publisher" line in the first install's dialog
    ever bothers him. It is not needed for the update path, and a certificate
    costs money every year, which he has said he does not want to spend.

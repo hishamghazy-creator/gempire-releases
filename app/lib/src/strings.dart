@@ -77,6 +77,20 @@ class Ar {
       'أي كتابة لسه في الانتظار هتضيع مع المسح، ومش هينفع نرجّعها. '
       'وهتختار رقم سري جديد للجهاز ده بعد كده.';
   static const startFreshConfirm = 'امسح وابدأ من جديد';
+
+  // The update the app finds for itself. It never installs without a press,
+  // and it never installs a file that does not match the manifest.
+  static const updateReadyTitle = 'نسخة جديدة جاهزة';
+  static const updateReadyBody = 'النسخة {version} نزلت على قناة التحديث. تقدر تثبتها دلوقتي، أو تكمّل شغلك وتثبتها بعدين.';
+  static const updateInstallNow = 'ثبّتها دلوقتي';
+  static const updateLater = 'بعدين';
+  static const updateDownloading = 'بننزّل النسخة الجديدة…';
+  static const updateMustTitle = 'لازم تحدّث البرنامج';
+  static const updateMustBody = 'النسخة اللي على الجهاز دي مبقاش مسموح تشتغل. حدّثها عشان شغلك يفضل يوصل للسيرفر.';
+  static const updateInstalling = 'البرنامج هيتقفل ويفتح تاني عشان يثبّت النسخة الجديدة.';
+  static const updateFailed = 'مش قدرنا ننزّل النسخة الجديدة. جرّب تاني بعد شوية، وشغلك زي ما هو.';
+  static const updateHashMismatch = 'الملف اللي نزل مش مطابق للنسخة المعلنة، فاتمسح وماتثبتش حاجة.';
+  static const updateVerifying = 'بنتأكد من الملف…';
   /// Start fresh could not delete the file. Ordinary causes: another copy of
   /// the program is open, or a backup or antivirus tool is reading it.
   static const startFreshFileBusy =

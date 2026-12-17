@@ -16,6 +16,8 @@ import 'src/screens/pin_gate.dart';
 import 'src/screens/sign_in.dart';
 import 'src/screens/work_station.dart';
 import 'src/theme.dart';
+import 'src/updater.dart';
+import 'src/widgets/update_banner.dart';
 
 /// The engine talks to SQLite through `package:sqlite3`, which loads the
 /// library by name from the system. On Windows the database library ships
@@ -83,6 +85,7 @@ class GempireDesktopApp extends StatefulWidget {
 class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindingObserver {
   late final AppState _app = widget.app ?? AppState();
   bool _loaded = false;
+  Timer? _updateTimer;
 
   @override
   void initState() {
@@ -91,9 +94,16 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
     // A key press counts as the person still being there. Returning false
     // leaves every shortcut and text field working normally.
     HardwareKeyboard.instance.addHandler(_onKey);
+    // The updater reads the channel; nothing happens without a press on the
+    // strip it produces. Windows only, and it never blocks the first screen.
+    _app.updater = Updater(
+      currentVersion: const String.fromEnvironment('GEMPIRE_VERSION', defaultValue: '0.0.0'),
+    );
     _app.load().then((_) {
       if (!mounted) return;
       setState(() => _loaded = true);
+      unawaited(_app.checkForUpdates());
+      _updateTimer = Timer.periodic(AppState.updateCheckInterval, (_) => unawaited(_app.checkForUpdates()));
       // The next frame is the first real screen, not the spinner. That is the
       // moment the updater is waiting for.
       WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_markStartedOk()));
@@ -118,6 +128,7 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
         unawaited(_app.pushThenLock());
       case AppLifecycleState.resumed:
         _app.noteActivity();
+        unawaited(_app.checkForUpdates());
       case AppLifecycleState.inactive:
         break;
     }
@@ -125,6 +136,7 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
 
   @override
   void dispose() {
+    _updateTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onKey);
     super.dispose();
@@ -176,11 +188,29 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
           : AnimatedBuilder(
               animation: _app,
               builder: (context, _) {
-                if (!_app.signedIn) return SignInScreen(app: _app);
-                if (_app.locked) return PinGateScreen(app: _app);
-                if (_app.attendanceView) return AttendanceScreen(app: _app);
-                if (_app.notificationsView) return NotificationsScreen(app: _app);
-                return _app.boardView ? BoardScreen(app: _app) : WorkStationScreen(app: _app);
+                final Widget screen;
+                if (!_app.signedIn) {
+                  screen = SignInScreen(app: _app);
+                } else if (_app.locked) {
+                  // "Update the program" on a file this build cannot open is a
+                  // real action now: it asks the channel, and the strip above
+                  // says what it found.
+                  screen = PinGateScreen(app: _app, onUpdateProgram: () => _app.checkForUpdates());
+                } else if (_app.attendanceView) {
+                  screen = AttendanceScreen(app: _app);
+                } else if (_app.notificationsView) {
+                  screen = NotificationsScreen(app: _app);
+                } else {
+                  screen = _app.boardView ? BoardScreen(app: _app) : WorkStationScreen(app: _app);
+                }
+                // The strip sits above whichever screen is showing, so an
+                // update is never a dialog over half-typed work.
+                return Column(
+                  children: [
+                    UpdateBanner(app: _app),
+                    Expanded(child: screen),
+                  ],
+                );
               },
             ),
       ),

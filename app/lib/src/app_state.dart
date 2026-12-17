@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'secure_store.dart';
 import 'strings.dart';
+import 'updater.dart';
 
 typedef StoreOpener = Future<LocalStore> Function(int userId, String? key);
 typedef AccountPathFor = Future<String> Function(int userId);
@@ -76,6 +77,38 @@ class AppState extends ChangeNotifier {
   /// written by a newer version, or its tables no longer have the columns this
   /// version reads. The file is left exactly as it was, so this is a gate, not
   /// a loss, and the screen says so.
+  /// The update the app found for itself, if any. Null means either "nothing
+  /// newer" or "not checked yet" - the screen shows nothing either way, because
+  /// a failed check is not the person's problem.
+  UpdateDecision? update;
+
+  /// Set while a package is downloading, 0..1, or null when the size is
+  /// unknown.
+  double? updateProgress;
+
+  /// Why the last install attempt did not happen, in one Arabic sentence.
+  String? updateError;
+
+  bool updateInstalling = false;
+  DateTime? lastUpdateCheck;
+
+  /// The updater itself. Created by main() with the build's own version, and
+  /// replaceable in a test with a fake transport.
+  Updater? updater;
+
+  /// How often a running app looks at the channel. The person works on this
+  /// machine all day, so this is a background check, not a poll: six hours, and
+  /// once more when the machine wakes up.
+  static const Duration updateCheckInterval = Duration(hours: 6);
+
+  /// The desktop update path exists for Windows installs. A test sets this to
+  /// true so it can drive the same code on a Linux runner.
+  bool updatesEnabled = Platform.isWindows;
+
+  /// Ends the process after the updater has been started. Injectable so a test
+  /// can watch the install path without killing its own runner.
+  void Function(int code)? exitApp;
+
   /// One of the four failures that mean "this PC's file cannot be opened by
   /// this build": a newer schema, changed columns, a key that does not open it,
   /// or an earlier build's PIN record. Typed as Exception because the four do
@@ -676,6 +709,70 @@ class AppState extends ChangeNotifier {
     // person happens to choose their PIN.
     error = null;
     locked = true;
+    notifyListeners();
+  }
+
+  /// Looks at the channel and decides. Windows only, never throws, and never
+  /// interrupts what the person is doing: a failed check leaves no trace.
+  Future<void> checkForUpdates() async {
+    if (!updatesEnabled || updateInstalling) return;
+    final updater = this.updater;
+    if (updater == null) return;
+    final decision = await updater.check();
+    lastUpdateCheck = DateTime.now();
+    if (decision.verdict == UpdateVerdict.unreadable) {
+      // A broken or unreachable manifest is not worth a word on screen.
+      notifyListeners();
+      return;
+    }
+    update = decision.offersAnUpdate ? decision : null;
+    notifyListeners();
+  }
+
+  /// Downloads the package the check found, verifies it, and hands it to the
+  /// updater. Nothing is installed unless the person pressed the button that
+  /// called this.
+  Future<void> takeUpdate() async {
+    final decision = update;
+    final updater = this.updater;
+    if (decision == null || updater == null || updateInstalling) return;
+    final manifest = decision.manifest;
+    if (manifest == null) return;
+
+    updateInstalling = true;
+    updateProgress = 0;
+    updateError = null;
+    notifyListeners();
+    try {
+      final package = await updater.download(manifest, onProgress: (received, total) {
+        updateProgress = total > 0 ? (received / total).clamp(0, 1) : null;
+        notifyListeners();
+      });
+      updateProgress = 1;
+      notifyListeners();
+      await updater.install(package, manifest);
+      notice = Ar.updateInstalling;
+      notifyListeners();
+      // The updater waits for this process to end before it swaps the folder,
+      // so the app has to go. Long enough for the sentence to be read.
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      (exitApp ?? exit)(0);
+    } on UpdateVerificationException {
+      updateError = Ar.updateHashMismatch;
+    } catch (_) {
+      updateError = Ar.updateFailed;
+    } finally {
+      updateInstalling = false;
+      updateProgress = null;
+      notifyListeners();
+    }
+  }
+
+  /// The person said "later". The offer goes away until the next check, and the
+  /// version is not asked about again in this run.
+  void dismissUpdate() {
+    update = null;
+    updateError = null;
     notifyListeners();
   }
 
