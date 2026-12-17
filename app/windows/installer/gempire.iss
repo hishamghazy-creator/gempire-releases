@@ -11,10 +11,13 @@
 ; for themselves. It creates a desktop icon, a Start menu entry and an entry in
 ; Add or Remove Programs that uninstalls cleanly.
 ;
-; The data is NOT here. The database lives in %LOCALAPPDATA%\G-Empire\ERP\data
-; (the app creates it on first run), so installing, updating and uninstalling
-; never touch it. The uninstaller asks before removing it, and the answer is
-; "keep" unless the person ticks the box.
+; The data is NOT here, and neither is anything the updater needs. Everything
+; that has to survive an update lives in %LOCALAPPDATA%\G-Empire\ERP:
+; data\ for the database (the app creates it on first run), plus the updater's
+; own files (started.txt, rolled-back-versions.txt, setup-last.exe, app-path.txt,
+; update.log, previous\, updates\). Installing, updating and uninstalling never
+; touch the database; the uninstaller asks, and the answer is "keep" unless the
+; person ticks the box.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -67,10 +70,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: checkedonce
 
 [Files]
-Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; The updater the app launches (updater.vbs -> updater.ps1) has to sit beside the
 ; exe: AppState looks for it there, not in a fixed path.
-Source: "..\windows\dist\*"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\*"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\G-Empire ERP"; Filename: "{app}\gempire_desktop.exe"; IconFilename: "{app}\gempire_desktop.exe"
@@ -90,13 +93,48 @@ Type: dirifempty; Name: "{app}"
 
 [Code]
 const
+  StateDirName = '\G-Empire\ERP';
   DataDirName = '\G-Empire\ERP\data';
+
+// The state folder, and the one rule about it: it is fixed and per user, never
+// derived from {app}. The updater and the app both use this exact path
+// (app/lib/main.dart writes the heartbeat here, app/lib/src/updater.dart reads
+// the rollback list here, windows\dist\updater.ps1 keeps its state here). A
+// script that worked the folder out from its own location once put the
+// heartbeat in %LOCALAPPDATA%\Programs and every update rolled back a healthy
+// build. Do not derive it from anywhere.
+function StateDirectory(): String;
+begin
+  Result := ExpandConstant('{localappdata}') + StateDirName;
+end;
 
 // Where the app keeps the database. Same rule as the Dart side
 // (app/lib/src/data_location.dart): %LOCALAPPDATA%\G-Empire\ERP\data.
 function DataDirectory(): String;
 begin
   Result := ExpandConstant('{localappdata}') + DataDirName;
+end;
+
+// Two things the updater needs and only the installer knows for certain:
+// where the program went, and the setup that put it there. Written on every
+// install, including the very first one, which is what gives the first update
+// something to roll back to.
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  StateDir: String;
+begin
+  if CurStep <> ssPostInstall then
+    exit;
+
+  StateDir := StateDirectory();
+  ForceDirectories(StateDir);
+
+  if not SaveStringToFile(StateDir + '\app-path.txt',
+      ExpandConstant('{app}\gempire_desktop.exe'), False) then
+    Log('could not write app-path.txt in ' + StateDir);
+
+  if not FileCopy(ExpandConstant('{srcexe}'), StateDir + '\setup-last.exe', False) then
+    Log('could not keep this setup as setup-last.exe in ' + StateDir);
 end;
 
 function DirectoryHasFiles(const Dir: String): Boolean;
@@ -134,6 +172,12 @@ var
 begin
   Result := True;
   if not DirectoryHasFiles(DataDirectory()) then
+    exit;
+
+  // A silent uninstall cannot answer a question, and a form here hangs any
+  // scripted uninstall for ever. Keep the data: that is the answer that loses
+  // nothing.
+  if UninstallSilent() then
     exit;
 
   Form := CreateCustomForm();
