@@ -129,6 +129,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
     final task = widget.task;
     final project = widget.details?.projectLabel ?? widget.projectLabel;
     final assigned = widget.details?.assignment;
+    final month = widget.details?.monthLabel;
     final color = switch (widget.details?.signal) {
       BoardCardSignal.warning || BoardCardSignal.finished => BoardPaint.amber,
       BoardCardSignal.approved => BoardPaint.green,
@@ -310,6 +311,23 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                   child: SelectableText(
                     task.description!,
                     style: const TextStyle(color: BoardPaint.dim, fontSize: 12),
+                  ),
+                ),
+              if (month != null && month.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Tooltip(
+                    message: month,
+                    child: Text(
+                      month,
+                      key: ValueKey('board-card-month-${task.taskId}'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: BoardPaint.gold,
+                        fontSize: 12,
+                      ),
+                    ),
                   ),
                 ),
               if (widget.onAssign != null || widget.onMove != null)

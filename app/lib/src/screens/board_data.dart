@@ -2,8 +2,12 @@ import 'package:flutter/foundation.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
 /// Project- and account-scoped data. Implemented by the mirror/sync owner, not
-/// by the page. The page must not invent a roster or substitute a status edit
-/// for a stage mutation. Each mutating method must enforce permission again.
+/// by the page. Projects are limited to the signed-in person's authorized
+/// scope. Cards, card details, and stages are limited to the selected project
+/// and applicable plan. Permissions, destinations, and assignees come from
+/// the authorized source; do not widen access or infer a department roster.
+/// The page does not substitute a status edit for a stage mutation. Each
+/// mutating method must enforce permission again.
 abstract class BoardData extends ChangeNotifier {
   List<BoardProject> get projects;
   BoardProject? get activeProject;
@@ -87,11 +91,16 @@ class BoardCardDetails {
   const BoardCardDetails({
     this.projectLabel,
     this.statusLabel,
+    this.monthLabel,
     this.assignment,
     this.signal,
   });
   final String? projectLabel;
   final String? statusLabel;
+
+  /// Display label for this card's own plan month, supplied by the mirror.
+  /// No fallback to the filter, due date, or stage if the card has no month.
+  final String? monthLabel;
   final BoardAssignment? assignment;
   final BoardCardSignal? signal;
 }

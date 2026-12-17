@@ -9,21 +9,34 @@ import 'package:gempire_desktop/src/screens/board_data.dart';
 import 'package:gempire_desktop/src/theme.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
-TaskRow _card(int id, String title, int stage, {bool hidden = false}) =>
-    TaskRow(
-      taskId: id,
-      title: title,
-      description: '',
-      status: 'In Progress',
-      dueDate: null,
-      stageId: stage,
-      syncState: 'synced',
-      syncNote: null,
-      hidden: hidden,
-    );
+TaskRow _card(
+  int id,
+  String title,
+  int stage, {
+  bool hidden = false,
+  String description = '',
+}) => TaskRow(
+  taskId: id,
+  title: title,
+  description: description,
+  status: 'In Progress',
+  dueDate: null,
+  stageId: stage,
+  syncState: 'synced',
+  syncNote: null,
+  hidden: hidden,
+);
 
 class _Fixture extends BoardData {
-  _Fixture({this.ar = true, this.taskStage = 1});
+  _Fixture({
+    this.ar = true,
+    this.taskStage = 1,
+    this.cardMonth,
+    this.cardContent = '',
+  });
+  final String? cardMonth;
+  final String cardContent;
+  var approved = false;
   int taskStage;
   final bool ar;
   var assigned = const BoardAssignment('مهاب');
@@ -68,7 +81,13 @@ class _Fixture extends BoardData {
   ];
   @override
   List<TaskRow> get cards => [
-    if (!_removed) _card(1, ar ? 'اختبار إسناد' : 'Assign test', taskStage),
+    if (!_removed)
+      _card(
+        1,
+        ar ? 'اختبار إسناد' : 'Assign test',
+        taskStage,
+        description: cardContent,
+      ),
     _card(2, ar ? 'فيديو' : 'Video', 2),
     _card(3, ar ? 'تصميم البوست' : 'Post design', 3),
     _card(4, 'Morning post', 3),
@@ -78,7 +97,13 @@ class _Fixture extends BoardData {
   BoardCardDetails? details(int taskId) => switch (taskId) {
     1 => BoardCardDetails(
       assignment: assigned,
-      statusLabel: ar ? 'بيتكتب، لسه ما خلصش' : 'Being written',
+      statusLabel: approved
+          ? 'تم الاعتماد'
+          : ar
+          ? 'بيتكتب، لسه ما خلصش'
+          : 'Being written',
+      signal: approved ? BoardCardSignal.approved : null,
+      monthLabel: cardMonth,
     ),
     2 => const BoardCardDetails(signal: BoardCardSignal.warning),
     3 => BoardCardDetails(
@@ -130,6 +155,11 @@ class _Fixture extends BoardData {
 
   @override
   Future<void> createContent(int stageId, String title) async {}
+  void markApproved() {
+    approved = true;
+    notifyListeners();
+  }
+
   void removeCard() {
     _removed = true;
     notifyListeners();
@@ -373,6 +403,61 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'card-owned month follows content before controls and keeps one line after approval',
+    (tester) async {
+      final fixture = _Fixture(
+        cardMonth: 'نوفمبر 2026',
+        cardContent: 'محتوى الكارت',
+      );
+      await mount(tester, fixture);
+      final month = find.byKey(const ValueKey('board-card-month-1'));
+      final assign = find.byKey(const ValueKey('board-assign-1'));
+      final assignment = find.byKey(const ValueKey('board-assign-line-1'));
+      expect(month, findsNothing, reason: 'collapsed card did not gain a row');
+      await tester.tap(find.byKey(const ValueKey('board-expand-1')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(month).data,
+        'نوفمبر 2026',
+        reason: 'not the active December filter',
+      );
+      expect(tester.widget<Text>(month).maxLines, 1);
+      final content = find.text('محتوى الكارت');
+      expect(
+        tester.getBottomLeft(assignment).dy,
+        lessThan(tester.getTopLeft(content).dy),
+      );
+      expect(
+        tester.getBottomLeft(content).dy,
+        lessThan(tester.getTopLeft(month).dy),
+      );
+      expect(
+        tester.getBottomLeft(month).dy,
+        lessThanOrEqualTo(tester.getTopLeft(assign).dy),
+      );
+      final normalMonthHeight = tester.getSize(month).height;
+      final before = tester.getTopLeft(card);
+      fixture.markApproved();
+      await tester.pumpAndSettle();
+      expect(find.text('تم الاعتماد'), findsOneWidget);
+      expect(fixture.moveCount, 0);
+      expect(find.descendant(of: column(1), matching: card), findsOneWidget);
+      expect(tester.getTopLeft(card), before);
+      expect(tester.getSize(month).height, normalMonthHeight);
+    },
+  );
+
+  testWidgets(
+    'no month line from the active month when the card has no supplied month',
+    (tester) async {
+      await mount(tester, _Fixture(cardContent: 'محتوى الكارت'));
+      await tester.tap(find.byKey(const ValueKey('board-expand-1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('board-card-month-1')), findsNothing);
+    },
+  );
 
   testWidgets('card removed while picker is open cannot be assigned', (
     tester,
