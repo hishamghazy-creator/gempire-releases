@@ -580,11 +580,26 @@ class AppState extends ChangeNotifier {
   /// The rail and the stage template as they were last seen on this PC.
   void _readCachedNavigation() {
     navRail = NavRail.decode(_store?.meta('nav_rail'));
-    // The template is cached for its names and order; it carries no role yet,
-    // so nothing here becomes a publish step.
-    publishSteps = const {};
+    // The cached template carries the roles, so the publish steps are rebuilt
+    // from it on every open rather than only when a fetch succeeds.
+    publishSteps = publishStepsFromRoles(
+      stageTemplateFrom(_cachedTemplate()),
+    );
   }
 
+
+  /// The cached stage template as the endpoint sent it, decoded, or null when
+  /// there is no cache. Kept separate so the read path and the fetch path parse
+  /// the same bytes the same way.
+  Object? _cachedTemplate() {
+    final raw = _store?.meta('stage_template');
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return jsonDecode(raw);
+    } on FormatException {
+      return null;
+    }
+  }
 
   /// Fetches the rail for this person and the workspace's stage template, and
   /// keeps both in the local file. Never throws: a rail that cannot be fetched
@@ -606,7 +621,7 @@ class AppState extends ChangeNotifier {
       final template = await api.send(const ApiRequest.get('/production-board/template'));
       if (template.ok && template.json is List) {
         _store?.setMeta('stage_template', jsonEncode(template.json));
-        publishSteps = const {};
+        publishSteps = publishStepsFromRoles(stageTemplateFrom(template.json));
       }
       notifyListeners();
     } on Object {

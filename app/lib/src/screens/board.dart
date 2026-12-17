@@ -145,14 +145,14 @@ class _BoardScreenState extends State<BoardScreen> {
 
   /// The step a drag may move a card to, from the step it sits in now.
   ///
-  /// This describes the mechanism, not the permission. Nothing supplies a
-  /// publish step today - the stage template carries no role - so this returns
-  /// null for every real card and no card lifts. [kBoardDragEnabled] is the
-  /// gate that keeps it that way even if something later starts supplying
-  /// steps from a guess.
+  /// The server's rule is a free run between the last two template rows in
+  /// either direction, so review leads to publishing and publishing leads back
+  /// to review. Every other column answers null and its cards do not lift; the
+  /// card's own Move action is the way to move those, because it asks the
+  /// server which destinations exist.
   BoardPublishStep? _dragSuccessor(BoardPublishStep? from) => switch (from) {
     BoardPublishStep.review => BoardPublishStep.readyToPublish,
-    BoardPublishStep.readyToPublish => BoardPublishStep.published,
+    BoardPublishStep.readyToPublish => BoardPublishStep.review,
     _ => null,
   };
 
@@ -796,10 +796,14 @@ class _BoardScreenState extends State<BoardScreen> {
         ),
       ),
     );
+    // The two ends of the free run accept a drop, in either direction: the
+    // server allows review -> publishing and publishing -> review, and nothing
+    // else lifts in the first place. A work column is never a destination, so
+    // it is not a target and shows no highlight.
     if (data == null ||
         stage == null ||
-        (stage.publishStep != BoardPublishStep.readyToPublish &&
-            stage.publishStep != BoardPublishStep.published))
+        (stage.publishStep != BoardPublishStep.review &&
+            stage.publishStep != BoardPublishStep.readyToPublish))
       return column;
     return DragTarget<TaskRow>(
       onWillAcceptWithDetails: (drag) =>

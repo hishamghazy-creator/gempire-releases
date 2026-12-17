@@ -156,10 +156,20 @@ List<BoardPost> postsFromMirror(List<PostRow> rows) => [
 ///   null. It is still drawn: the mirror is the authority for what exists, and
 ///   a post missing from one live read is not a post that stopped existing.
 /// * A purged post is not drawn, from either side.
+/// * When [projectId] or [monthlyPlanId] is given, the result is held to that
+///   scope. This is a **view filter, not a permission check**: the permission is
+///   the server's, and every row here arrived in a response the server filtered
+///   for this person - the mirror by `entity_type` and the sweep that blanks
+///   what the server stops returning, the live payload by its own per-caller
+///   scoping. But a board that shows one project must not be widened by a union,
+///   and a row that exists in the mirror for another project is not a card on
+///   this one.
 List<BoardPost> mergeLive(
   List<BoardPost> mirror,
   Map<String, dynamic> payload, {
   List<StageTemplateEntry> template = const [],
+  int? projectId,
+  int? monthlyPlanId,
 }) {
   final rawPosts = payload['posts'];
   if (rawPosts is! List) return mirror;
@@ -212,8 +222,13 @@ List<BoardPost> mergeLive(
     );
   }
 
-  merged.sort((a, b) => b.postId.compareTo(a.postId));
-  return merged;
+  final scoped = merged.where((post) {
+    if (projectId != null && post.projectId != projectId) return false;
+    if (monthlyPlanId != null && post.monthlyPlanId != monthlyPlanId) return false;
+    return true;
+  }).toList();
+  scoped.sort((a, b) => b.postId.compareTo(a.postId));
+  return scoped;
 }
 
 PostLive _liveFor(Map raw, Map<String, int> byName) {

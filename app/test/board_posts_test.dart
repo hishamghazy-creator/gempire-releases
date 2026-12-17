@@ -191,4 +191,53 @@ void main() {
       expect(merged.single.live, isNull);
     });
   });
+
+  group('the board is scoped, and the union cannot widen it', () {
+    Map<String, dynamic> post(int id, {int? project = 36, int? plan = 83}) => {
+      ..._livePost(id: id, currentStage: 1026),
+      'project_id': project,
+      'monthly_plan_id': plan,
+    };
+
+    test('a live post from another project does not enter a scoped board', () {
+      final merged = mergeLive(
+        postsFromMirror([_row()]),
+        _payload([_livePost(), post(400, project: 99)]),
+        projectId: 36,
+      );
+      expect(merged.map((p) => p.postId), [383]);
+    });
+
+    test('a mirror row from another project is held out too', () {
+      final merged = mergeLive(
+        postsFromMirror([
+          _row(),
+          PostRow(postId: 410, title: 'مشروع تاني', projectId: 99, monthlyPlanId: 83),
+        ]),
+        _payload(const []),
+        projectId: 36,
+      );
+      expect(merged.map((p) => p.postId), [383]);
+    });
+
+    test('a live post in scope still enters', () {
+      final merged = mergeLive(
+        postsFromMirror([_row()]),
+        _payload([_livePost(), post(400)]),
+        projectId: 36,
+      );
+      expect(merged.map((p) => p.postId), [400, 383]);
+    });
+
+    test('the month scopes as well, and no scope means everything', () {
+      final scoped = mergeLive(
+        postsFromMirror([_row(plan: 83), _row(id: 385, plan: 84)]),
+        _payload(const []),
+        monthlyPlanId: 83,
+      );
+      expect(scoped.map((p) => p.postId), [383]);
+      final all = mergeLive(postsFromMirror([_row(), _row(id: 385, plan: 84)]), _payload(const []));
+      expect(all, hasLength(2));
+    });
+  });
 }

@@ -236,21 +236,32 @@ class NavRail {
   }
 }
 
-/// The two transitions a card may be dragged through, in order.
+/// The roles a template row can carry, as the server names them.
 ///
-/// He set the rule on 2026-12-17: only Review -> Ready to Publish and
-/// Ready to Publish -> Published lift and accept a drop. Every other move is
-/// the Move button.
+/// [published] is not a template role: a published post leaves the board rather
+/// than occupying a column, so no row maps to it. It stays in the enum because
+/// a post's status maps onto it, and the two vocabularies should be one list
+/// with a gap in it rather than two lists that look alike.
 enum BoardPublishStep { review, readyToPublish, published }
 
 /// One column of the workspace's stage template, as the server orders it.
 class StageTemplateEntry {
-  const StageTemplateEntry({required this.templateStageId, required this.number, required this.name, this.nameEn = ''});
+  const StageTemplateEntry({
+    required this.templateStageId,
+    required this.number,
+    required this.name,
+    this.nameEn = '',
+    this.role,
+  });
 
   final int templateStageId;
   final int number;
   final String name;
   final String nameEn;
+
+  /// `work`, `review` or `publishing`, as the server sends it. Null when the
+  /// payload predates the field, which is a template nothing may drag on.
+  final String? role;
 
   static StageTemplateEntry? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -261,27 +272,58 @@ class StageTemplateEntry {
       number: NavRow._int(raw['stage_number'] ?? raw['number']),
       name: '${raw['stage_name'] ?? raw['name'] ?? ''}',
       nameEn: '${raw['stage_name_en'] ?? raw['name_en'] ?? ''}',
+      role: raw['role'] is String && (raw['role'] as String).isNotEmpty
+          ? raw['role'] as String
+          : null,
     );
   }
 }
 
-/// Which stages carry a publish step.
+/// The workspace's stage template, from the endpoint's body.
 ///
-/// There is no function here, and that is the fix. The board used to derive the
-/// roles from position: the last three numbered stages were review,
-/// ready-to-publish and published. That was wrong twice over. The live template
-/// is five rows (كونتنت، ميديا برودكشن، تصميم، مراجعة، جاهز للنشر), so there are two
-/// rows after design, not three; and Published is not a template row at all, it
-/// is a post status. Counting from the end therefore put design in a run the
-/// server refuses, which is a client inventing a permission.
+/// The endpoint answers `{stages: [...], is_management: true}`; an older build
+/// sent a bare list. Both are read here so a cached copy from either shape
+/// still parses, and a body that is neither is an empty template rather than an
+/// exception on the board.
+List<StageTemplateEntry> stageTemplateFrom(Object? payload) {
+  final list = payload is List ? payload : (payload is Map ? payload['stages'] : null);
+  if (list is! List) return const [];
+  final entries = <StageTemplateEntry>[];
+  for (final raw in list) {
+    final entry = StageTemplateEntry.fromJson(raw);
+    if (entry != null) entries.add(entry);
+  }
+  entries.sort((a, b) => a.number.compareTo(b.number));
+  return entries;
+}
+
+/// Which template rows carry a publish step, from the role the server sends.
 ///
-/// The authority is `move_post` on the server: forward only by position, except
-/// a free run between the last two template rows in either direction, with
-/// Published not included, and the target must be an exact template name. The
-/// server is adding a `role` per template row, derived from that same code
-/// path. The desktop reads the field when it arrives. It does not infer a role
-/// from a number, and it does not key on a name, because a workspace can rename
-/// a column to مراجعة or Review and a custom column with that word must not
-/// acquire drag.
+/// The rule is `move_post`'s, and the server states it per row: `work`,
+/// `review`, `publishing`. A card in the review row may go to the publishing
+/// row and a card in the publishing row may go back to review - the free run
+/// between the last two template rows, in either direction. Nothing else lifts;
+/// every other move is the card's Move action, which asks the server.
 ///
-/// [BoardPublishStep] stays: it is the vocabulary the role field maps onto.
+/// **It refuses by default.** A role that is missing, empty or a word this
+/// build has never seen is not the nearest role, it is no drag at all: the
+/// whole template answers with an empty map. The same for a template with no
+/// review row, more than one, no publishing row, more than one, or a publishing
+/// row that does not come after the review row. This is the one place in the
+/// client where a wrong guess moves someone's work to a column the server never
+/// agreed to, so an absent answer beats a plausible one.
+Map<int, BoardPublishStep> publishStepsFromRoles(List<StageTemplateEntry> template) {
+  const known = {'work', 'review', 'publishing'};
+  if (template.isEmpty) return const {};
+  if (template.any((entry) => entry.role == null || !known.contains(entry.role))) {
+    return const {};
+  }
+  final review = template.where((entry) => entry.role == 'review').toList();
+  final publishing = template.where((entry) => entry.role == 'publishing').toList();
+  if (review.length != 1 || publishing.length != 1) return const {};
+  if (publishing.single.number <= review.single.number) return const {};
+  return {
+    review.single.templateStageId: BoardPublishStep.review,
+    publishing.single.templateStageId: BoardPublishStep.readyToPublish,
+  };
+}
