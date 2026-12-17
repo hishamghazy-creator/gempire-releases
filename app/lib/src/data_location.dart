@@ -23,13 +23,21 @@ const String kDataFolderName = 'G-Empire';
 const String kAppFolderName = 'ERP';
 const String kDataLeaf = 'data';
 
-/// `%LOCALAPPDATA%\G-Empire\ERP\data` on Windows; the app support directory
+/// `%LOCALAPPDATA%\G-Empire\ERP` on Windows; the app support directory
 /// everywhere else (a development machine, or a test).
 ///
-/// Created if it is not there. Throws only if the folder cannot be made, which
-/// is a real failure the caller has to show: a database cannot be written
-/// without a folder to write it in.
-Future<Directory> erpDataDirectory({
+/// This is the one place the ERP's per-user root is defined. The database lives
+/// in `data` under it, and everything that is neither the program nor the
+/// database lives beside that: the heartbeat the updater waits for, the list of
+/// versions rolled back on this PC, the downloaded setup, the logs.
+///
+/// The rule that matters: **nobody derives this from the executable's path.**
+/// An installed program is at `%LOCALAPPDATA%\Programs\G-Empire ERP`, whose
+/// parent is `...\Programs` - so a script that takes "the folder above the exe"
+/// writes its heartbeat somewhere the app never looks, and a good build gets
+/// rolled back for it. The app and `updater.ps1` both come here instead, and
+/// `updater.ps1` hard-codes the same path because PowerShell cannot call Dart.
+Future<Directory> erpStateDirectory({
   String? localAppData,
   Future<Directory> Function()? supportDirectory,
 }) async {
@@ -41,7 +49,21 @@ Future<Directory> erpDataDirectory({
     return dir;
   }
   final dir = Directory('$local${Platform.pathSeparator}$kDataFolderName'
-      '${Platform.pathSeparator}$kAppFolderName${Platform.pathSeparator}$kDataLeaf');
+      '${Platform.pathSeparator}$kAppFolderName');
+  await dir.create(recursive: true);
+  return dir;
+}
+
+/// The database folder: `erpStateDirectory()/data`.
+Future<Directory> erpDataDirectory({
+  String? localAppData,
+  Future<Directory> Function()? supportDirectory,
+}) async {
+  final root = await erpStateDirectory(
+    localAppData: localAppData,
+    supportDirectory: supportDirectory,
+  );
+  final dir = Directory('${root.path}${Platform.pathSeparator}$kDataLeaf');
   await dir.create(recursive: true);
   return dir;
 }

@@ -256,3 +256,29 @@ The workflow proves the three things a person would notice, on every build:
 install, install again over the top (one entry in Add or Remove Programs, the
 version follows), then uninstall with a database file planted beforehand and
 check the file is still there afterwards.
+
+### One root, and nobody derives it from the exe
+
+Everything the app keeps for a person lives under
+`%LOCALAPPDATA%\G-Empire\ERP\`:
+
+| what | where |
+|---|---|
+| the database | `data\` |
+| the heartbeat the updater waits for | `started.txt` |
+| versions rolled back on this PC | `rolled-back-versions.txt` |
+| update log, setup log | `update.log`, `setup.log` |
+| the downloaded setup | `updates\` |
+| the kept previous setup | `previous\previous-setup.exe` |
+
+**Nobody derives that path from the executable's folder.** An installed program
+is at `%LOCALAPPDATA%\Programs\G-Empire ERP`, so "the folder above the exe" is
+`...\Programs` - a script that writes its heartbeat there waits for a file the
+app never writes, and a perfectly good build gets rolled back for missing its
+own heartbeat. That is not hypothetical; it was caught in review on 2026-12-17
+before it shipped.
+
+The Dart side has one definition, `erpStateDirectory()` in
+`app/lib/src/data_location.dart`, and `erpDataDirectory()` is that root plus
+`data`. PowerShell cannot call Dart, so `updater.ps1` hard-codes the same path -
+and if the two ever disagree, this table is what they are both checked against.

@@ -19,6 +19,9 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: any
+  # The rail and the cards draw the web's own SVG icons rather than a Flutter
+  # lookalike: the same bytes the browser loads, so a glyph cannot drift.
+  flutter_svg: ^2.0.17
   gempire_sync:
     path: ../engine
   # SQLCipher is the SQLite this app ships: the local database holds company
@@ -44,3 +47,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # The web's own icon files, byte for byte, with MANIFEST.json recording the
+    # sha256 of each. Registered here or they do not ship at all.
+    - assets/web_icons/

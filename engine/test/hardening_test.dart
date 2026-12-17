@@ -529,9 +529,12 @@ void main() {
       File(LocalStore.accountPath(tmp.path, 9))
           .copySync(LocalStore.accountPath(tmp.path, 10));
 
+      // A local-file exception, not a bare StateError: the gate turns this
+      // one into the panel that says what to do, and a StateError would reach
+      // the generic error path as an English sentence in a snackbar.
       expect(
         () => LocalStore.openForAccount(directory: tmp.path, userId: 10),
-        throwsA(isA<StateError>()),
+        throwsA(isA<WrongAccountFileException>()),
         reason: 'account 10 must not open a copy of account 9\'s file',
       );
     });

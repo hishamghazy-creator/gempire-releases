@@ -9,6 +9,7 @@ import 'package:gempire_sync/gempire_sync.dart';
 import 'package:sqlite3/open.dart';
 
 import 'src/app_state.dart';
+import 'src/data_location.dart';
 import 'src/screens/attendance.dart';
 import 'src/screens/board.dart';
 import 'src/screens/notifications.dart';
@@ -149,12 +150,15 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
   /// down if the write fails.
   Future<void> _markStartedOk() async {
     if (!Platform.isWindows) return;
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    if (localAppData == null || localAppData.isEmpty) return;
     try {
-      final dir = Directory('$localAppData\\G-EMPIRE');
-      await dir.create(recursive: true);
-      await File('${dir.path}\\started.txt').writeAsString(
+      // The updater waits for this file, and it looks for it at exactly this
+      // path (docs/windows-build.md): %LOCALAPPDATA%\G-Empire\ERP\started.txt.
+      // Neither side may work it out from the exe's folder - an installed
+      // program lives in ...\Programs\G-Empire ERP, so "one folder up" is
+      // somewhere the app never writes, and a good build would be rolled back
+      // for missing its own heartbeat.
+      final dir = await erpStateDirectory();
+      await File('${dir.path}${Platform.pathSeparator}started.txt').writeAsString(
         '${const String.fromEnvironment('GEMPIRE_VERSION', defaultValue: 'dev')} '
         '${DateTime.now().toUtc().toIso8601String()}',
         flush: true,

@@ -5,6 +5,7 @@
 /// conflict handling.
 library;
 
+export 'src/api.dart';
 export 'src/engine.dart';
 export 'src/models.dart';
 export 'src/store.dart';

@@ -157,6 +157,26 @@ class SchemaMismatchException extends LocalFileUnreadableException {
   final List<String> missing;
 }
 
+/// The local file belongs to a different account on this PC.
+///
+/// Reachable in ordinary life: a file copied from another machine, a restore
+/// from a backup, or a reinstall that renumbered user ids. It is a local file
+/// this build cannot open, so it is a [LocalFileUnreadableException] and not a
+/// bare StateError - a StateError reaches the generic error path and the person
+/// gets an English sentence in a snackbar instead of the panel that tells them
+/// what to do about it.
+class WrongAccountFileException extends LocalFileUnreadableException {
+  WrongAccountFileException({required this.fileAccount, required this.signedInAccount})
+      : super('The local data on this PC belongs to a different account. Sign in with the account '
+            'that used this PC, or start fresh on this PC. Nothing here was changed.');
+
+  /// The account the file says it belongs to.
+  final String fileAccount;
+
+  /// The account that is signed in now.
+  final int signedInAccount;
+}
+
 /// Thrown when the file cannot be opened with the key that was supplied.
 ///
 /// Kept apart from [StateError] so a caller can tell "this build has no
@@ -436,7 +456,7 @@ class LocalStore {
     final owner = store.meta('user');
     if (owner != null && owner.isNotEmpty && owner != '$userId') {
       store.close();
-      throw StateError('this local file belongs to another account; refusing to open it');
+      throw WrongAccountFileException(fileAccount: owner, signedInAccount: userId);
     }
     // Only written when it changes: opening the file must not need a write, or
     // a person whose disk is full could not get back into their own data.

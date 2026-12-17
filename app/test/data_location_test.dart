@@ -39,11 +39,17 @@ void main() {
         // Linux test machine the same call has to fall back to the support
         // directory rather than inventing a Windows path.
         final dir = await erpDataDirectory(supportDirectory: () async => Directory.systemTemp);
-        expect(dir.path, Directory.systemTemp.path);
+        expect(dir.path, '${Directory.systemTemp.path}${Platform.pathSeparator}data');
         return;
       }
       final dir = await erpDataDirectory(localAppData: root.path);
       expect(dir.path, endsWith('G-Empire${Platform.pathSeparator}ERP${Platform.pathSeparator}data'));
+    });
+
+    test('the state root and the data folder are one tree', () async {
+      final root = await erpStateDirectory(supportDirectory: () async => Directory.systemTemp);
+      final data = await erpDataDirectory(supportDirectory: () async => Directory.systemTemp);
+      expect(data.path, '${root.path}${Platform.pathSeparator}data');
     });
 
     test('the folder is created by the move if it is missing', () async {
