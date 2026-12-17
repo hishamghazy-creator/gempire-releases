@@ -13,6 +13,11 @@ import '../widgets/leave_request.dart';
 /// per task. Everything on it comes from the local mirror, so it opens and
 /// works with no network; a card edited offline shows "saved here · waiting"
 /// until the queue drains.
+/// Statuses the board does not draw. The web's board endpoint excludes exactly
+/// these two, and the two clients disagreeing about what is on the board is the
+/// first thing a person notices.
+const Set<String> boardHiddenStatuses = {'Cancelled', 'Completed'};
+
 class BoardScreen extends StatelessWidget {
   const BoardScreen({super.key, required this.app});
   final AppState app;
@@ -22,6 +27,10 @@ class BoardScreen extends StatelessWidget {
     final stages = app.stages;
     final byStage = <int, List<TaskRow>>{};
     for (final task in app.tasks) {
+      // The same rule the web's board list applies: a cancelled or completed
+      // task is not a card. They stay in the local file - another screen may
+      // legitimately open one by id - but the board is what is being worked on.
+      if (boardHiddenStatuses.contains(task.status)) continue;
       byStage.putIfAbsent(task.stageId ?? -1, () => []).add(task);
     }
     // A task whose stage the server did not return still has to be visible:

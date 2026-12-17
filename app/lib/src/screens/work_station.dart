@@ -65,10 +65,18 @@ class WorkStationScreen extends StatelessWidget {
                     : const Icon(Icons.sync, size: 19),
               ),
               PopupMenuButton<String>(
+                tooltip: Ar.accountMenu,
                 onSelected: (value) {
                   if (value == 'signout') _signOut(context, app);
                 },
-                itemBuilder: (_) => const [PopupMenuItem(value: 'signout', child: Text(Ar.signOut))],
+                itemBuilder: (_) => [
+                  PopupMenuItem<String>(
+                    enabled: false,
+                    child: Text(app.userName, style: const TextStyle(color: ErpTheme.dim, fontSize: 12.5)),
+                  ),
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(value: 'signout', child: Text(Ar.signOut)),
+                ],
               ),
             ],
           ),
@@ -221,16 +229,20 @@ class _TaskTile extends StatelessWidget {
 
 /// Signing out on a shared PC keeps the queue, so the person is told that
 /// rather than discovering it. The outbox is theirs; it is not thrown away.
+/// Signing out always asks first.
+///
+/// It used to sign straight out when nothing was queued, and the menu that
+/// called it held that one item - so a single tap on a three-dot button ended
+/// the session with no question and no undo. A menu must never do that: the
+/// question is cheap, and being signed out by accident is not.
 Future<void> _signOut(BuildContext context, AppState app) async {
-  if (app.queued == 0) {
-    await app.signOut();
-    return;
-  }
   final go = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text(Ar.signOutWithQueueTitle),
-      content: Text('${Ar.signOutWithQueue}\n${app.queued} ${Ar.queued}'),
+      title: const Text(Ar.signOutTitle),
+      content: Text(app.queued > 0
+          ? '${Ar.signOutWithQueue}\n${app.queued} ${Ar.queued}'
+          : Ar.signOutNoQueue),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text(Ar.stay)),
         FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text(Ar.signOutAnyway)),

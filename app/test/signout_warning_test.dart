@@ -47,8 +47,45 @@ void main() {
     await tester.tap(find.text(Ar.signOut).last);
     await tester.pumpAndSettle();
 
-    expect(find.text('لسه فيه كتابة ما اتبعتتش'), findsOneWidget);
-    expect(find.textContaining('هتفضل هنا وتبعت لوحدها'), findsOneWidget);
-    expect(find.text('اخرج برضه'), findsOneWidget);
+    expect(find.text(Ar.signOutTitle), findsOneWidget);
+    expect(find.textContaining(Ar.signOutWithQueue), findsOneWidget);
+    expect(find.textContaining('2'), findsWidgets);
+    expect(find.text(Ar.signOutAnyway), findsOneWidget);
+  });
+
+  // The field bug: with nothing queued the menu signed straight out, so one tap
+  // on a three-dot button ended the session. A menu must never do that.
+  testWidgets('signing out with nothing queued still asks first', (tester) async {
+    tester.view.physicalSize = const Size(1180, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final app = AppState();
+    app.seed(userName: 'Nour', online: true, queued: 0, lastSync: DateTime(2026, 12, 17, 9, 42));
+    addTearDown(app.dispose);
+
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ErpTheme.build(fontFamily: 'Roboto', fontFamilyFallback: const ['NotoKufiArabic']),
+      home: Directionality(textDirection: TextDirection.rtl, child: WorkStationScreen(app: app)),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    expect(find.text(Ar.accountMenu), findsNothing); // the label is a tooltip, not a row
+    await tester.tap(find.text(Ar.signOut).last);
+    await tester.pumpAndSettle();
+
+    expect(find.text(Ar.signOutTitle), findsOneWidget);
+    expect(find.text(Ar.signOutNoQueue), findsOneWidget);
+    // Nothing is ended until the person says so: the question is still up and
+    // the machine has not been sent back to the PIN screen.
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text(Ar.stay), findsOneWidget);
+
+    await tester.tap(find.text(Ar.stay));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
   });
 }

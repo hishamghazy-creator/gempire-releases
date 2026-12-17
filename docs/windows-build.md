@@ -213,3 +213,22 @@ Ordered by what would cost the most if it bit.
   unpack it, and double-click `install.cmd`. It needs no administrator rights
   and it fetches the current version itself. Everything after that arrives
   through the app, as described in [desktop-updates.md](desktop-updates.md).
+
+## If the folder is not the whole program
+
+The app now checks its own folder before it opens a window: `data\flutter_assets`
+and one of `sqlite3.dll` / `sqlcipher.dll` must sit beside the exe. If either is
+missing it shows one Arabic sentence, names the missing files, and exits.
+
+The case it exists for: the download is a zip, and double-clicking
+`gempire_desktop.exe` inside the zip makes Explorer copy that one file to a temp
+folder and run it there, with no `data` folder and no DLLs beside it. Before
+this check the person got a window that drew nothing, which reads as "the
+program is broken". The check lives in `windows/runner/main.cpp`, not in Dart:
+when the assets are the missing thing, nothing written in Dart can draw the
+message.
+
+A person on a fresh PC should unpack the zip and run the exe from the folder it
+creates. The supported install (shortcuts, self-updates) is `install.cmd` from
+the separate install-scripts zip, which downloads whatever the update channel
+publishes; it does not install a zip someone was handed by hand.

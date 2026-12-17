@@ -154,6 +154,10 @@ class Ar {
       'إرفاق الملفات محتاج اتصال. تعليقك والبطاقة محفوظين هنا، وهيتبعتوا لوحدهم لما الخط يرجع.';
   static const lastSynced = 'آخر مزامنة';
   static const signOutWithQueueTitle = 'لسه فيه كتابة ما اتبعتتش';
+  static const accountMenu = 'الحساب';
+  static const signOutTitle = 'تخرج من الحساب على الجهاز ده؟';
+  static const signOutNoQueue = 'شغلك اللي على السيرفر زي ما هو، وهتلاقيه تاني لما تدخل. '
+      'الكتابة اللي لسه ما اتبعتتش بتفضل على الجهاز وتروح لوحدها أول ما تدخل تاني.';
   static const signOutWithQueue = 'عندك كتابة محفوظة على الجهاز لسه ما وصلتش السيرفر. لو خرجت هتفضل هنا وتبعت لوحدها أول ما تدخل تاني على نفس الجهاز.';
   static const signOutAnyway = 'اخرج برضه';
   static const stay = 'رجوع';
