@@ -58,6 +58,8 @@ class AppState extends ChangeNotifier {
   ApiTransport? _pageTransport;
   PageApi? pageApi;
   LocalStore? _navRefreshStore;
+  Future<void>? _navRefresh;
+  bool get navLoading => _navRefreshStore != null && navRail.isEmpty;
   Timer? _timer;
   Timer? _idleTimer;
 
@@ -250,6 +252,8 @@ class AppState extends ChangeNotifier {
     }
     _refreshFromStore();
     _readCachedNavigation();
+    // This lightweight permission read is independent of the data sync.
+    unawaited(refreshNavigation());
     // If this run moved the database out of the old folder, say what actually
     // came across - after it is open, counted, not before. One line in
     // %LOCALAPPDATA%\G-Empire\ERP\migration.log, so a missing row is visible
@@ -611,6 +615,7 @@ class AppState extends ChangeNotifier {
     navRail = NavRail.empty;
     webRailVersion = null;
     _navRefreshStore = null;
+    _navRefresh = null;
     pageApi = null;
     final transport = _pageTransport;
     _pageTransport = null;
@@ -687,17 +692,22 @@ class AppState extends ChangeNotifier {
   /// Fetches the rail for this person and the workspace's stage template, and
   /// keeps both in the local file. Never throws: a rail that cannot be fetched
   /// leaves the last one in place, which is the whole point of keeping it.
-  Future<void> refreshNavigation() async {
+  Future<void> refreshNavigation() {
     final base = server;
     final userId = account?['user_id'];
     final store = _store;
     final api = pageApi;
     final key = _navigationCacheKey(base);
     if (store == null || api == null || key == null || userId is! int ||
-        !_isNavScope(store, userId, base) || identical(_navRefreshStore, store)) {
-      return;
-    }
+        !_isNavScope(store, userId, base)) return Future.value();
+    if (identical(_navRefreshStore, store) && _navRefresh != null) return _navRefresh!;
     _navRefreshStore = store;
+    final current = _refreshNavigationForScope(base, userId, store, api, key);
+    _navRefresh = current;
+    return current;
+  }
+
+  Future<void> _refreshNavigationForScope(String base, int userId, LocalStore store, PageApi api, String key) async {
     try {
       final nav = await api.get('/internal/workspace/nav');
       if (!_isNavScope(store, userId, base)) return;
@@ -723,7 +733,11 @@ class AppState extends ChangeNotifier {
     } on Object {
       // Offline, or a server that does not answer: keep what is cached.
     } finally {
-      if (identical(_navRefreshStore, store)) _navRefreshStore = null;
+      if (identical(_navRefreshStore, store)) {
+        _navRefreshStore = null;
+        _navRefresh = null;
+        notifyListeners();
+      }
     }
   }
 

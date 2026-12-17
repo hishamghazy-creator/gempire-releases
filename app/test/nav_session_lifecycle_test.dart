@@ -89,6 +89,7 @@ void main() {
     () async {
       await openAccount(1);
       final ownerApi = app.pageApi!;
+      expect(app.navLoading, isTrue);
       final oldFetch = app.refreshNavigation();
       expect(transport(1).requests, hasLength(1));
       app.lockNow();
@@ -144,6 +145,40 @@ void main() {
         count(),
         0,
         reason: '401 cleared the actual store before closing it',
+      );
+    },
+  );
+
+  test(
+    'fresh unlock gets navigation without a sync, and a dropped row is removed from disk',
+    () async {
+      await openAccount(1);
+      expect(app.navLoading, isTrue);
+      expect(transport(1).requests, hasLength(1));
+      final first = app.refreshNavigation();
+      transport(1).requests.last.complete(ApiResult.ok(payload('owner')));
+      await first;
+      expect(app.navLoading, isFalse);
+      expect(count(), 57);
+      final removed = (payload('owner') as List)
+          .where((row) => row['permission_scoped'] != true)
+          .toList();
+      final next = app.refreshNavigation();
+      transport(1).requests.last.complete(ApiResult.ok(removed));
+      await next;
+      expect(count(), 56);
+      expect(
+        app.navRail.groups
+            .expand((group) => group.rows)
+            .any((row) => row.permissionScoped),
+        isFalse,
+      );
+      app.lockNow();
+      await openAccount(1);
+      expect(
+        count(),
+        56,
+        reason: 'the refresh replaced the stored menu, not just memory',
       );
     },
   );

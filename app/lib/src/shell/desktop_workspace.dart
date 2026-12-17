@@ -104,6 +104,7 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
       title: title,
       arabic: arabic,
       waitingForMenu: app.navRail.isEmpty,
+      loadingMenu: app.navLoading,
     );
   }
 
@@ -161,10 +162,11 @@ class ContentUnavailable extends StatelessWidget {
     super.key,
     required this.arabic,
     required this.waitingForMenu,
+    required this.loadingMenu,
     this.title,
   });
   final String? title;
-  final bool arabic, waitingForMenu;
+  final bool arabic, waitingForMenu, loadingMenu;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -177,7 +179,11 @@ class ContentUnavailable extends StatelessWidget {
             Text(title!, style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 10),
           Text(
-            waitingForMenu
+            loadingMenu
+                ? arabic
+                      ? 'بنحمّل قائمة الحساب…'
+                      : 'Loading your navigation…'
+                : waitingForMenu
                 ? arabic
                       ? 'القائمة لسه مش متاحة للحساب ده على الجهاز.'
                       : 'Navigation is not available for this account on this device yet.'
