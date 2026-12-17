@@ -336,6 +336,14 @@ class MirrorBoardData extends BoardData {
     final actualColumns = {
       for (final post in _cards) post.postId: post.columnStageId,
     };
+    final templateCounts = <int, int>{};
+    for (final row in template) {
+      templateCounts.update(
+        row.templateStageId,
+        (count) => count + 1,
+        ifAbsent: () => 1,
+      );
+    }
     final instances = <int, Set<int>>{};
     final stageRows = live == null
         ? store.entitiesOfType('stage')
@@ -344,25 +352,11 @@ class MirrorBoardData extends BoardData {
       final postId = _id(stage['workflow_instance_id']);
       final instance = _id(stage['stage_instance_id']);
       if (instance == null || actualColumns[postId] != instance) continue;
-      var templateId = _id(stage['template_stage_id']);
-      if (templateId == null && live != null) {
-        // Temporary: the server has no stage-instance → template FK yet.
-        // Only use the number from the same live board snapshot, never from a
-        // separately cached template. If the labels contradict the numbered
-        // relation or the number is not unique, show no column instead.
-        final matches = template
-            .where((row) => row.number == _id(stage['stage_number']))
-            .toList();
-        if (matches.length == 1 &&
-            (stage['stage_name'] == matches.single.name ||
-                (matches.single.nameEn.isNotEmpty &&
-                    stage['stage_name'] == matches.single.nameEn))) {
-          templateId = matches.single.templateStageId;
-        }
-      }
-      if (templateId != null) {
-        instances.putIfAbsent(templateId, () => {}).add(instance);
-      }
+      final templateId = _id(stage['template_stage_id']);
+      // Join the post's stored stage instance to the server's template ID.
+      // An absent or unknown relation belongs in No stage, never in a guessed column.
+      if (templateId == null || templateCounts[templateId] != 1) continue;
+      instances.putIfAbsent(templateId, () => {}).add(instance);
     }
     final publishSteps = live == null
         ? _app.publishSteps

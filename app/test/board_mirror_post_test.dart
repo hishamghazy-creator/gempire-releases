@@ -38,7 +38,10 @@ Map<String, dynamic> _post(
   'content_text': 'Body $id',
 };
 
-Map<String, dynamic> _board({bool conflictingStage = false}) => {
+Map<String, dynamic> _board({
+  int? templateId = 15,
+  bool omitTemplateId = false,
+}) => {
   'template': [
     {
       'template_stage_id': 14,
@@ -103,8 +106,9 @@ Map<String, dynamic> _board({bool conflictingStage = false}) => {
     {
       'stage_instance_id': 501,
       'workflow_instance_id': 101,
-      'stage_number': 2,
-      'stage_name': conflictingStage ? 'تصميم' : 'مراجعة',
+      'stage_number': 1,
+      'stage_name': 'كونتنت',
+      if (!omitTemplateId) 'template_stage_id': templateId,
     },
   ],
 };
@@ -261,21 +265,29 @@ void main() {
     expect(board.cards.single.live, isNull);
   });
 
-  test(
-    'a contradictory number match never assigns a post to the wrong column',
-    () async {
-      final transport = _BoardTransport(
-        (_) async => ApiResult.ok(_board(conflictingStage: true)),
-      );
-      final app = await signedIn(transport);
-      final board = MirrorBoardData(app, arabic: true);
-      addTearDown(board.dispose);
-      await settle();
-      expect(board.cards.single.columnStageId, 501);
-      expect(
-        board.stages.any((s) => s.stageInstanceIds.contains(501)),
-        isFalse,
-      );
-    },
-  );
+  for (final (templateId, omit) in <(int?, bool)>[
+    (null, false),
+    (null, true),
+    (999, false),
+  ]) {
+    test(
+      'null, omitted, or unknown relation: $templateId/$omit yields no column',
+      () async {
+        final transport = _BoardTransport(
+          (_) async => ApiResult.ok(
+            _board(templateId: templateId, omitTemplateId: omit),
+          ),
+        );
+        final app = await signedIn(transport);
+        final board = MirrorBoardData(app, arabic: true);
+        addTearDown(board.dispose);
+        await settle();
+        expect(board.cards.single.columnStageId, 501);
+        expect(
+          board.stages.any((s) => s.stageInstanceIds.contains(501)),
+          isFalse,
+        );
+      },
+    );
+  }
 }
