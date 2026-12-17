@@ -76,6 +76,7 @@ jobs:
           flutter pub get
           flutter build appbundle --release \
             --build-name="$GEMPIRE_VERSION_NAME" --build-number="$GEMPIRE_BUILD_NUMBER" \
+            --target-platform android-arm,android-arm64 \
             --dart-define=GEMPIRE_API_URL=https://gempire-api.fastapicloud.dev \
             --dart-define=GEMPIRE_BUILD="$GEMPIRE_BUILD_NUMBER" \
             --dart-define=GEMPIRE_VERSION="$GEMPIRE_VERSION_NAME" \
