@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/src/shell/desktop_shell.dart';
-import 'package:gempire_desktop/src/shell/nav_manifest.dart';
+import 'package:gempire_desktop/src/shell/nav_presentation.dart';
 import 'package:gempire_desktop/src/shell/sidebar_rail.dart';
 
 import 'nav_manifest_test.dart' show payload;
@@ -29,8 +29,8 @@ void main() {
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final manifest = NavManifest.tryRead(payload('manager'))!;
-      final link = manifest.links.singleWhere((item) => item.disclosesProjects);
+      final manifest = NavRail.fromJson(payload('manager'));
+      final link = manifest.links.singleWhere((item) => item.permissionScoped);
       var fetches = 0;
       final response = Completer<List<ScopedProject>?>();
       await tester.pumpWidget(
@@ -41,7 +41,7 @@ void main() {
               colors: colors,
               icons: (_, size, color) => SizedBox.square(dimension: size),
               brandMark: const SizedBox(),
-              body: (_, destination, __) =>
+              body: (_, destination, __, ___) =>
                   Text('${destination.linkId}:${destination.route}'),
               accountName: 'Test',
               online: true,
@@ -62,18 +62,18 @@ void main() {
       await tester.tap(find.byKey(ValueKey('rail-group-${link.groupCode}')));
       await tester.pumpAndSettle();
       expect(fetches, 0);
-      await tester.tap(find.byKey(ValueKey('${link.id}:disclose')));
+      await tester.tap(find.byKey(ValueKey('${link.linkId}:disclose')));
       await tester.pumpAndSettle();
       expect(fetches, 1);
       response.complete([(id: 17, label: 'Visible project')]);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Visible project'));
       await tester.pumpAndSettle();
-      expect(find.text('${link.id}:/projects/17'), findsOneWidget);
-      await tester.tap(find.byKey(ValueKey('${link.id}:disclose')));
+      expect(find.text('${link.linkId}:/projects/17'), findsOneWidget);
+      await tester.tap(find.byKey(ValueKey('${link.linkId}:disclose')));
       await tester.pumpAndSettle();
       expect(find.text('Visible project'), findsNothing);
-      await tester.tap(find.byKey(ValueKey('${link.id}:disclose')));
+      await tester.tap(find.byKey(ValueKey('${link.linkId}:disclose')));
       await tester.pumpAndSettle();
       expect(fetches, 1);
     },

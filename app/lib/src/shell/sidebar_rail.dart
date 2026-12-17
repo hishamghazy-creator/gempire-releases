@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'nav_manifest.dart';
+import 'nav_presentation.dart';
 
 /// The theme owner supplies semantic colors and the shared icon renderer.
 /// Widths and row geometry belong here, not in the catalog or page bodies.
@@ -36,19 +36,19 @@ class SidebarRail extends StatelessWidget {
     this.projects = const [],
   });
 
-  final NavManifest manifest;
+  final NavRail manifest;
   final bool arabic;
   final ShellIconBuilder icons;
   final Color surface, border, strong, muted, accent, selectedFill;
   final Set<String> expandedGroups;
   final ValueChanged<String> onToggleGroup;
-  final ValueChanged<NavLink> onNavigate;
+  final ValueChanged<NavRow> onNavigate;
   final String route;
   final bool collapsed;
   final String? selectedLinkId;
   final String? version;
-  final ValueChanged<NavLink> onToggleProjects;
-  final void Function(NavLink, ScopedProject) onProject;
+  final ValueChanged<NavRow> onToggleProjects;
+  final void Function(NavRow, ScopedProject) onProject;
   final String? expandedProjectsId;
   final ProjectDisclosureStatus projectStatus;
   final List<ScopedProject> projects;
@@ -89,7 +89,7 @@ class SidebarRail extends StatelessWidget {
               if (!collapsed && settings != null)
                 Semantics(
                   link: true,
-                  selected: selected?.id == settings.id,
+                  selected: selected?.linkId == settings.linkId,
                   child: InkWell(
                     onTap: () => onNavigate(settings),
                     child: Align(
@@ -99,8 +99,10 @@ class SidebarRail extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 14,
                           height: 1.5,
-                          color: selected?.id == settings.id ? accent : strong,
-                          decorationColor: selected?.id == settings.id
+                          color: selected?.linkId == settings.linkId
+                              ? accent
+                              : strong,
+                          decorationColor: selected?.linkId == settings.linkId
                               ? accent
                               : strong,
                           decoration: TextDecoration.underline,
@@ -126,8 +128,8 @@ class SidebarRail extends StatelessWidget {
     );
   }
 
-  Widget _group(BuildContext context, NavGroup group, NavLink? selected) {
-    final title = group.title.forLanguage(arabic);
+  Widget _group(BuildContext context, NavGroup group, NavRow? selected) {
+    final title = group.label(arabic ? 'ar' : 'en');
     final open = expandedGroups.contains(group.code);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -177,11 +179,11 @@ class SidebarRail extends StatelessWidget {
             ),
           ),
           if (open)
-            for (final link in group.links) ...[
-              _link(context, link, selected?.id == link.id),
-              if (link.disclosesProjects &&
+            for (final link in group.rows) ...[
+              _link(context, link, selected?.linkId == link.linkId),
+              if (link.permissionScoped &&
                   !collapsed &&
-                  expandedProjectsId == link.id)
+                  expandedProjectsId == link.linkId)
                 _projectList(context, link),
             ],
         ],
@@ -189,7 +191,7 @@ class SidebarRail extends StatelessWidget {
     );
   }
 
-  Widget _link(BuildContext context, NavLink link, bool selected) {
+  Widget _link(BuildContext context, NavRow link, bool selected) {
     final tint = selected ? accent : muted;
     final label = link.title.forLanguage(arabic);
     return Padding(
@@ -208,7 +210,7 @@ class SidebarRail extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: InkWell(
-                    key: ValueKey(link.id),
+                    key: ValueKey(link.linkId),
                     borderRadius: BorderRadius.circular(10),
                     onTap: () => onNavigate(link),
                     child: Padding(
@@ -250,14 +252,14 @@ class SidebarRail extends StatelessWidget {
               ),
             ),
           ),
-          if (link.disclosesProjects && !collapsed)
+          if (link.permissionScoped && !collapsed)
             InkWell(
-              key: ValueKey('${link.id}:disclose'),
+              key: ValueKey('${link.linkId}:disclose'),
               onTap: () => onToggleProjects(link),
               child: Tooltip(
                 message: arabic ? 'اعرض المشاريع' : 'Show the projects',
                 child: Semantics(
-                  expanded: expandedProjectsId == link.id,
+                  expanded: expandedProjectsId == link.linkId,
                   button: true,
                   child: SizedBox(
                     width: 24,
@@ -265,7 +267,7 @@ class SidebarRail extends StatelessWidget {
                     child: Center(
                       child: _chevron(
                         context,
-                        expandedProjectsId == link.id,
+                        expandedProjectsId == link.linkId,
                         muted,
                       ),
                     ),
@@ -278,7 +280,7 @@ class SidebarRail extends StatelessWidget {
     );
   }
 
-  Widget _projectList(BuildContext context, NavLink link) {
+  Widget _projectList(BuildContext context, NavRow link) {
     final note = switch (projectStatus) {
       ProjectDisclosureStatus.idle || ProjectDisclosureStatus.loading =>
         arabic ? 'بنحمّل المشاريع…' : 'Loading projects…',

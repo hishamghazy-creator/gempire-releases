@@ -8,9 +8,11 @@ import 'package:path_provider/path_provider.dart';
 
 import 'data_location.dart';
 import 'idle_lock.dart';
+import 'page_api.dart';
 import 'reconcile.dart';
 
 import 'secure_store.dart';
+import 'shell/web_version.dart';
 import 'strings.dart';
 import 'updater.dart';
 
@@ -19,6 +21,7 @@ enum UpdatePhase { idle, downloading, verifying, handingOff }
 typedef StoreOpener = Future<LocalStore> Function(int userId, String? key);
 typedef AccountPathFor = Future<String> Function(int userId);
 typedef TransportFactory = SyncTransport Function(String baseUrl, String? token);
+typedef PageTransportFactory = ApiTransport Function(String baseUrl, String token);
 
 /// Owns the engine and everything the screens show. One account at a time:
 /// signing in as someone else opens that person's own database file.
@@ -27,12 +30,14 @@ class AppState extends ChangeNotifier {
     SecureStore? secure,
     StoreOpener? storeOpener,
     TransportFactory? transportFactory,
+    PageTransportFactory? pageTransportFactory,
     AccountPathFor? accountPathFor,
     String defaultServer = 'https://gempire-api.fastapicloud.dev',
   })  : secure = secure ?? SecureStore(),
         _openStore = storeOpener ?? _defaultStoreOpener,
         _accountPathFor = accountPathFor ?? _defaultAccountPath,
         _makeTransport = transportFactory ?? _defaultTransport,
+        _makePageTransport = pageTransportFactory ?? _defaultPageTransport,
         server = defaultServer;
 
   final SecureStore secure;
@@ -44,11 +49,15 @@ class AppState extends ChangeNotifier {
   /// what failed, which is the only time the recovery runs.
   final AccountPathFor _accountPathFor;
   final TransportFactory _makeTransport;
+  final PageTransportFactory _makePageTransport;
 
   String server;
   Map<String, dynamic>? account;
   LocalStore? _store;
   SyncEngine? _engine;
+  ApiTransport? _pageTransport;
+  PageApi? pageApi;
+  LocalStore? _navRefreshStore;
   Timer? _timer;
   Timer? _idleTimer;
 
@@ -63,6 +72,7 @@ class AppState extends ChangeNotifier {
   /// endpoint, so a menu item cannot exist on one and not another - but only if
   /// each of them reads the server's copy rather than keeping a list.
   NavRail navRail = NavRail.empty;
+  String? webRailVersion;
 
   /// Which stages carry the two publish transitions, by position in the
   /// workspace's stage template. Empty means nothing lifts and every move is
@@ -168,6 +178,9 @@ class AppState extends ChangeNotifier {
   static SyncTransport _defaultTransport(String baseUrl, String? token) =>
       HttpSyncTransport(baseUrl: baseUrl, sessionToken: token);
 
+  static ApiTransport _defaultPageTransport(String base, String token) =>
+      HttpApiTransport(baseUrl: base, sessionToken: token);
+
   Future<void> load() async {
     account = await secure.account;
     final signedInId = account?['user_id'];
@@ -228,6 +241,13 @@ class AppState extends ChangeNotifier {
     final token = await secure.token;
     _engine = SyncEngine(store: store, transport: _makeTransport(server, token));
     locked = false;
+    if (token != null) {
+      final base = server;
+      final transport = _makePageTransport(base, token);
+      _pageTransport = transport;
+      pageApi = PageApi(app: this, transport: transport,
+          isCurrent: () => _isNavScope(store, userId, base));
+    }
     _refreshFromStore();
     _readCachedNavigation();
     // If this run moved the database out of the old folder, say what actually
@@ -279,6 +299,7 @@ class AppState extends ChangeNotifier {
   /// and the decrypted pages from this process; the file, the queue and the
   /// account stay untouched, so the next PIN opens exactly what was there.
   void lockNow() {
+    _clearNavigationScope();
     _timer?.cancel();
     _idleTimer?.cancel();
     _timer = null;
@@ -548,6 +569,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> syncNow() async {
     final engine = _engine;
+    final store = _store;
     if (engine == null || busy) return;
     busy = true;
     error = null;
@@ -564,8 +586,9 @@ class AppState extends ChangeNotifier {
       }
     } on SyncAuthException {
       // The session is dead, so the file must not stay open behind the gate.
-      lockNow();
-      error = 'Your session expired. Sign in again; nothing queued was lost.';
+      if (store != null && identical(_engine, engine) && identical(_store, store)) {
+        await _expireNavigationSession(store, _navigationCacheKey(server));
+      }
     } catch (e) {
       error = '$e';
     } finally {
@@ -575,10 +598,74 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  static String? _navigationCacheKey(String base) {
+    final uri = Uri.tryParse(base);
+    if (uri == null || uri.host.isEmpty || (uri.scheme != 'https' && uri.scheme != 'http')) return null;
+    return 'nav_rail_v3:${uri.origin}';
+  }
+
+  bool _isNavScope(LocalStore store, int userId, String base) =>
+      !locked && identical(_store, store) && account?['user_id'] == userId && server == base;
+
+  void _clearNavigationScope() {
+    navRail = NavRail.empty;
+    webRailVersion = null;
+    _navRefreshStore = null;
+    pageApi = null;
+    final transport = _pageTransport;
+    _pageTransport = null;
+    if (transport is HttpApiTransport) transport.close();
+  }
+
+  Future<void> _expireNavigationSession(LocalStore store, String? key) async {
+    if (!identical(_store, store)) return;
+    try {
+      if (key != null) store.setMeta(key, '');
+      store.setMeta('nav_rail', ''); // obsolete unscoped cache is never read
+    } finally {
+      busy = true;
+      lockNow();
+      try {
+        await secure.setToken(null);
+        await secure.setAccount(null);
+      } finally {
+        account = null;
+        error = 'Your session expired. Sign in again; nothing queued was lost.';
+        busy = false;
+        notifyListeners();
+      }
+    }
+  }
+
   /// The rail and the stage template as they were last seen on this PC.
   void _readCachedNavigation() {
-    navRail = NavRail.decode(_store?.meta('nav_rail'));
+    final key = _navigationCacheKey(server);
+    final cached = key == null ? null : _store?.meta(key);
+    if (cached != null && cached.isNotEmpty) {
+      try {
+        navRail = NavRail.tryFromCurrentJson(jsonDecode(cached)) ?? NavRail.empty;
+      } on FormatException {
+        navRail = NavRail.empty;
+      }
+    } else {
+      navRail = NavRail.empty;
+    }
+    webRailVersion = parseWebVersion({'version': _store?.meta('web_rail_release')});
     publishSteps = _stepsFromCachedTemplate(_store?.meta('stage_template'));
+  }
+
+  Future<void> refreshWebRailVersion() async {
+    final store = _store;
+    final user = account?['user_id'];
+    final base = server;
+    if (store == null || user is! int || !_isNavScope(store, user, base)) return;
+    final version = await fetchWebVersion();
+    if (version == null || !_isNavScope(store, user, base)) return;
+    webRailVersion = version;
+    try { store.setMeta('web_rail_release', version); } on Object {
+      // The public label can still be displayed if the offline copy is unavailable.
+    }
+    notifyListeners();
   }
 
   static Map<int, BoardPublishStep> _stepsFromCachedTemplate(String? json) {
@@ -602,26 +689,39 @@ class AppState extends ChangeNotifier {
   /// leaves the last one in place, which is the whole point of keeping it.
   Future<void> refreshNavigation() async {
     final base = server;
-    final token = await secure.token;
-    if (base == null || base.isEmpty || token == null) return;
-    final api = HttpApiTransport(baseUrl: base, sessionToken: token);
+    final userId = account?['user_id'];
+    final store = _store;
+    final api = pageApi;
+    final key = _navigationCacheKey(base);
+    if (store == null || api == null || key == null || userId is! int ||
+        !_isNavScope(store, userId, base) || identical(_navRefreshStore, store)) return;
+    _navRefreshStore = store;
     try {
-      final nav = await api.send(const ApiRequest.get('/internal/workspace/nav'));
+      final nav = await api.get('/internal/workspace/nav');
+      if (!_isNavScope(store, userId, base)) return;
+      if (nav.kind == ApiResultKind.unauthorized) {
+        await _expireNavigationSession(store, key);
+        return;
+      }
       if (nav.ok) {
-        final rail = NavRail.fromJson(nav.json);
-        if (!rail.isEmpty) {
+        final rail = NavRail.tryFromCurrentJson(nav.json);
+        if (rail != null) {
+          store.setMeta(key, rail.encode());
           navRail = rail;
-          _store?.setMeta('nav_rail', rail.encode());
+          notifyListeners();
         }
       }
-      final template = await api.send(const ApiRequest.get('/production-board/template'));
+      final template = await api.get('/production-board/template');
+      if (!_isNavScope(store, userId, base)) return;
       if (template.ok && template.json is List) {
-        _store?.setMeta('stage_template', jsonEncode(template.json));
+        store.setMeta('stage_template', jsonEncode(template.json));
         publishSteps = _stepsFromCachedTemplate(jsonEncode(template.json));
+        notifyListeners();
       }
-      notifyListeners();
     } on Object {
       // Offline, or a server that does not answer: keep what is cached.
+    } finally {
+      if (identical(_navRefreshStore, store)) _navRefreshStore = null;
     }
   }
 
@@ -723,6 +823,7 @@ class AppState extends ChangeNotifier {
   /// the record would destroy the person's unsent work. A full wipe is
   /// `SecureStore.forgetEverything`, which is a separate, explicit action.
   Future<void> signOut() async {
+    _clearNavigationScope();
     _timer?.cancel();
     _idleTimer?.cancel();
     _store?.wipeMirrorKeepOutbox();
@@ -755,6 +856,7 @@ class AppState extends ChangeNotifier {
   /// the server address are kept: this is a fresh copy on this PC, not a
   /// sign-out.
   Future<void> startFreshOnThisPc() async {
+    _clearNavigationScope();
     final store = _store;
     _timer?.cancel();
     store?.close();
@@ -929,9 +1031,11 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _clearNavigationScope();
     _timer?.cancel();
     _idleTimer?.cancel();
     _store?.close();
+    _store = null;
     super.dispose();
   }
 }

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'nav_manifest.dart';
+import 'nav_presentation.dart';
 import 'sidebar_rail.dart';
 import 'top_bar.dart';
 
@@ -46,19 +46,27 @@ class DesktopShell extends StatefulWidget {
     this.arabic = true,
     this.onLanguage,
     this.initialRoute = '/',
+    this.chromeTheme,
   });
 
-  final NavManifest? manifest;
+  final NavRail? manifest;
   final ShellColors colors;
   final ShellIconBuilder icons;
   final Widget brandMark;
-  final Widget Function(BuildContext, ShellDestination, bool arabic) body;
+  final Widget Function(
+    BuildContext,
+    ShellDestination,
+    bool arabic,
+    VoidCallback onBack,
+  )
+  body;
   final String accountName, syncLabel;
   final bool online, arabic;
   final int unread;
   final List<BellPreview> notifications;
   final String? version;
   final String initialRoute;
+  final ThemeData Function(bool arabic)? chromeTheme;
   final VoidCallback onSignOut, onSleep;
   final VoidCallback? onTheme, onLanguage, onSyncDetails;
   final ValueChanged<String>? onSearch;
@@ -72,6 +80,7 @@ class _DesktopShellState extends State<DesktopShell> {
   late bool arabic = widget.arabic;
   late String route = widget.initialRoute;
   String? selectedId, openGroup, openProjects;
+  final _history = <({String route, String? id})>[];
   bool collapsed = false;
   ProjectDisclosureStatus projectStatus = ProjectDisclosureStatus.idle;
   List<ScopedProject> projects = const [];
@@ -81,8 +90,8 @@ class _DesktopShellState extends State<DesktopShell> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.arabic != widget.arabic) arabic = widget.arabic;
     if (!identical(oldWidget.manifest, widget.manifest)) {
-      final sameIds = oldWidget.manifest?.links.map((e) => e.id).toSet();
-      final ids = widget.manifest?.links.map((e) => e.id).toSet();
+      final sameIds = oldWidget.manifest?.links.map((e) => e.linkId).toSet();
+      final ids = widget.manifest?.links.map((e) => e.linkId).toSet();
       if (ids == null ||
           sameIds == null ||
           !ids.containsAll(sameIds) ||
@@ -103,22 +112,53 @@ class _DesktopShellState extends State<DesktopShell> {
     }
   }
 
-  void _navigate(NavLink link) => setState(() {
-    route = link.route;
-    selectedId = link.id;
-  });
+  void _navigate(NavRow link) => _go(link.route, link.linkId);
 
-  void _navigateStandalone(String path) => setState(() {
-    route = path;
-    selectedId = null;
-  });
+  void _navigateStandalone(String path) => _go(path, null);
 
-  Future<void> _toggleProjects(NavLink link) async {
-    if (openProjects == link.id) {
+  void _go(String path, String? id) {
+    if (path == route && id == selectedId) return;
+    setState(() {
+      _history.add((route: route, id: selectedId));
+      route = path;
+      selectedId = id;
+    });
+  }
+
+  void _goBack() {
+    while (_history.isNotEmpty) {
+      final previous = _history.removeLast();
+      if (widget.manifest?.activeLink(
+                previous.route,
+                selectedId: previous.id,
+              ) !=
+              null ||
+          previous.route == '/notifications') {
+        setState(() {
+          route = previous.route;
+          selectedId = previous.id;
+        });
+        return;
+      }
+    }
+    final landing =
+        widget.manifest?.links
+            .where((link) => link.route == widget.initialRoute)
+            .firstOrNull ??
+        widget.manifest?.links.firstOrNull;
+    if (landing != null)
+      setState(() {
+        route = landing.route;
+        selectedId = landing.linkId;
+      });
+  }
+
+  Future<void> _toggleProjects(NavRow link) async {
+    if (openProjects == link.linkId) {
       setState(() => openProjects = null);
       return;
     }
-    setState(() => openProjects = link.id);
+    setState(() => openProjects = link.linkId);
     if (projectStatus == ProjectDisclosureStatus.ready ||
         projectStatus == ProjectDisclosureStatus.loading)
       return;
@@ -143,6 +183,7 @@ class _DesktopShellState extends State<DesktopShell> {
   Widget build(BuildContext context) {
     final manifest = widget.manifest;
     final colors = widget.colors;
+    final theme = widget.chromeTheme?.call(arabic) ?? Theme.of(context);
     final active = manifest?.activeLink(route, selectedId: selectedId);
     final mail = manifest?.links
         .where((link) => link.route == '/communications/mail')
@@ -153,79 +194,90 @@ class _DesktopShellState extends State<DesktopShell> {
       textDirection: arabic ? TextDirection.rtl : TextDirection.ltr,
       child: Column(
         children: [
-          DesktopTopBar(
-            arabic: arabic,
-            icons: widget.icons,
-            brandMark: widget.brandMark,
-            surface: colors.bar,
-            overlay: colors.overlay,
-            border: colors.border,
-            strong: colors.strong,
-            muted: colors.muted,
-            accent: colors.accent,
-            ok: colors.ok,
-            warn: colors.warn,
-            badge: colors.badge,
-            accountName: widget.accountName,
-            online: widget.online,
-            syncLabel: widget.syncLabel,
-            unread: widget.unread,
-            notifications: widget.notifications,
-            collapsed: collapsed,
-            onToggleRail: () => setState(() => collapsed = !collapsed),
-            onHome: () {
-              if (home != null) _navigate(home);
-            },
-            onSearch: widget.onSearch,
-            onOpenMail: mail == null ? null : () => _navigate(mail),
-            onOpenNotifications: () => _navigateStandalone('/notifications'),
-            onSyncDetails: widget.onSyncDetails,
-            onLanguage:
-                widget.onLanguage ?? () => setState(() => arabic = !arabic),
-            onTheme: widget.onTheme,
-            onSettings: settings == null ? null : () => _navigate(settings),
-            onSleep: widget.onSleep,
-            onSignOut: widget.onSignOut,
+          Theme(
+            data: theme,
+            child: DesktopTopBar(
+              arabic: arabic,
+              icons: widget.icons,
+              brandMark: widget.brandMark,
+              surface: colors.bar,
+              overlay: colors.overlay,
+              border: colors.border,
+              strong: colors.strong,
+              muted: colors.muted,
+              accent: colors.accent,
+              ok: colors.ok,
+              warn: colors.warn,
+              badge: colors.badge,
+              accountName: widget.accountName,
+              online: widget.online,
+              syncLabel: widget.syncLabel,
+              unread: widget.unread,
+              notifications: widget.notifications,
+              collapsed: collapsed,
+              onToggleRail: () => setState(() => collapsed = !collapsed),
+              onHome: () {
+                if (home != null) _navigate(home);
+              },
+              onSearch: widget.onSearch,
+              onOpenMail: mail == null ? null : () => _navigate(mail),
+              onOpenNotifications: () => _navigateStandalone('/notifications'),
+              onSyncDetails: widget.onSyncDetails,
+              onLanguage:
+                  widget.onLanguage ?? () => setState(() => arabic = !arabic),
+              onTheme: widget.onTheme,
+              onSettings: settings == null ? null : () => _navigate(settings),
+              onSleep: widget.onSleep,
+              onSignOut: widget.onSignOut,
+            ),
           ),
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (manifest != null && manifest.links.isNotEmpty)
-                  SidebarRail(
-                    manifest: manifest,
-                    arabic: arabic,
-                    icons: widget.icons,
-                    surface: colors.surface,
-                    border: colors.border,
-                    strong: colors.strong,
-                    muted: colors.muted,
-                    accent: colors.accent,
-                    selectedFill: colors.selectedFill,
-                    expandedGroups: openGroup == null ? const {} : {openGroup!},
-                    onToggleGroup: (code) => setState(() {
-                      openGroup = openGroup == code ? null : code;
-                    }),
-                    onNavigate: _navigate,
-                    route: route,
-                    selectedLinkId: selectedId,
-                    collapsed: collapsed,
-                    version: widget.version,
-                    onToggleProjects: _toggleProjects,
-                    expandedProjectsId: openProjects,
-                    projectStatus: projectStatus,
-                    projects: projects,
-                    onProject: (link, project) => setState(() {
-                      route = '${link.route}/${project.id}';
-                      selectedId = link.id;
-                    }),
+                  Theme(
+                    data: theme,
+                    child: SidebarRail(
+                      manifest: manifest,
+                      arabic: arabic,
+                      icons: widget.icons,
+                      surface: colors.surface,
+                      border: colors.border,
+                      strong: colors.strong,
+                      muted: colors.muted,
+                      accent: colors.accent,
+                      selectedFill: colors.selectedFill,
+                      expandedGroups: openGroup == null
+                          ? const {}
+                          : {openGroup!},
+                      onToggleGroup: (code) => setState(() {
+                        openGroup = openGroup == code ? null : code;
+                      }),
+                      onNavigate: _navigate,
+                      route: route,
+                      selectedLinkId: selectedId,
+                      collapsed: collapsed,
+                      version: widget.version,
+                      onToggleProjects: _toggleProjects,
+                      expandedProjectsId: openProjects,
+                      projectStatus: projectStatus,
+                      projects: projects,
+                      onProject: (link, project) =>
+                          _go('${link.route}/${project.id}', link.linkId),
+                    ),
                   ),
                 Expanded(
-                  child: widget.body(context, (
-                    route: route,
-                    linkId: active?.id,
-                    label: active?.title,
-                  ), arabic),
+                  child: widget.body(
+                    context,
+                    (
+                      route: route,
+                      linkId: active?.linkId,
+                      label: active?.title,
+                    ),
+                    arabic,
+                    _goBack,
+                  ),
                 ),
               ],
             ),
