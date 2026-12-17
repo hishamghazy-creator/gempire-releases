@@ -50,7 +50,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         actions: [
           IconButton(
             tooltip: Ar.backToList,
-            onPressed: app.showList,
+            onPressed: () {
+              // The flag that puts this screen in front is cleared here too, or
+              // the back button leaves the person looking at the same screen.
+              app.attendanceView = false;
+              app.showList();
+            },
             icon: const Icon(Icons.arrow_back, size: 19),
           ),
         ],
@@ -103,20 +108,20 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               if (app.punchMessage == 'punch-ok')
                 const Text(Ar.punchDone, style: TextStyle(color: ErpTheme.green, fontSize: 12.5)),
               if (app.error != null)
-                Flexible(child: Text(app.error!, style: const TextStyle(color: ErpTheme.red, fontSize: 12))),
+                Flexible(child: Text(arAppMessage(app.error), style: const TextStyle(color: ErpTheme.red, fontSize: 12))),
             ],
           ),
           const SizedBox(height: 26),
-          const Text(Ar.correctionTitle, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5, letterSpacing: 0.8)),
+          const Text(Ar.correctionTitle, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
           const SizedBox(height: 8),
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               SizedBox(width: 205, child: TextField(controller: _date, decoration: const InputDecoration(labelText: Ar.workDate))),
-              const SizedBox(width: 10),
               SizedBox(width: 150, child: TextField(controller: _in, decoration: const InputDecoration(labelText: Ar.checkInAt))),
-              const SizedBox(width: 10),
               SizedBox(width: 150, child: TextField(controller: _out, decoration: const InputDecoration(labelText: Ar.checkOutAt))),
-              const SizedBox(width: 10),
               SizedBox(
                 width: 300,
                 child: TextField(
@@ -124,7 +129,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   decoration: const InputDecoration(labelText: Ar.correctionReason, hintText: Ar.reasonHint),
                 ),
               ),
-              const SizedBox(width: 10),
               ElevatedButton(
                 onPressed: () {
                   final day = _date.text.trim();
@@ -146,7 +150,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             ],
           ),
           const SizedBox(height: 26),
-          const Text(Ar.myCorrections, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5, letterSpacing: 0.8)),
+          const Text(Ar.myCorrections, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
           const SizedBox(height: 8),
           if (app.queuedCorrections.isEmpty && app.corrections.isEmpty)
             const Text(Ar.noCorrections, style: TextStyle(color: ErpTheme.dim, fontSize: 12.5)),

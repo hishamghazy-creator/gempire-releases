@@ -35,14 +35,18 @@ class _LeaveRequestPanelState extends State<LeaveRequestPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(Ar.requestLeaveTitle, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5, letterSpacing: 0.8)),
+        const Text(Ar.requestLeaveTitle, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
         const SizedBox(height: 8),
-        Row(
+        // A wrap, not a fixed row: the panel is opened in a 720-wide dialog,
+        // and the fields have to fall onto a second line instead of running
+        // off the edge of it.
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             SizedBox(width: 185, child: TextField(controller: _start, decoration: const InputDecoration(labelText: Ar.from))),
-            const SizedBox(width: 10),
             SizedBox(width: 185, child: TextField(controller: _end, decoration: const InputDecoration(labelText: Ar.to))),
-            const SizedBox(width: 10),
             SizedBox(
               width: 340,
               child: TextField(
@@ -50,8 +54,6 @@ class _LeaveRequestPanelState extends State<LeaveRequestPanel> {
                 decoration: const InputDecoration(labelText: Ar.reason, hintText: Ar.reasonHint),
               ),
             ),
-            const Spacer(),
-            const SizedBox(width: 10),
             ElevatedButton(
               onPressed: () {
                 final start = _start.text.trim();
@@ -87,7 +89,7 @@ class _LeaveRow extends StatelessWidget {
         '${Ar.spanTo} ${arDate(body['end_date'] as String?)}';
     final reason = (body['reason'] as String?) ?? '';
     final label = switch (op.state) {
-      'synced' || 'applied' || 'duplicate' => Ar.sent,
+      'applied' || 'duplicate' => Ar.sent,
       'conflict' => Ar.conflict,
       'rejected' => Ar.refused,
       _ => Ar.waiting,

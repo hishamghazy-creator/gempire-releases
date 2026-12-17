@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "net.gempire" "\0"
-            VALUE "FileDescription", "gempire_desktop" "\0"
+            VALUE "FileDescription", "G-EMPIRE ERP" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "gempire_desktop" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 net.gempire. All rights reserved." "\0"
             VALUE "OriginalFilename", "gempire_desktop.exe" "\0"
-            VALUE "ProductName", "gempire_desktop" "\0"
+            VALUE "ProductName", "G-EMPIRE ERP" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

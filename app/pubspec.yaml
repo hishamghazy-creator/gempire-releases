@@ -1,7 +1,14 @@
 name: gempire_desktop
 description: G-EMPIRE ERP desktop client - offline-first, carrying the shared sync engine.
 publish_to: 'none'
-version: 0.1.0+1
+# Version: MAJOR.MINOR.PATCH+BUILD.
+#   The first three numbers follow the ERP release this desktop build belongs
+#   to (the same numbers the web and the Android app carry); the number after +
+#   is this build's own counter and is never reused. Both are visible on a PC:
+#   the exe's Properties -> Details, and the app itself.
+#   Change them here and nowhere else: the workflow reads this line for the
+#   artifact name, the exe's version stamp and the update manifest.
+version: 1.3.137+1
 
 environment:
   sdk: ^3.9.0
@@ -16,7 +23,16 @@ dependencies:
     path: ../engine
   # SQLCipher is the SQLite this app ships: the local database holds company
   # data on a shared office PC, so it is encrypted at rest.
-  sqlcipher_flutter_libs: ^0.6.4
+  #
+  # Pinned exactly, not with ^: 0.6.8 is the version whose Windows build puts
+  # sqlite3.dll next to the exe (app/lib/main.dart loads it by that name), and
+  # 0.7.0+eol is an empty package that ships no library at all. Do not widen
+  # this range without a build that proves the bundle still has its DLL.
+  sqlcipher_flutter_libs: 0.6.8
+  # main.dart imports package:sqlite3/open.dart directly to point SQLite at the
+  # bundled SQLCipher, so the app depends on it in its own right; it used to
+  # arrive only through gempire_sync. Same major line as the engine's ^2.4.0.
+  sqlite3: ^2.9.4
   flutter_secure_storage: ^9.2.2
   path_provider: ^2.1.4
   crypto: ^3.0.5

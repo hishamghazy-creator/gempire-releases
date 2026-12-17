@@ -5,6 +5,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/src/app_state.dart';
@@ -41,6 +42,22 @@ OutboxOp _leave({
       createdAt: '2026-12-17T08:30:00Z',
     );
 
+/// The shell the app itself uses: Arabic locale, so the picture is laid out
+/// right-to-left exactly as the desktop build lays it out. A golden taken in
+/// an English shell is a picture of a screen nobody will ever see.
+Widget _shell(Widget home) => MaterialApp(
+      debugShowCheckedModeBanner: false,
+      locale: const Locale('ar'),
+      supportedLocales: const [Locale('ar')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      theme: ErpTheme.build(fontFamily: 'Roboto', fontFamilyFallback: const ['NotoKufiArabic']),
+      home: home,
+    );
+
 void main() {
   setUpAll(() async {
     await _loadFont('Roboto', '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf');
@@ -50,7 +67,7 @@ void main() {
   });
 
   testWidgets('leave requests, waiting, refused and sent', (tester) async {
-    tester.view.physicalSize = const Size(1000, 420);
+    tester.view.physicalSize = const Size(760, 560);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -100,20 +117,21 @@ void main() {
     );
     addTearDown(app.dispose);
 
-    await tester.pumpWidget(MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ErpTheme.build(fontFamily: 'Roboto', fontFamilyFallback: const ['NotoKufiArabic']),
-      home: Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(
-          backgroundColor: ErpTheme.bg,
-          body: Padding(
-            padding: const EdgeInsets.all(24),
-            child: LeaveRequestPanel(app: app),
+    await tester.pumpWidget(_shell(Scaffold(
+      backgroundColor: ErpTheme.bg,
+      body: Center(
+        child: Dialog(
+          backgroundColor: ErpTheme.card,
+          child: SizedBox(
+            width: 720,
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: LeaveRequestPanel(app: app),
+            ),
           ),
         ),
       ),
-    ));
+    )));
     await tester.pumpAndSettle();
 
     await expectLater(

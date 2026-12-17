@@ -78,14 +78,20 @@ class HttpSyncTransport implements SyncTransport {
     }
     final cookies = response.headers['set-cookie'];
     if (cookies != null) {
-      for (final part in cookies.split(',')) {
-        final pair = part.split(';').first.trim();
-        if (pair.startsWith('internal_session=')) {
-          sessionToken = pair.substring('internal_session='.length);
-        }
+      // Split on the cookie's own delimiters only. A `Set-Cookie` value can
+      // carry a comma inside `Expires=Wed, 21 Oct 2026 ...`, so splitting the
+      // header on commas can cut the session token in half and leave the app
+      // signed out with no error to show.
+      final match = RegExp(r'(?:^|[;,])\s*internal_session=([^;,\s]+)').firstMatch(cookies);
+      if (match != null) {
+        sessionToken = match.group(1);
       }
     }
-    return jsonDecode(response.body) as Map<String, dynamic>;
+    final body = jsonDecode(response.body);
+    if (body is! Map) {
+      throw SyncCallException('the sign-in answer was not the shape this build understands');
+    }
+    return body.cast<String, dynamic>();
   }
 
   @override
@@ -133,10 +139,17 @@ class HttpSyncTransport implements SyncTransport {
       body: jsonEncode({'operations': ops.map((o) => o.toJson()).toList()}),
     );
     _ensureOk(response);
-    final list = jsonDecode(response.body) as List;
-    return list
-        .map((o) => MutationOutcome.fromJson((o as Map).cast<String, dynamic>()))
-        .toList();
+    final decoded = jsonDecode(response.body);
+    // Anything other than the list of answers is a failure this engine can
+    // read: throwing here keeps the writes queued instead of letting a shape
+    // surprise escape as an Error the push loop cannot catch.
+    if (decoded is! List) {
+      throw SyncCallException('the mutation answer was not a list of outcomes');
+    }
+    return [
+      for (final item in decoded)
+        if (item is Map) MutationOutcome.fromJson(item.cast<String, dynamic>()),
+    ];
   }
 
   @override
@@ -164,4 +177,8 @@ class HttpSyncTransport implements SyncTransport {
       throw SyncCallException('sync call failed: ${response.statusCode} ${response.body}');
     }
   }
+
+  /// Drops the underlying connection pool. The session token is kept in the
+  /// caller's secure storage, not here.
+  void close() => _client.close();
 }

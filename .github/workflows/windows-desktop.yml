@@ -1,0 +1,309 @@
+# Windows desktop build of the ERP client.
+#
+# Builds the offline-first desktop app on GitHub's own Windows runner, checks
+# that the bundle is actually complete (the SQLCipher DLL really is next to the
+# exe, and nothing needs an OpenSSL DLL at run time), and uploads the built
+# folder as a downloadable artifact.
+#
+# Public repository on purpose: GitHub Actions is free for standard
+# GitHub-hosted runners in public repositories, so the Windows minutes cost
+# nothing and no card is involved. Nothing here is ERP server source.
+#
+# An ordinary run is a dry run: it proves the build and keeps the zip for 30
+# days. A release office PCs can pick up is published only when this workflow is
+# started by hand with `publish` ticked; that writes the zip and latest.json to
+# the `desktop-latest` release. See docs/desktop-updates.md.
+name: Windows desktop build
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish this build to the desktop update channel (latest.json)'
+        type: boolean
+        default: false
+  push:
+    branches: [main, desktop-windows-build]
+    paths:
+      - 'app/**'
+      - 'engine/**'
+      - '.github/workflows/windows-desktop.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    # A stuck configure (the SQLCipher amalgamation download, or OpenSSL
+    # discovery) would otherwise hold the job for the 360-minute default.
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    outputs:
+      version: ${{ steps.version.outputs.full }}
+      semver: ${{ steps.version.outputs.semver }}
+      build: ${{ steps.version.outputs.build }}
+      lock_changed: ${{ steps.lock.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # The exe's own version stamp, the artifact name and the update manifest
+      # all come from this one line of app/pubspec.yaml.
+      - name: Read the version from app/pubspec.yaml
+        id: version
+        shell: pwsh
+        working-directory: .
+        run: |
+          $match = Select-String -Path app/pubspec.yaml -Pattern '^version:\s*(\S+)\s*$' | Select-Object -First 1
+          if (-not $match) { throw 'app/pubspec.yaml has no version: line' }
+          $full = $match.Matches[0].Groups[1].Value
+          $parts = $full.Split('+')
+          $semver = $parts[0]
+          $build = if ($parts.Length -gt 1) { $parts[1] } else { '0' }
+          if ($semver -notmatch '^\d+\.\d+\.\d+$') { throw "version must be MAJOR.MINOR.PATCH+BUILD, found '$full'" }
+          if ($build -notmatch '^\d+$') { throw "the build number after + must be a whole number, found '$build'" }
+          "full=$full" >> $env:GITHUB_OUTPUT
+          "semver=$semver" >> $env:GITHUB_OUTPUT
+          "build=$build" >> $env:GITHUB_OUTPUT
+          "display=$semver ($build)" >> $env:GITHUB_OUTPUT
+          Write-Host "Building $full"
+
+      # Pinned to the SDK this was developed and tested against. If the runner
+      # cannot fetch that exact version, replace these two lines with
+      # `channel: stable` and the newest stable is used instead.
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      - name: Which toolchain is this, exactly
+        run: |
+          flutter --version
+          flutter doctor -v
+
+      - name: Turn on the Windows desktop target
+        run: flutter config --enable-windows-desktop
+
+      # sqlcipher_flutter_libs compiles SQLCipher itself: it does
+      # `find_package(OpenSSL REQUIRED)` with OPENSSL_USE_STATIC_LIBS and links
+      # OpenSSL::Crypto into the DLL it ships. The runner image carries OpenSSL,
+      # but not necessarily where CMake looks for it, and a dynamic link would
+      # leave the app needing libcrypto at run time on an office PC.
+      - name: Make OpenSSL findable
+        shell: pwsh
+        working-directory: .
+        run: |
+          $roots = @('C:\Program Files\OpenSSL-Win64', 'C:\Program Files\OpenSSL') |
+            Where-Object { Test-Path (Join-Path $_ 'include\openssl\ssl.h') }
+          if (-not $roots) {
+            Write-Host 'No OpenSSL headers found on the image; installing with Chocolatey.'
+            choco install openssl --no-progress -y
+            $roots = @('C:\Program Files\OpenSSL-Win64') |
+              Where-Object { Test-Path (Join-Path $_ 'include\openssl\ssl.h') }
+          }
+          if (-not $roots) { throw 'OpenSSL headers are nowhere on this runner, so the SQLCipher build cannot configure.' }
+          $root = $roots[0]
+          "OPENSSL_ROOT_DIR=$root" >> $env:GITHUB_ENV
+          Write-Host "OPENSSL_ROOT_DIR=$root"
+          Get-ChildItem -Path $root -Recurse -Filter 'libcrypto*' -ErrorAction SilentlyContinue |
+            Select-Object -First 20 -ExpandProperty FullName | ForEach-Object { Write-Host "  $_" }
+
+      - name: Dependencies
+        run: flutter pub get
+
+      # The lock in this tree was cut in a different checkout and does not match
+      # this pubspec (it still points gempire_sync at ../../dart/gempire_sync and
+      # carries packages nothing here depends on), so pub get rewrites it. The
+      # build still runs so the first attempt is not wasted, but nothing is
+      # published from a lock that moved.
+      - name: Did the committed lock match?
+        id: lock
+        shell: pwsh
+        working-directory: .
+        run: |
+          if ((git status --porcelain -- app/pubspec.lock) -ne '') {
+            "changed=true" >> $env:GITHUB_OUTPUT
+            Write-Host '::warning::app/pubspec.lock does not match app/pubspec.yaml, so pub get rewrote it. Regenerate it on a machine with the SDK and commit it; until then no two builds are the same build. A release will not be published from this run.'
+            git --no-pager diff -- app/pubspec.lock | Select-Object -First 120 | Out-String | Write-Host
+          } else {
+            "changed=false" >> $env:GITHUB_OUTPUT
+            Write-Host 'The committed lock matches the pubspec.'
+          }
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      # windows-latest ships Visual Studio 2022 with the "Desktop development
+      # with C++" workload, which is what Flutter's Windows build needs.
+      - name: Build the Windows app
+        run: >-
+          flutter build windows --release
+          --dart-define=GEMPIRE_VERSION=${{ steps.version.outputs.full }}
+          --dart-define=GEMPIRE_CHANNEL=windows-desktop
+
+      # The one thing no amount of reading settles: which file the SQLCipher
+      # plugin actually installs beside the exe. This step answers it on every
+      # run and fails if the app would have no database library at all.
+      - name: Check the bundle is complete
+        id: bundle
+        shell: pwsh
+        run: |
+          $release = 'build\windows\x64\runner\Release'
+          if (-not (Test-Path $release)) {
+            Get-ChildItem build -Recurse -Depth 4 -ErrorAction SilentlyContinue |
+              Select-Object -ExpandProperty FullName | Out-String | Write-Host
+            throw "Expected the built app in $release and it is not there."
+          }
+          $exe = Join-Path $release 'gempire_desktop.exe'
+          if (-not (Test-Path $exe)) { throw "$exe is missing from the bundle." }
+          if (-not (Test-Path (Join-Path $release 'data\flutter_assets'))) {
+            throw 'data\flutter_assets is missing: the window would come up blank.'
+          }
+          $dlls = @('sqlite3.dll', 'sqlcipher.dll') | Where-Object { Test-Path (Join-Path $release $_) }
+          if (-not $dlls) {
+            throw 'Neither sqlite3.dll nor sqlcipher.dll is next to the exe, so the app cannot open its database. The SQLCipher plugin did not bundle its library.'
+          }
+          "dll=$($dlls -join ',')" >> $env:GITHUB_OUTPUT
+          Write-Host "SQLCipher library in the bundle: $($dlls -join ', ')"
+          Write-Host "exe FileVersion: $((Get-Item $exe).VersionInfo.FileVersion)"
+          Get-ChildItem $release | Sort-Object Name | Select-Object Name, Length |
+            Format-Table -AutoSize | Out-String | Write-Host
+
+      - name: Nothing may need an OpenSSL DLL at run time
+        shell: pwsh
+        run: |
+          $dumpbin = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\2022\*\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe' -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+          if (-not $dumpbin) {
+            Write-Host '::warning::dumpbin was not found on this runner, so the dependency check did not run.'
+            exit 0
+          }
+          $release = 'build\windows\x64\runner\Release'
+          $needsOpenSsl = @()
+          $needsRedist = @()
+          foreach ($f in @(Get-ChildItem $release -Filter *.dll) + @(Get-ChildItem $release -Filter *.exe)) {
+            $deps = & $dumpbin.FullName /nologo /dependents $f.FullName | Out-String
+            $names = ($deps -split "`r?`n") | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[A-Za-z0-9_.-]+\.dll$' }
+            Write-Host "--- $($f.Name)"
+            $names | ForEach-Object { Write-Host "    $_" }
+            if ($names -match '^(libcrypto|libssl)') { $needsOpenSsl += $f.Name }
+            if ($names -match '^(vcruntime140|vcruntime140_1|msvcp140)\.dll$') { $needsRedist += $f.Name }
+          }
+          if ($needsOpenSsl) {
+            throw "These files need OpenSSL DLLs at run time, which an office PC does not have: $($needsOpenSsl -join ', '). OpenSSL was linked dynamically; the SQLCipher build has to link it statically (check that OPENSSL_ROOT_DIR points at an install with static libs)."
+          }
+          if ($needsRedist) {
+            Write-Host "::warning::The bundle needs the Microsoft Visual C++ 2015-2022 redistributable ($($needsRedist -join ', ')). Most Windows PCs already have it; a clean one does not. See docs/windows-build.md."
+          }
+
+      - name: Zip the built app and write the update manifest
+        id: package
+        shell: pwsh
+        run: |
+          $release = 'build\windows\x64\runner\Release'
+          $name = "gempire-desktop-${{ steps.version.outputs.semver }}-${{ steps.version.outputs.build }}-windows-x64.zip"
+          Compress-Archive -Path (Join-Path $release '*') -DestinationPath $name -Force
+          $hash = (Get-FileHash $name -Algorithm SHA256).Hash.ToLower()
+          $manifest = [ordered]@{
+            channel       = 'windows-desktop'
+            version       = '${{ steps.version.outputs.semver }}'
+            build         = [int]'${{ steps.version.outputs.build }}'
+            display       = '${{ steps.version.outputs.display }}'
+            file          = $name
+            url           = "https://github.com/${{ github.repository }}/releases/download/desktop-v${{ steps.version.outputs.semver }}/$name"
+            sha256        = $hash
+            size          = (Get-Item $name).Length
+            min_supported = '1.0.0'
+            revoked       = @()
+            published_at  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+            commit        = '${{ github.sha }}'
+          }
+          $manifest | ConvertTo-Json -Depth 4 | Set-Content -Path 'latest.json' -Encoding utf8
+          Write-Host "zip:    $name"
+          Write-Host "sha256: $hash"
+          Get-Content latest.json | Write-Host
+          "zip=$name" >> $env:GITHUB_OUTPUT
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
+
+      - name: Keep the install and update scripts with the build
+        shell: pwsh
+        run: |
+          Copy-Item -Path 'windows\dist\*' -Destination . -Force
+          # One archive a person can download and unpack on a new PC: the first
+          # install needs the five files together, and asking for five separate
+          # downloads is how a PC ends up with three of them.
+          Compress-Archive -Path 'windows\dist\*' -DestinationPath 'gempire-desktop-install-scripts.zip' -Force
+          Get-ChildItem 'windows\dist' | Select-Object Name, Length | Format-Table -AutoSize | Out-String | Write-Host
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gempire-desktop-windows
+          path: |
+            app/${{ steps.package.outputs.zip }}
+            app/latest.json
+            app/gempire-desktop-install-scripts.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  # Only a hand-started run with `publish` ticked writes the channel pointer, so
+  # a push can never ship a half-proven build to the office.
+  publish:
+    needs: windows
+    if: github.event_name == 'workflow_dispatch' && inputs.publish == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: gempire-desktop-windows
+          path: dist
+
+      - name: Publish the versioned release, then move the channel pointer
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SEMVER: ${{ needs.windows.outputs.semver }}
+          FULL: ${{ needs.windows.outputs.version }}
+          LOCK_CHANGED: ${{ needs.windows.outputs.lock_changed }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          cd dist
+          if [ "$LOCK_CHANGED" = "true" ]; then
+            echo "::error::app/pubspec.lock does not match app/pubspec.yaml. Regenerate and commit it, then publish."
+            exit 1
+          fi
+          ZIP=$(ls gempire-desktop-*-windows-x64.zip | head -1)
+          SCRIPTS=gempire-desktop-install-scripts.zip
+          TAG="desktop-v$SEMVER"
+          # The zip goes up first. The pointer that clients read is written last,
+          # so nobody can read a version whose file is not there yet.
+          #
+          # --latest=false on both: this repository also publishes the Android
+          # APK, and the Android app reads releases/latest. A desktop release must
+          # never take that pointer over.
+          if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$REPO" \
+              --target "$SHA" \
+              --latest=false \
+              --title "G-EMPIRE ERP desktop $FULL" \
+              --notes "Windows desktop client $FULL (built from $SHA)."
+          fi
+          gh release upload "$TAG" "$ZIP" --repo "$REPO" --clobber
+          if ! gh release view desktop-latest --repo "$REPO" >/dev/null 2>&1; then
+            gh release create desktop-latest --repo "$REPO" \
+              --latest=false \
+              --title "Desktop update channel" \
+              --notes "Holds latest.json, the pointer the desktop client reads to find a new version, and the install scripts. Do not delete this release."
+          fi
+          gh release upload desktop-latest latest.json "$SCRIPTS" --repo "$REPO" --clobber
+          echo "Published $FULL"

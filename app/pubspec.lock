@@ -168,7 +168,7 @@ packages:
   gempire_sync:
     dependency: "direct main"
     description:
-      path: "../../dart/gempire_sync"
+      path: "../engine"
       relative: true
     source: path
     version: "0.1.0"
@@ -434,7 +434,7 @@ packages:
     source: hosted
     version: "0.6.8"
   sqlite3:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: sqlite3
       sha256: "3145bd74dcdb4fd6f5c6dda4d4e4490a8087d7f286a14dee5d37087290f0f8a2"

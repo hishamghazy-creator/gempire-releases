@@ -6,18 +6,47 @@ library;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gempire_desktop/main.dart';
 import 'package:gempire_desktop/src/app_state.dart';
 import 'package:gempire_desktop/src/screens/attendance.dart';
+import 'package:gempire_desktop/src/screens/board.dart';
+import 'package:gempire_desktop/src/screens/work_station.dart';
 import 'package:gempire_desktop/src/theme.dart';
 import 'package:gempire_sync/gempire_sync.dart';
+
+import 'app_wiring_test.dart' show FakeSecureStore;
+
+/// A key store that already has this person signed in, so the whole app can be
+/// started the way it starts on a PC that has been used before.
+class _SignedInSecure extends FakeSecureStore {
+  @override
+  Future<Map<String, dynamic>?> get account async => {'user_id': 1, 'name': 'نور', 'email': 'n@example.local'};
+}
 
 Future<void> _loadFont(String family, String path) async {
   final bytes = File(path).readAsBytesSync();
   final loader = FontLoader(family)..addFont(Future.value(ByteData.view(bytes.buffer)));
   await loader.load();
 }
+
+/// The shell the app itself uses: Arabic locale, so the picture is laid out
+/// right-to-left exactly as the desktop build lays it out. A golden taken in
+/// an English shell is a picture of a screen nobody will ever see.
+Widget _shell(Widget home) => MaterialApp(
+      debugShowCheckedModeBanner: false,
+      locale: const Locale('ar'),
+      supportedLocales: const [Locale('ar')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      theme: ErpTheme.build(fontFamily: 'Roboto', fontFamilyFallback: const ['NotoKufiArabic']),
+      home: home,
+    );
 
 void main() {
   setUpAll(() async {
@@ -28,7 +57,7 @@ void main() {
   });
 
   testWidgets('attendance: the punch needs the office, the claim queues', (tester) async {
-    tester.view.physicalSize = const Size(1240, 560);
+    tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -79,19 +108,42 @@ void main() {
     );
     addTearDown(app.dispose);
 
-    await tester.pumpWidget(MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ErpTheme.build(fontFamily: 'Roboto', fontFamilyFallback: const ['NotoKufiArabic']),
-      home: Directionality(
-        textDirection: TextDirection.rtl,
-        child: AttendanceScreen(app: app),
-      ),
-    ));
+    await tester.pumpWidget(_shell(AttendanceScreen(app: app)));
     await tester.pumpAndSettle();
 
     await expectLater(
       find.byType(AttendanceScreen),
       matchesGoldenFile('goldens/attendance.png'),
     );
+  });
+
+  testWidgets('attendance is not a trap: the back button leaves it', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final app = AppState(secure: _SignedInSecure());
+    addTearDown(app.dispose);
+    app.seed(userName: 'نور', online: false);
+
+    await tester.pumpWidget(GempireDesktopApp(app: app));
+    await tester.pumpAndSettle();
+
+    // The board is what opens first; the list is one press away from it.
+    expect(find.byType(BoardScreen), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.view_list_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byType(WorkStationScreen), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.fingerprint));
+    await tester.pumpAndSettle();
+    expect(find.byType(AttendanceScreen), findsOneWidget);
+
+    // And back. Before this, the flag that puts attendance in front was never
+    // cleared, so this press did nothing at all.
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    expect(find.byType(AttendanceScreen), findsNothing);
+    expect(find.byType(WorkStationScreen), findsOneWidget);
   });
 }

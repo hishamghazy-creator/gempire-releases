@@ -31,4 +31,5 @@ flutter run -d linux              # needs clang, ninja and the GTK 3 dev headers
 
 On this build machine the Linux desktop target cannot link (no clang, ninja or GTK dev headers, and
 no root to install them), so the app is proven by `flutter analyze`, the test suite and a golden
-render of the Work Station screen. Windows packaging is described in `docs/windows-build.md`.
+render of the Work Station screen. Windows packaging is described in `../docs/windows-build.md`, and how a new version reaches an
+office PC in `../docs/desktop-updates.md`.

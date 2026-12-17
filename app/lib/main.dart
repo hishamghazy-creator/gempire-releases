@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:gempire_sync/gempire_sync.dart';
 import 'package:sqlite3/open.dart';
 
 import 'src/app_state.dart';
@@ -19,23 +22,53 @@ import 'src/theme.dart';
 /// inside the app (the SQLCipher build), next to the exe, so it has to be
 /// opened from there. Without this the app throws the first time it opens the
 /// local copy, which is the first thing it does.
+///
+/// The file name is decided by the SQLCipher plugin, not by us:
+/// `sqlcipher_flutter_libs` 0.6.8 compiles SQLCipher as the CMake target
+/// `sqlite3`, so what lands next to the exe is `sqlite3.dll`. `sqlcipher.dll`
+/// is tried too, so a plugin that renames it later keeps working. When neither
+/// is there the app cannot open its database at all, so the error names every
+/// path it tried instead of one guess.
 void _openLocalDatabaseLibrary() {
   if (!Platform.isWindows) return;
-  open.overrideFor(OperatingSystem.windows, () {
-    for (final name in const ['sqlcipher.dll', 'sqlite3.dll']) {
-      try {
-        return DynamicLibrary.open(name);
-      } on ArgumentError {
-        continue;
-      }
+  open.overrideFor(OperatingSystem.windows, _openBundledSqlCipher);
+}
+
+DynamicLibrary _openBundledSqlCipher() {
+  final appDir = File(Platform.resolvedExecutable).parent.path;
+  final tried = <String>[];
+  // The app's own folder, by full path, and nothing else. A bare name would go
+  // through the Windows search order, which includes the current working
+  // directory: launching the app from a folder someone else can write to would
+  // load their library, and that library sees the PIN and the database key.
+  for (final name in const ['sqlite3.dll', 'sqlcipher.dll']) {
+    final path = '$appDir\\$name';
+    tried.add(path);
+    try {
+      return DynamicLibrary.open(path);
+    } on ArgumentError {
+      continue;
     }
-    throw StateError('no SQLCipher library next to the app: expected sqlcipher.dll');
-  });
+  }
+  throw StateError(
+    'SQLCipher is missing from this install, so the local copy of the ERP cannot be opened. '
+    'Looked for: ${tried.join(', ')}. '
+    'Reinstall G-EMPIRE ERP on this PC; the app folder must contain sqlite3.dll.',
+  );
+}
+
+/// The local file holds company data on a shared PC, so a build that cannot
+/// encrypt it does not start at all. Checking here means the person sees it at
+/// launch, where a message can still be shown, rather than after signing in.
+void _requireEncryptionCapableLibrary() {
+  if (!Platform.isWindows) return;
+  LocalStore.requireSqlCipher();
 }
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   _openLocalDatabaseLibrary();
+  _requireEncryptionCapableLibrary();
   runApp(const GempireDesktopApp());
 }
 
@@ -47,21 +80,87 @@ class GempireDesktopApp extends StatefulWidget {
   State<GempireDesktopApp> createState() => _GempireDesktopAppState();
 }
 
-class _GempireDesktopAppState extends State<GempireDesktopApp> {
+class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindingObserver {
   late final AppState _app = widget.app ?? AppState();
   bool _loaded = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // A key press counts as the person still being there. Returning false
+    // leaves every shortcut and text field working normally.
+    HardwareKeyboard.instance.addHandler(_onKey);
     _app.load().then((_) {
-      if (mounted) setState(() => _loaded = true);
+      if (!mounted) return;
+      setState(() => _loaded = true);
+      // The next frame is the first real screen, not the spinner. That is the
+      // moment the updater is waiting for.
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_markStartedOk()));
     });
+  }
+
+  bool _onKey(KeyEvent event) {
+    _app.noteActivity();
+    return false;
+  }
+
+  /// The window going away is the moment a shared PC is left unattended, and
+  /// the last chance to send what is queued. `inactive` alone (another window
+  /// taking focus) is not a lock: that would lock the screen every time the
+  /// person clicked another program.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+        unawaited(_app.pushThenLock());
+      case AppLifecycleState.resumed:
+        _app.noteActivity();
+      case AppLifecycleState.inactive:
+        break;
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    super.dispose();
+  }
+
+  /// After an update the updater waits for this file before it trusts the new
+  /// build. No file inside its window means the window never came up, and it
+  /// puts the previous version back (docs/desktop-updates.md). Written once,
+  /// on the first frame that shows a screen, and never allowed to take the app
+  /// down if the write fails.
+  Future<void> _markStartedOk() async {
+    if (!Platform.isWindows) return;
+    final localAppData = Platform.environment['LOCALAPPDATA'];
+    if (localAppData == null || localAppData.isEmpty) return;
+    try {
+      final dir = Directory('$localAppData\\G-EMPIRE');
+      await dir.create(recursive: true);
+      await File('${dir.path}\\started.txt').writeAsString(
+        '${const String.fromEnvironment('GEMPIRE_VERSION', defaultValue: 'dev')} '
+        '${DateTime.now().toUtc().toIso8601String()}',
+        flush: true,
+      );
+    } catch (e) {
+      debugPrint('startup heartbeat not written: $e');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    // Any pointer press restarts the idle clock. It wraps the whole app, so a
+    // new screen cannot forget to report that the person is still there.
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => _app.noteActivity(),
+      onPointerSignal: (_) => _app.noteActivity(),
+      child: MaterialApp(
       title: 'G-EMPIRE ERP',
       debugShowCheckedModeBanner: false,
       theme: ErpTheme.build(),
@@ -84,6 +183,7 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> {
                 return _app.boardView ? BoardScreen(app: _app) : WorkStationScreen(app: _app);
               },
             ),
+      ),
     );
   }
 }

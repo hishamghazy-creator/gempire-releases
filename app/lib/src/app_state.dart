@@ -1,14 +1,18 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
+import 'idle_lock.dart';
 import 'reconcile.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'secure_store.dart';
+import 'strings.dart';
 
 typedef StoreOpener = Future<LocalStore> Function(int userId, String? key);
+typedef AccountPathFor = Future<String> Function(int userId);
 typedef TransportFactory = SyncTransport Function(String baseUrl, String? token);
 
 /// Owns the engine and everything the screens show. One account at a time:
@@ -18,14 +22,22 @@ class AppState extends ChangeNotifier {
     SecureStore? secure,
     StoreOpener? storeOpener,
     TransportFactory? transportFactory,
+    AccountPathFor? accountPathFor,
     String defaultServer = 'https://gempire-api.fastapicloud.dev',
   })  : secure = secure ?? SecureStore(),
         _openStore = storeOpener ?? _defaultStoreOpener,
+        _accountPathFor = accountPathFor ?? _defaultAccountPath,
         _makeTransport = transportFactory ?? _defaultTransport,
         server = defaultServer;
 
   final SecureStore secure;
   final StoreOpener _openStore;
+
+  /// Where this account's file lives. The opener and the recovery path both
+  /// ask this, so they cannot disagree about the file: a recovery that looked
+  /// for it through an open store would find nothing exactly when the open is
+  /// what failed, which is the only time the recovery runs.
+  final AccountPathFor _accountPathFor;
   final TransportFactory _makeTransport;
 
   String server;
@@ -33,6 +45,11 @@ class AppState extends ChangeNotifier {
   LocalStore? _store;
   SyncEngine? _engine;
   Timer? _timer;
+  Timer? _idleTimer;
+
+  /// Five minutes without a touch, or a suspended process, puts the app back
+  /// behind the PIN. The rules live in IdleLock so they can be tested.
+  final IdleLock idleLock = IdleLock();
 
   bool busy = false;
   bool online = false;
@@ -55,9 +72,25 @@ class AppState extends ChangeNotifier {
   int queued = 0;
   bool locked = true;
 
+  /// Set when this PC's file cannot be opened by this build at all: it was
+  /// written by a newer version, or its tables no longer have the columns this
+  /// version reads. The file is left exactly as it was, so this is a gate, not
+  /// a loss, and the screen says so.
+  /// One of the four failures that mean "this PC's file cannot be opened by
+  /// this build": a newer schema, changed columns, a key that does not open it,
+  /// or an earlier build's PIN record. Typed as Exception because the four do
+  /// not share a base; the gate switches on the exact type and anything else
+  /// falls through to the ordinary error path instead of a confident sentence.
+  Exception? fileBlocked;
+
   bool get signedIn => account != null;
   bool get ready => _engine != null;
   String get userName => (account?['name'] as String?) ?? '';
+
+  static Future<String> _defaultAccountPath(int userId) async {
+    final dir = await getApplicationSupportDirectory();
+    return LocalStore.accountPath(dir.path, userId);
+  }
 
   static Future<LocalStore> _defaultStoreOpener(int userId, String? key) async {
     final dir = await getApplicationSupportDirectory();
@@ -69,6 +102,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> load() async {
     account = await secure.account;
+    final signedInId = account?['user_id'];
+    if (signedInId is int) secure.bindAccount(signedInId);
     server = await secure.server ?? server;
     notifyListeners();
   }
@@ -88,6 +123,9 @@ class AppState extends ChangeNotifier {
         'email': session['email'],
       };
       await secure.setAccount(account!);
+      // The PIN and the database key are per account: two people on one PC must
+      // not share a key, and the gate has to ask the new person for their own.
+      secure.bindAccount(session['user_id'] as int);
       locked = true;
       notice = 'Signed in. Now choose a PIN for this PC.';
     });
@@ -126,6 +164,70 @@ class AppState extends ChangeNotifier {
     unawaited(syncNow());
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(syncNow()));
+    _armIdleLock();
+  }
+
+  void _armIdleLock() {
+    idleLock.start(DateTime.now());
+    _idleTimer?.cancel();
+    _idleTimer = Timer.periodic(const Duration(seconds: 20), (_) => tickIdle(DateTime.now()));
+  }
+
+  /// Any pointer or key event counts as the person still being there.
+  void noteActivity() {
+    if (!locked) idleLock.noteActivity(DateTime.now());
+  }
+
+  /// Runs the idle rules and locks when they say so. Public so a test can drive
+  /// it with a clock instead of waiting five minutes.
+  /// Test seam: runs the idle rules against a clock the test supplies, so the
+  /// five-minute case does not need a five-minute wait. Never called by the
+  /// app; the periodic timer calls it with the real clock.
+  bool tickIdle(DateTime now) {
+    if (locked) return false;
+    if (!idleLock.tick(now)) return false;
+    lockNow();
+    return true;
+  }
+
+  /// Puts the app back behind the PIN. Closes the database, which drops the key
+  /// and the decrypted pages from this process; the file, the queue and the
+  /// account stay untouched, so the next PIN opens exactly what was there.
+  void lockNow() {
+    _timer?.cancel();
+    _idleTimer?.cancel();
+    _timer = null;
+    _idleTimer = null;
+    _engine = null;
+    _store?.close();
+    _store = null;
+    tasks = const [];
+    refused = const [];
+    stages = const [];
+    leaveRequests = const [];
+    notifications = const [];
+    queuedCorrections = const [];
+    corrections = const [];
+    leaves = const [];
+    queuedWrites = const [];
+    notificationsView = false;
+    attendanceView = false;
+    locked = true;
+    notifyListeners();
+  }
+
+  /// Last chance to send what is queued before the window goes away, and then
+  /// lock. Best effort by definition: whatever does not go stays in the queue,
+  /// and the lock closes the database either way.
+  Future<void> pushThenLock() async {
+    if (_engine != null && !locked) {
+      try {
+        await syncNow().timeout(const Duration(seconds: 5));
+      } catch (_) {
+        // the queue keeps it; the next start tries again
+      }
+    }
+    lockNow();
   }
 
   /// The moves offered for a status: only what the server says is legal.
@@ -200,6 +302,79 @@ class AppState extends ChangeNotifier {
 
   List<OutboxOp> commentsFor(int taskId) =>
       (_store?.queuedComments() ?? const <OutboxOp>[]).where((o) => o.entityId == '$taskId').toList();
+
+  // ------------------------------------------- what a write really did
+  /// The writes on this task the server refused and that are still standing
+  /// over it: the person's own words, waiting for their decision.
+  List<OutboxOp> refusedWritesFor(int taskId) => _engine?.refusedWritesFor(taskId) ?? const [];
+
+  /// The words this PC could not save at all. They exist in memory only, for
+  /// as long as the program is open: the screen says exactly that and never
+  /// shows them as saved or as waiting for a line.
+  List<UnsavedWrite> get unsavedWrites => _engine?.unsavedWrites() ?? const [];
+
+  /// "Try again" for a refusal: the person's words go out as a new operation
+  /// built on what the server holds now. Null when there is nothing left to
+  /// send back.
+  String? retryRefused(int taskId) {
+    final engine = _engine;
+    if (engine == null) return null;
+    try {
+      final operationId = engine.retryRefused(taskId);
+      _refreshFromStore();
+      notifyListeners();
+      unawaited(syncNow());
+      return operationId;
+    } catch (e) {
+      error = '$e';
+      notifyListeners();
+      return null;
+    }
+  }
+
+  /// "Take the server's": the person gives up on their refused words, and the
+  /// task goes back to showing the server's copy.
+  int takeServerValue(int taskId) {
+    final engine = _engine;
+    if (engine == null) return 0;
+    try {
+      final dropped = engine.takeServerValue(taskId);
+      _refreshFromStore();
+      notifyListeners();
+      return dropped;
+    } catch (e) {
+      error = '$e';
+      notifyListeners();
+      return 0;
+    }
+  }
+
+  /// Tries again to save one of the writes this PC could not keep, now that
+  /// there may be room. False means it still cannot be saved.
+  bool retryUnsaved(String unsavedId) {
+    final engine = _engine;
+    if (engine == null) return false;
+    try {
+      final queued = engine.retryUnsaved(unsavedId);
+      _refreshFromStore();
+      notifyListeners();
+      if (queued) unawaited(syncNow());
+      return queued;
+    } catch (e) {
+      error = '$e';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Drops a write the person copied out or gave up on.
+  bool discardUnsaved(String unsavedId) {
+    final engine = _engine;
+    if (engine == null) return false;
+    final dropped = engine.discardUnsaved(unsavedId);
+    if (dropped) notifyListeners();
+    return dropped;
+  }
 
   Future<void> addComment(int taskId, String text) async {
     final engine = _engine;
@@ -299,9 +474,9 @@ class AppState extends ChangeNotifier {
         lastSync = DateTime.now();
       }
     } on SyncAuthException {
-      locked = true;
+      // The session is dead, so the file must not stay open behind the gate.
+      lockNow();
       error = 'Your session expired. Sign in again; nothing queued was lost.';
-      _timer?.cancel();
     } catch (e) {
       error = '$e';
     } finally {
@@ -404,8 +579,13 @@ class AppState extends ChangeNotifier {
     queued = store.queuedOps().length;
   }
 
+  /// The PIN record is deliberately NOT deleted here. The queue stays in the
+  /// encrypted file, so the key that opens it has to stay derivable; deleting
+  /// the record would destroy the person's unsent work. A full wipe is
+  /// `SecureStore.forgetEverything`, which is a separate, explicit action.
   Future<void> signOut() async {
     _timer?.cancel();
+    _idleTimer?.cancel();
     _store?.wipeMirrorKeepOutbox();
     _store?.close();
     _store = null;
@@ -428,12 +608,97 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The last way out of a PC whose local file this build can never open:
+  /// throw the local copy away and start again from the server.
+  ///
+  /// It takes the queue with it - the queue lives in the same file - so the
+  /// screen must say that plainly before anyone presses it. The account and
+  /// the server address are kept: this is a fresh copy on this PC, not a
+  /// sign-out.
+  Future<void> startFreshOnThisPc() async {
+    final store = _store;
+    _timer?.cancel();
+    store?.close();
+    _store = null;
+    _engine = null;
+    // Not `store?.path`: this runs when the file could not be opened, so there
+    // is no store to ask and the path came back null on exactly the path that
+    // matters. It is derived the way the opener derives it.
+    final userId = account?['user_id'];
+    String? path = store?.path;
+    if (path == null && userId is int) {
+      try {
+        path = await _accountPathFor(userId);
+      } catch (_) {
+        path = null;
+      }
+    }
+    // The file goes FIRST, and the records only once it is really gone.
+    //
+    // The other order is worse than doing nothing: a failed delete would leave
+    // a file nobody can open and no record to explain it, and the panel would
+    // keep saying "start fresh" about a PC that had already been forgotten.
+    // The delete fails for ordinary reasons - another copy of the program is
+    // open, a backup agent or a virus scanner is reading the file - so the
+    // person gets a sentence they can act on and everything stays as it was.
+    if (path != null) {
+      try {
+        for (final suffix in const ['', '-wal', '-shm']) {
+          final f = File('$path$suffix');
+          if (f.existsSync()) f.deleteSync();
+        }
+      } on FileSystemException {
+        // Nothing has been forgotten, so pressing it again after closing the
+        // other program does the whole thing properly.
+        locked = true;
+        error = Ar.startFreshFileBusy;
+        notifyListeners();
+        return;
+      }
+    }
+    // Only now. The PIN record goes as well as the legacy one: it was the key
+    // to the file just deleted, and keeping it would take the person straight
+    // past "choose a new PIN", which is what the panel promises.
+    await secure.forgetLegacyRecord();
+    await secure.forget();
+    tasks = const [];
+    refused = const [];
+    stages = const [];
+    leaveRequests = const [];
+    notifications = const [];
+    queuedCorrections = const [];
+    corrections = const [];
+    leaves = const [];
+    queued = 0;
+    fileBlocked = null;
+    // The reason a failed press gave ("close the other copy and try again") is
+    // no longer true once it has worked: it must not sit on the panel until the
+    // person happens to choose their PIN.
+    error = null;
+    locked = true;
+    notifyListeners();
+  }
+
   Future<void> _guard(Future<void> Function() body) async {
     busy = true;
     error = null;
     notifyListeners();
     try {
       await body();
+      fileBlocked = null;
+    } on LocalFileUnreadableException catch (e) {
+      // Kept as the exception it is, so the gate can say what actually
+      // happened instead of printing an English sentence in a snackbar.
+      fileBlocked = e;
+      error = null;
+    } on StoreKeyException catch (e) {
+      // The PIN was accepted and this file is not the one it opens.
+      fileBlocked = e;
+      error = null;
+    } on LegacyPinRecordException catch (e) {
+      // An earlier build's record is still on this PC.
+      fileBlocked = e;
+      error = null;
     } catch (e) {
       error = e is SyncAuthException ? 'Wrong email or password.' : '$e';
     } finally {
@@ -445,6 +710,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _timer?.cancel();
+    _idleTimer?.cancel();
     _store?.close();
     super.dispose();
   }

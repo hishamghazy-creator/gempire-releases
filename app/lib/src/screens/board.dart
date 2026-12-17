@@ -4,6 +4,7 @@ import 'package:gempire_sync/gempire_sync.dart';
 import '../app_state.dart';
 import '../strings.dart';
 import '../theme.dart';
+import '../widgets/status_banner.dart';
 import '../widgets/task_editor.dart';
 import 'task_card.dart';
 import '../widgets/leave_request.dart';
@@ -87,28 +88,41 @@ class BoardScreen extends StatelessWidget {
             ),
           ],
         ),
-        body: RefreshIndicator(
-          onRefresh: app.syncNow,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-            children: [
-              for (final stage in stages)
-                _Column(
-                  title: '${stage.number}. ${stage.name}',
-                  subtitle: arStatus(stage.status),
-                  tasks: byStage[stage.stageId] ?? const [],
-                  app: app,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (app.error != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+                child: StatusBanner(text: arAppMessage(app.error)),
+              ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: app.syncNow,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+                  children: [
+                    for (final stage in stages)
+                      _Column(
+                        number: stage.number,
+                        title: stage.name,
+                        subtitle: arStatus(stage.status),
+                        tasks: byStage[stage.stageId] ?? const [],
+                        app: app,
+                      ),
+                    if (orphans.isNotEmpty)
+                      _Column(title: Ar.noStage, subtitle: Ar.stageMissing, tasks: orphans, app: app),
+                    if (stages.isEmpty && app.tasks.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(40),
+                        child: Center(child: Text(Ar.nothingOnBoard, style: TextStyle(color: ErpTheme.dim))),
+                      ),
+                  ],
                 ),
-              if (orphans.isNotEmpty)
-                _Column(title: Ar.noStage, subtitle: Ar.stageMissing, tasks: orphans, app: app),
-              if (stages.isEmpty && app.tasks.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(40),
-                  child: Center(child: Text(Ar.nothingOnBoard, style: TextStyle(color: ErpTheme.dim))),
-                ),
-            ],
-          ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -116,9 +130,10 @@ class BoardScreen extends StatelessWidget {
 }
 
 class _Column extends StatelessWidget {
-  const _Column({required this.title, required this.tasks, required this.app, this.subtitle});
+  const _Column({required this.title, required this.tasks, required this.app, this.subtitle, this.number});
   final String title;
   final String? subtitle;
+  final int? number;
   final List<TaskRow> tasks;
   final AppState app;
 
@@ -126,7 +141,7 @@ class _Column extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: 286,
-      margin: const EdgeInsets.only(right: 12),
+      margin: const EdgeInsetsDirectional.only(start: 12),
       decoration: BoxDecoration(
         color: const Color(0xFF121215),
         border: Border.all(color: ErpTheme.line),
@@ -139,6 +154,21 @@ class _Column extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
             child: Row(
               children: [
+                // The stage number stands on its own, so "1" and an Arabic
+                // name never end up reordered into each other.
+                if (number != null)
+                  Container(
+                    margin: const EdgeInsetsDirectional.only(end: 8),
+                    width: 22,
+                    height: 22,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: ErpTheme.gold.withValues(alpha: 0.12),
+                      border: Border.all(color: ErpTheme.gold.withValues(alpha: 0.4)),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text('$number', style: const TextStyle(color: ErpTheme.gold, fontSize: 11.5)),
+                  ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,7 +242,10 @@ class _Card extends StatelessWidget {
             children: [
               Text('#${task.taskId}', style: const TextStyle(color: ErpTheme.dim, fontSize: 11)),
               const Spacer(),
-              SyncBadge(task.syncState),
+              if (app.unsavedWrites.any((w) => w.entityId == '${task.taskId}'))
+                const SyncBadge('rejected', label: Ar.notSavedHere)
+              else
+                SyncBadge(task.syncState),
               const SizedBox(width: 4),
               InkWell(
                 onTap: () => showTaskEditor(context, app, task),

@@ -1,15 +1,21 @@
 /// The local database: a mirror of what this person may see, plus the outbox
 /// of what they have written and the server has not accepted yet.
 ///
-/// Two rules live here, and they are the reason this class is not just a
-/// table wrapper:
+/// The rules that live here are the reason this class is not just a table
+/// wrapper:
 ///
-///  * A write the server has not accepted keeps the person's own value on
-///    screen. Pulling the server's copy never overwrites it.
+///  * The server's copy of a record is stored separately from what the person
+///    is shown. What the person sees is the server's copy with their own
+///    unaccepted words laid over it, field by field. Pulling the server's copy
+///    therefore never loses an edit and never shows a refused edit as sent.
+///  * An operation stays part of that overlay until the server's own copy is
+///    seen to contain it. "Applied" from the server is not the same thing as
+///    "the row now shows it": a lost answer, or a `duplicate` with no row in
+///    it, keeps the person's text on screen until a pull confirms it.
 ///  * A record the server stops returning for this person is removed from the
-///    readable mirror and its content is blanked in the file itself, so it
-///    cannot be read by opening the database. Only the person's own unsent
-///    text about it survives, in the outbox.
+///    readable mirror and every piece of its content is blanked in the file
+///    itself, so it cannot be read by opening the database. Only the person's
+///    own unsent text about it survives, in the outbox.
 library;
 
 import 'dart:convert';
@@ -104,11 +110,96 @@ class NotificationRow {
   bool get unread => readAt == null || readAt!.isEmpty;
 }
 
+/// A local file this build cannot read.
+///
+/// It is thrown instead of opening the file, and the file is left exactly as
+/// it was: no migration, no write, no delete. That is what makes a rollback to
+/// an older build a clean refusal here rather than a second failure after the
+/// updater has already decided to go back.
+///
+/// [message] is a plain sentence a person can act on, and [toString] is that
+/// same sentence, so a screen that shows the error shows it and not a Dart
+/// exception with a prefix.
+abstract class LocalFileUnreadableException implements Exception {
+  const LocalFileUnreadableException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// The file was written by a newer build than this one, which said so in its
+/// stamp.
+class SchemaTooNewException extends LocalFileUnreadableException {
+  SchemaTooNewException({required this.fileVersion, required this.buildVersion})
+      : super('This PC was used by a newer version of the program, and it changed the local data in '
+            'a way this version cannot read. Install the newer version again to open your work. '
+            'Nothing here was changed.');
+
+  /// The shape the file asks for.
+  final int fileVersion;
+
+  /// The newest shape this build understands.
+  final int buildVersion;
+}
+
+/// The file's tables do not have the columns this build reads: a build renamed
+/// or dropped one. This is the failure a stamp alone cannot catch, because the
+/// build that did it may never have moved the stamp, and it is the one that
+/// would otherwise reach a person as wrong data (an empty title) instead of an
+/// error.
+class SchemaMismatchException extends LocalFileUnreadableException {
+  SchemaMismatchException({required this.table, required this.missing})
+      : super('This PC\'s local data was changed by a different version of the program, and this '
+            'version cannot read it. Install the version you used on this PC to open your work. '
+            'Nothing here was changed.');
+
+  final String table;
+  final List<String> missing;
+}
+
+/// Thrown when the file cannot be opened with the key that was supplied.
+///
+/// Kept apart from [StateError] so a caller can tell "this build has no
+/// SQLCipher" (a packaging fault) from "this key does not open this file"
+/// (a wrong PIN, or another account's file).
+class StoreKeyException implements Exception {
+  StoreKeyException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
 class LocalStore {
   LocalStore._(this._db, this.path);
 
   final Database _db;
   final String path;
+
+  /// Entity types this store keeps as a mirror row of their own. A write
+  /// answer for anything else is recorded in the outbox and nowhere else.
+  static const mirrored = {'task', 'notification'};
+
+  /// The newest shape of the local file this build can read.
+  ///
+  /// It is stamped into `meta` on open, and a file stamped **higher** than
+  /// this is refused rather than opened: a newer build may have changed the
+  /// shape in a way this one would misread, and the updater can roll a build
+  /// back, so an older build can be handed exactly that file.
+  ///
+  /// The number goes up **only for a change an older build could not read**.
+  /// A purely additive change (a new column with a default, which
+  /// [_ensureColumn] adds on open) does not move it: an older build ignores a
+  /// column it does not know and its own writes leave the default in place,
+  /// so a rollback to that older build stays safe without any refusal.
+  ///
+  /// 0 is a file written before the stamp existed; it is read as the oldest
+  /// shape and migrated forward.
+  static const int schemaVersion = 1;
+
+  static const String _sqliteHeader = 'SQLite format 3';
+
+  /// The shape the file on disk asks for, as stamped in its `meta`.
+  int get fileSchemaVersion => _readSchemaVersion();
 
   /// One file per account. A second person signing in on the same PC opens
   /// their own file and can never read the first person's rows.
@@ -120,30 +211,237 @@ class LocalStore {
   /// SQLite library in this build is not SQLCipher, opening FAILS: a database
   /// that only looks encrypted is worse than one that is honestly not.
   static LocalStore open({required String path, String? key}) {
-    final db = sqlite3.open(path);
-    if (key != null && key.isNotEmpty) {
-      final escaped = key.replaceAll("'", "''");
-      db.execute("PRAGMA key = '$escaped'");
-      final version = db.select('PRAGMA cipher_version');
-      if (version.isEmpty || (version.first.values.first as String?)?.isEmpty != false) {
-        db.dispose();
-        throw StateError(
-            'SQLCipher is not available in this build, so this database cannot be encrypted. '
-            'Refusing to open it as if it were.');
+    final wantsEncryption = key != null && key.isNotEmpty;
+    if (wantsEncryption) {
+      // Before a file is created: a build with no SQLCipher must not leave a
+      // plaintext database behind on the way to failing.
+      requireSqlCipher();
+      if (_isPlaintextFile(path)) {
+        throw StoreKeyException(
+            'The local database at $path is a plaintext SQLite file, so a key cannot open it. '
+            'Run LocalStore.encryptExistingPlaintext(path: ..., key: ...) once to convert it.');
       }
+    } else if (_looksEncrypted(path)) {
+      throw StoreKeyException(
+          'The local database at $path is encrypted, so it cannot be opened without a key.');
     }
-    final store = LocalStore._(db, path);
-    store._migrate();
-    return store;
+    final db = sqlite3.open(path);
+    try {
+      if (wantsEncryption) {
+        final escaped = key.replaceAll("'", "''");
+        db.execute("PRAGMA key = '$escaped'");
+        // PRAGMA key accepts anything, so the only proof that the key is right
+        // is a read that succeeds.
+        _verifyKey(db, path);
+        // Zero key material and decrypted pages when SQLCipher releases them.
+        db.execute('PRAGMA cipher_memory_security = ON');
+      }
+      // Deleted rows are zeroed in the page, not just unlinked from the b-tree.
+      // Without this a mirror wiped at sign-out is still readable in the file by
+      // whoever opens it next with the same key.
+      db.execute('PRAGMA secure_delete = ON');
+      final store = LocalStore._(db, path);
+      // Read the stamp before anything is written: a file from a newer build
+      // must be refused with the file untouched, not migrated first and then
+      // found to be unreadable.
+      final found = store._readSchemaVersion();
+      if (found > schemaVersion) {
+        throw SchemaTooNewException(fileVersion: found, buildVersion: schemaVersion);
+      }
+      // The stamp is only as good as the build that wrote it. A build that
+      // renamed or dropped a column we read may never have moved it, so the
+      // columns themselves are checked too: a missing one is a file this build
+      // would read wrongly rather than fail on.
+      store._checkShape();
+      store._migrate();
+      if (found != schemaVersion) store._writeSchemaVersion();
+      return store;
+    } catch (_) {
+      db.dispose();
+      rethrow;
+    }
   }
 
+  /// Proves the library in this build can encrypt, before any file is created.
+  /// Public so the app can check it at startup, where a message can still be
+  /// shown, instead of after a sign-in.
+  static void requireSqlCipher() {
+    final probe = sqlite3.openInMemory();
+    String? version;
+    try {
+      final rows = probe.select('PRAGMA cipher_version');
+      version = rows.isEmpty ? null : rows.first.values.first as String?;
+    } finally {
+      probe.dispose();
+    }
+    if (version == null || version.isEmpty) {
+      throw StateError(
+          'SQLCipher is not available in this build, so this database cannot be encrypted. '
+          'Refusing to open it as if it were.');
+    }
+  }
+
+  static void _verifyKey(Database db, String path) {
+    try {
+      db.select('SELECT count(*) FROM sqlite_master');
+    } on SqliteException catch (e) {
+      throw StoreKeyException(
+          'The local database at $path did not open with this account\'s key. '
+          'Either the PIN belongs to a different account on this PC, or the file is damaged. '
+          '(${e.message})');
+    }
+  }
+
+  /// A file with content that does not start with the SQLite magic is
+  /// something other than a plain database: encrypted, or not a database.
+  static bool _looksEncrypted(String path) {
+    final file = File(path);
+    return file.existsSync() && file.lengthSync() >= 16 && !_isPlaintextFile(path);
+  }
+
+  /// A file that starts with the SQLite magic is not encrypted, whatever key
+  /// is supplied.
+  static bool _isPlaintextFile(String path) {
+    final file = File(path);
+    if (!file.existsSync() || file.lengthSync() < 16) return false;
+    final raf = file.openSync();
+    try {
+      final head = raf.readSync(16);
+      return head.length == 16 && String.fromCharCodes(head).startsWith(_sqliteHeader);
+    } finally {
+      raf.closeSync();
+    }
+  }
+
+  /// Converts a database written by a build that had no key into an encrypted
+  /// one, in place, using SQLCipher's own export.
+  ///
+  /// The plaintext original is kept as `<path>.plaintext.bak` -- never deleted
+  /// here, because a migration that loses company data to tidy up after itself
+  /// is worse than the residue. Whoever runs this deletes that file once the
+  /// app opens the encrypted one, and should say so.
+  static void encryptExistingPlaintext({required String path, required String key}) {
+    if (key.isEmpty) throw ArgumentError.value(key, 'key', 'must not be empty');
+    requireSqlCipher();
+    if (!_isPlaintextFile(path)) {
+      throw StoreKeyException('$path is not a plaintext SQLite database, so there is nothing to convert.');
+    }
+    final target = '$path.encrypted';
+    final escapedKey = key.replaceAll("'", "''");
+    final escapedTarget = target.replaceAll("'", "''");
+    final db = sqlite3.open(path);
+    try {
+      db.execute("ATTACH DATABASE '$escapedTarget' AS encrypted KEY '$escapedKey'");
+      db.select("SELECT sqlcipher_export('encrypted')");
+      db.execute('DETACH DATABASE encrypted');
+    } finally {
+      db.dispose();
+    }
+    final check = sqlite3.open(target);
+    try {
+      check.execute("PRAGMA key = '$escapedKey'");
+      check.select('SELECT count(*) FROM sqlite_master');
+    } finally {
+      check.dispose();
+    }
+    File(path).renameSync('$path.plaintext.bak');
+    File(target).renameSync(path);
+  }
+
+  /// The columns this build reads or writes that a file must already have.
+  ///
+  /// Only the ones that predate the stamp are listed: a column this build adds
+  /// itself is added by [_ensureColumn] and its absence is normal.
+  static const requiredColumns = <String, Set<String>>{
+    'meta': {'key', 'value'},
+    'entity': {'entity_type', 'entity_id', 'version', 'updated_at', 'data', 'hidden'},
+    'task': {
+      'task_id',
+      'title',
+      'description',
+      'status',
+      'due_date',
+      'performer_user_id',
+      'project_id',
+      'stage_id',
+      'server_version',
+      'sync_state',
+      'sync_note',
+      'server_data',
+      'local_updated_at',
+      'hidden',
+    },
+    'outbox': {
+      'op_id',
+      'entity_type',
+      'entity_id',
+      'action',
+      'payload',
+      'base_version',
+      'state',
+      'attempts',
+      'last_error',
+      'server_response',
+      'created_at',
+    },
+  };
+
+  /// Refuses a file whose tables are not the shape this build reads. A table
+  /// that is not there at all is fine: [_migrate] creates it.
+  void _checkShape() {
+    for (final entry in requiredColumns.entries) {
+      final exists = _db.select(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+        [entry.key],
+      );
+      if (exists.isEmpty) continue;
+      final present =
+          _db.select('PRAGMA table_info(${entry.key})').map((r) => r['name'] as String).toSet();
+      final missing = entry.value.difference(present).toList()..sort();
+      if (missing.isNotEmpty) throw SchemaMismatchException(table: entry.key, missing: missing);
+    }
+  }
+
+  /// 0 when the file has no stamp at all (written before the stamp existed),
+  /// or no `meta` table yet (a brand new file).
+  int _readSchemaVersion() {
+    // Two stamps, written together, refused on whichever is higher. `meta` is
+    // the one this build has always written; `PRAGMA user_version` is a field
+    // in the file header, so it survives a damaged `meta` table. A file from a
+    // build that wrote only one of them is still refused correctly.
+    final hasMeta = _db.select(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'meta'",
+    );
+    final fromMeta = hasMeta.isEmpty ? 0 : int.tryParse(meta('schema_version') ?? '') ?? 0;
+    final fromHeader = _db.select('PRAGMA user_version');
+    final header = fromHeader.isEmpty ? 0 : (fromHeader.first.values.first as int? ?? 0);
+    return fromMeta > header ? fromMeta : header;
+  }
+
+  void _writeSchemaVersion() {
+    setMeta('schema_version', '$schemaVersion');
+    _db.execute('PRAGMA user_version = $schemaVersion');
+  }
+
+  /// Opens the file that belongs to [userId], and refuses a file that belongs
+  /// to somebody else. The file name is the isolation; this is the check that
+  /// a wrong id passed by a caller cannot open another person's data.
   static LocalStore openForAccount({
     required String directory,
     required int userId,
     String? key,
   }) {
     Directory(directory).createSync(recursive: true);
-    return LocalStore.open(path: accountPath(directory, userId), key: key);
+    final store = LocalStore.open(path: accountPath(directory, userId), key: key);
+    final owner = store.meta('user');
+    if (owner != null && owner.isNotEmpty && owner != '$userId') {
+      store.close();
+      throw StateError('this local file belongs to another account; refusing to open it');
+    }
+    // Only written when it changes: opening the file must not need a write, or
+    // a person whose disk is full could not get back into their own data.
+    if (owner != '$userId') store.setMeta('user', '$userId');
+    return store;
   }
 
   void _migrate() {
@@ -152,7 +450,7 @@ class LocalStore {
       CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS entity(
         entity_type TEXT NOT NULL, entity_id TEXT NOT NULL,
-        version INTEGER, updated_at TEXT, data TEXT,
+        version INTEGER, updated_at TEXT, data TEXT, server_data TEXT,
         hidden INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY(entity_type, entity_id));
       CREATE TABLE IF NOT EXISTS task(
@@ -166,9 +464,26 @@ class LocalStore {
         op_id TEXT PRIMARY KEY, entity_type TEXT, entity_id TEXT, action TEXT,
         payload TEXT, base_version INTEGER, state TEXT NOT NULL DEFAULT 'pending',
         attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, server_response TEXT,
-        created_at TEXT);
+        created_at TEXT, confirmed INTEGER NOT NULL DEFAULT 1,
+        seq INTEGER NOT NULL DEFAULT 0);
       CREATE INDEX IF NOT EXISTS outbox_state ON outbox(state, created_at);
+      CREATE INDEX IF NOT EXISTS outbox_entity ON outbox(entity_type, entity_id);
     ''');
+    // A file written by an earlier build of this engine has the same tables
+    // but not the two columns the overlay needs. Adding them keeps the
+    // existing rows; an old applied operation simply never overlays again.
+    _ensureColumn('entity', 'server_data', 'TEXT');
+    _ensureColumn('outbox', 'confirmed', 'INTEGER NOT NULL DEFAULT 1');
+    // The queue's own order, independent of the clock. A row written before
+    // this column existed takes its rowid, which is the order it was inserted
+    // in - the order the queue has always been replayed in.
+    _ensureColumn('outbox', 'seq', 'INTEGER NOT NULL DEFAULT 0');
+    _db.execute('UPDATE outbox SET seq = rowid WHERE seq = 0');
+  }
+
+  void _ensureColumn(String table, String column, String type) {
+    final present = _db.select('PRAGMA table_info($table)').any((r) => r['name'] == column);
+    if (!present) _db.execute('ALTER TABLE $table ADD COLUMN $column $type');
   }
 
   bool _closed = false;
@@ -177,6 +492,31 @@ class LocalStore {
     if (_closed) return;
     _closed = true;
     _db.dispose();
+  }
+
+  // ----------------------------------------------------------- transactions
+  bool _inTransaction = false;
+
+  /// One unit of work. A kill in the middle leaves the file at the state
+  /// before it, so a queued write can never be half-saved.
+  T _tx<T>(T Function() body) {
+    if (_inTransaction) return body();
+    _inTransaction = true;
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      final result = body();
+      _db.execute('COMMIT');
+      return result;
+    } catch (_) {
+      try {
+        _db.execute('ROLLBACK');
+      } catch (_) {
+        // the transaction is already gone; the original error is the one to report
+      }
+      rethrow;
+    } finally {
+      _inTransaction = false;
+    }
   }
 
   // ---------------------------------------------------------------- meta
@@ -189,148 +529,279 @@ class LocalStore {
       _db.execute('INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
           [key, value]);
 
-  // ---------------------------------------------------------------- mirror
-  bool _hasOpenOp(String entityType, String entityId) {
+  // ------------------------------------------------------------- the overlay
+  /// The operations whose words the person must still see on the record:
+  /// everything the server has not accepted, everything it refused, and
+  /// everything it accepted that the server's own copy has not been seen to
+  /// contain yet.
+  List<OutboxOp> overlayOps(String entityType, String entityId) => _db
+      .select(
+        'SELECT * FROM outbox WHERE entity_type = ? AND entity_id = ? '
+        "AND (state IN ('pending','failed','conflict','rejected') "
+        "OR (state IN ('applied','duplicate') AND confirmed = 0)) "
+        'ORDER BY seq, rowid',
+        [entityType, entityId],
+      )
+      .map(_opFromRow)
+      .toList();
+
+  /// True when the server's row already holds every value this operation
+  /// asked for, so the operation no longer needs to be laid over it.
+  static bool _satisfied(Map<String, dynamic> changes, Map<String, dynamic> server) =>
+      changes.entries.every((entry) => server[entry.key] == entry.value);
+
+  void _confirmOps(String entityType, String entityId, Map<String, dynamic> serverData) {
+    for (final op in _db
+        .select(
+          "SELECT * FROM outbox WHERE entity_type = ? AND entity_id = ? "
+          "AND state IN ('applied','duplicate') AND confirmed = 0",
+          [entityType, entityId],
+        )
+        .map(_opFromRow)) {
+      if (_satisfied(op.ownChanges, serverData)) {
+        _db.execute('UPDATE outbox SET confirmed = 1 WHERE op_id = ?', [op.operationId]);
+      }
+    }
+  }
+
+  /// What this person is shown for one mirrored record: the server's copy,
+  /// with their own unaccepted words over it, in the order they wrote them.
+  void _refreshEntity(String entityType, String entityId) {
     final rows = _db.select(
-      "SELECT count(*) c FROM outbox WHERE entity_type = ? AND entity_id = ? "
-      "AND state IN ('pending','failed','conflict','rejected')",
+      'SELECT hidden, server_data FROM entity WHERE entity_type = ? AND entity_id = ?',
       [entityType, entityId],
     );
-    return (rows.first['c'] as int) > 0;
-  }
-
-  void upsertEntity(ChangeItem item) {
-    final data = item.data == null ? null : jsonEncode(item.data);
-    final existing = _db.select(
-      'SELECT 1 FROM entity WHERE entity_type = ? AND entity_id = ?',
-      [item.entityType, item.entityId],
+    if (rows.isEmpty || (rows.first['hidden'] as int) == 1) return;
+    final raw = rows.first['server_data'] as String?;
+    if (raw == null) return;
+    final server = (jsonDecode(raw) as Map).cast<String, dynamic>();
+    final shown = <String, dynamic>{...server};
+    for (final op in overlayOps(entityType, entityId)) {
+      if (entityType == 'notification' && op.action == 'read') {
+        // Read here, not yet read on the server: the badge must not flip back
+        // to unread every time a pull arrives first.
+        shown['read_at'] = op.createdAt;
+      }
+      shown.addAll(op.ownChanges);
+    }
+    _db.execute(
+      'UPDATE entity SET data = ? WHERE entity_type = ? AND entity_id = ?',
+      [jsonEncode(shown), entityType, entityId],
     );
-    if (existing.isEmpty) {
-      _db.execute(
-        'INSERT INTO entity(entity_type, entity_id, version, updated_at, data, hidden) VALUES(?,?,?,?,?,0)',
-        [item.entityType, item.entityId, item.version, item.updatedAt, data],
-      );
-    } else if (_hasOpenOp(item.entityType, item.entityId)) {
-      // Keep the person's own value; only the server's version moves.
-      _db.execute(
-        'UPDATE entity SET version = ?, updated_at = ?, hidden = 0 WHERE entity_type = ? AND entity_id = ?',
-        [item.version, item.updatedAt, item.entityType, item.entityId],
-      );
-    } else {
-      _db.execute(
-        'UPDATE entity SET version = ?, updated_at = ?, data = ?, hidden = 0 '
-        'WHERE entity_type = ? AND entity_id = ?',
-        [item.version, item.updatedAt, data, item.entityType, item.entityId],
-      );
-    }
-    if (item.entityType == 'task' && item.data != null) {
-      _projectTask(item.data!, item.version, keepLocal: _hasOpenOp('task', item.entityId));
-    }
   }
 
-  void _projectTask(Map<String, dynamic> data, int? version, {required bool keepLocal}) {
-    final taskId = data['task_id'] as int;
-    final serverJson = jsonEncode(data);
+  // ---------------------------------------------------------------- mirror
+  void upsertEntity(ChangeItem item) {
+    if (item.data == null || item.changeKind == 'deleted') {
+      // The server says this record is not this person's any more. Blank it
+      // now rather than leaving the last copy readable until the next sweep.
+      _tx(() => _blankEntity(item.entityType, item.entityId));
+      return;
+    }
+    final data = item.data!;
+    _tx(() {
+      final json = jsonEncode(data);
+      final existing = _db.select(
+        'SELECT 1 FROM entity WHERE entity_type = ? AND entity_id = ?',
+        [item.entityType, item.entityId],
+      );
+      if (existing.isEmpty) {
+        _db.execute(
+          'INSERT INTO entity(entity_type, entity_id, version, updated_at, data, server_data, hidden) '
+          'VALUES(?,?,?,?,?,?,0)',
+          [item.entityType, item.entityId, item.version, item.updatedAt, json, json],
+        );
+      } else {
+        _db.execute(
+          'UPDATE entity SET version = COALESCE(?, version), updated_at = ?, server_data = ?, hidden = 0 '
+          'WHERE entity_type = ? AND entity_id = ?',
+          [item.version, item.updatedAt, json, item.entityType, item.entityId],
+        );
+      }
+      _confirmOps(item.entityType, item.entityId, data);
+      _refreshEntity(item.entityType, item.entityId);
+      if (item.entityType == 'task') {
+        _storeTaskServerData(item.entityId, data, item.version);
+      }
+    });
+  }
+
+  int? _taskIdOf(String entityId, Map<String, dynamic> data) {
+    final parsed = int.tryParse(entityId);
+    if (parsed != null) return parsed;
+    final inData = data['task_id'];
+    return inData is int ? inData : int.tryParse('${inData ?? ''}');
+  }
+
+  /// The server's copy of a task, kept apart from what the person is shown.
+  void _storeTaskServerData(String entityId, Map<String, dynamic> data, int? version) {
+    final taskId = _taskIdOf(entityId, data);
+    if (taskId == null) return;
+    final json = jsonEncode(data);
     final existing = _db.select('SELECT 1 FROM task WHERE task_id = ?', [taskId]);
     if (existing.isEmpty) {
       _db.execute(
-        'INSERT INTO task(task_id, title, description, status, due_date, performer_user_id, project_id, stage_id, '
-        'server_version, sync_state, server_data, local_updated_at, hidden) '
-        'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0)',
-        [
-          taskId,
-          data['title'],
-          data['description'],
-          data['status'],
-          data['due_date'],
-          data['performer_user_id'],
-          data['project_id'],
-          data['workflow_stage_instance_id'],
-          version,
-          'synced',
-          serverJson,
-          DateTime.now().toUtc().toIso8601String(),
-        ],
+        'INSERT INTO task(task_id, server_version, sync_state, server_data, hidden) VALUES(?,?,?,?,0)',
+        [taskId, version, 'synced', json],
       );
-      return;
-    }
-    if (keepLocal) {
+    } else {
       _db.execute(
-        'UPDATE task SET server_version = ?, server_data = ?, hidden = 0 WHERE task_id = ?',
-        [version, serverJson, taskId],
+        'UPDATE task SET server_version = COALESCE(?, server_version), server_data = ?, hidden = 0 WHERE task_id = ?',
+        [version, json, taskId],
       );
-      return;
+    }
+    _refreshTask(taskId);
+  }
+
+  /// Recomputes the shown columns of one task from the server's copy and the
+  /// operations still standing over it. This is the only place those columns
+  /// are written, so no answer from the server can lose a word the person
+  /// typed, and no answer can present a refused word as sent.
+  void _refreshTask(int taskId) {
+    final rows = _db.select('SELECT * FROM task WHERE task_id = ?', [taskId]);
+    if (rows.isEmpty) return;
+    final row = rows.first;
+    if ((row['hidden'] as int) == 1) return; // a blanked row never gets content back
+    final raw = row['server_data'] as String?;
+    final server = raw == null ? <String, dynamic>{} : (jsonDecode(raw) as Map).cast<String, dynamic>();
+    final ops = overlayOps('task', '$taskId');
+    final shown = <String, dynamic>{...server};
+    for (final op in ops) {
+      shown.addAll(op.ownChanges);
     }
     _db.execute(
-      'UPDATE task SET title = ?, description = ?, status = ?, due_date = ?, performer_user_id = ?, project_id = ?, '
-      'stage_id = ?, server_version = ?, server_data = ?, hidden = 0, local_updated_at = ? WHERE task_id = ?',
+      'UPDATE task SET title = ?, description = ?, status = ?, due_date = ?, performer_user_id = ?, '
+      'project_id = ?, stage_id = ?, sync_state = ?, sync_note = ?, local_updated_at = ? WHERE task_id = ?',
       [
-        data['title'],
-        data['description'],
-        data['status'],
-        data['due_date'],
-        data['performer_user_id'],
-        data['project_id'],
-        data['workflow_stage_instance_id'],
-        version,
-        serverJson,
+        shown['title'],
+        shown['description'],
+        shown['status'],
+        shown['due_date'],
+        shown['performer_user_id'],
+        shown['project_id'],
+        shown['workflow_stage_instance_id'],
+        _deriveState(ops),
+        _deriveNote(ops, server),
         DateTime.now().toUtc().toIso8601String(),
         taskId,
       ],
     );
   }
 
+  static String _deriveState(List<OutboxOp> ops) {
+    if (ops.any((o) => o.state == 'conflict')) return 'conflict';
+    if (ops.any((o) => o.state == 'rejected')) return 'rejected';
+    if (ops.any((o) => o.isWaiting)) return 'pending';
+    return 'synced';
+  }
+
+  /// The note the card shows, in the same shapes the screen already reads:
+  /// `{kind: conflict, fields: {...}}`, `{kind: refused, code, values,
+  /// message}`, or the plain sentence of a write still waiting.
+  static String? _deriveNote(List<OutboxOp> ops, Map<String, dynamic> server) {
+    for (final op in ops.reversed) {
+      final error = (op.serverResponse?['error'] as Map?)?.cast<String, dynamic>();
+      if (op.state == 'conflict') {
+        final fields = ((error?['conflicting_fields'] as List?) ?? const []).cast<String>();
+        if (fields.isEmpty) {
+          return jsonEncode({'kind': 'conflict', 'message': (error?['message'] as String?) ?? ''});
+        }
+        return jsonEncode({
+          'kind': 'conflict',
+          'fields': {for (final field in fields) field: server[field]},
+        });
+      }
+      if (op.state == 'rejected') {
+        return jsonEncode({
+          'kind': 'refused',
+          'code': error?['code'],
+          'values': (error?['values'] as Map?) ?? const {},
+          'message': (error?['message'] as String?) ?? 'the server refused this change',
+        });
+      }
+      if (op.state == 'failed') {
+        return op.lastError;
+      }
+    }
+    return null;
+  }
+
+  /// Blanks one mirrored record: no content left in the file, only the fact
+  /// that it is no longer this person's.
+  void _blankEntity(String entityType, String entityId) {
+    _db.execute(
+      'UPDATE entity SET hidden = 1, data = NULL, server_data = NULL '
+      'WHERE entity_type = ? AND entity_id = ?',
+      [entityType, entityId],
+    );
+    if (entityType == 'task') {
+      final taskId = int.tryParse(entityId);
+      if (taskId != null) _blankTask(taskId);
+    }
+  }
+
+  void _blankTask(int taskId) {
+    final rows = _db.select('SELECT sync_state FROM task WHERE task_id = ?', [taskId]);
+    if (rows.isEmpty) return;
+    final state = rows.first['sync_state'] as String;
+    // Keep the state that says "there is still something of yours here", and
+    // nothing else: not the title, not the status, not the stage, not the
+    // server's copy, not the note that quotes the other person's words.
+    final keep = const {'conflict', 'rejected', 'pending', 'failed'}.contains(state) ? state : 'gone';
+    _db.execute(
+      'UPDATE task SET hidden = 1, title = NULL, description = NULL, status = NULL, due_date = NULL, '
+      'performer_user_id = NULL, project_id = NULL, stage_id = NULL, server_data = NULL, sync_note = NULL, '
+      'sync_state = ? WHERE task_id = ?',
+      [keep, taskId],
+    );
+  }
+
   /// Removes from the readable mirror every row of [entityType] that the
   /// server did not return for this person, and blanks its content.
   /// Returns how many were removed and how many came back.
+  ///
+  /// A row is only put back when there is content to put back; a row whose
+  /// data has not arrived yet stays hidden rather than showing up empty.
   ({int removed, int restored}) hideMissing(String entityType, Set<String> visibleIds) {
-    var removed = 0;
-    var restored = 0;
-    for (final row in _db.select(
-      'SELECT entity_id, hidden FROM entity WHERE entity_type = ?',
-      [entityType],
-    )) {
-      final id = row['entity_id'] as String;
-      final hidden = (row['hidden'] as int) == 1;
-      if (visibleIds.contains(id)) {
-        if (hidden) {
-          _db.execute(
-            'UPDATE entity SET hidden = 0 WHERE entity_type = ? AND entity_id = ?',
-            [entityType, id],
-          );
-          restored++;
-        }
-      } else {
-        _db.execute(
-          'UPDATE entity SET hidden = 1, data = NULL WHERE entity_type = ? AND entity_id = ?',
-          [entityType, id],
-        );
-        if (!hidden) removed++;
-      }
-    }
-    if (entityType == 'task') {
-      for (final row in _db.select('SELECT task_id, sync_state, hidden FROM task')) {
-        final taskId = row['task_id'] as int;
-        final state = row['sync_state'] as String;
+    return _tx(() {
+      var removed = 0;
+      var restored = 0;
+      for (final row in _db.select(
+        'SELECT entity_id, hidden, server_data FROM entity WHERE entity_type = ?',
+        [entityType],
+      )) {
+        final id = row['entity_id'] as String;
         final hidden = (row['hidden'] as int) == 1;
-        if (visibleIds.contains('$taskId')) {
-          if (hidden) {
-            _db.execute('UPDATE task SET hidden = 0 WHERE task_id = ?', [taskId]);
+        if (visibleIds.contains(id)) {
+          if (hidden && row['server_data'] != null) {
+            _db.execute(
+              'UPDATE entity SET hidden = 0 WHERE entity_type = ? AND entity_id = ?',
+              [entityType, id],
+            );
+            if (entityType == 'task') {
+              final taskId = int.tryParse(id);
+              if (taskId != null) {
+                _db.execute('UPDATE task SET hidden = 0 WHERE task_id = ?', [taskId]);
+                _refreshTask(taskId);
+              }
+            }
             restored++;
           }
-        } else {
-          // Keep only the state, never the content.
-          final keep = const {'conflict', 'rejected', 'pending', 'failed'}.contains(state) ? state : 'gone';
-          _db.execute(
-            'UPDATE task SET hidden = 1, title = NULL, description = NULL, server_data = NULL, due_date = NULL, '
-            'sync_state = ? WHERE task_id = ?',
-            [keep, taskId],
-          );
-          if (!hidden) removed++;
+        } else if (!hidden) {
+          _blankEntity(entityType, id);
+          removed++;
         }
       }
-    }
-    return (removed: removed, restored: restored);
+      if (entityType == 'task') {
+        // Defensive: a task row with no entity row of its own must not stay
+        // visible either. Not counted, so a record is never counted twice.
+        for (final row in _db.select('SELECT task_id FROM task WHERE hidden = 0')) {
+          final taskId = row['task_id'] as int;
+          if (!visibleIds.contains('$taskId')) _blankTask(taskId);
+        }
+      }
+      return (removed: removed, restored: restored);
+    });
   }
 
   List<TaskRow> tasks({bool includeHidden = false}) => _db
@@ -366,74 +837,85 @@ class LocalStore {
   }
 
   // ---------------------------------------------------------------- outbox
-  void queueTaskEdit(
+  /// Queues one edit of a task. Returns false when the person typed nothing
+  /// that differs from what they are already shown, so no empty write is
+  /// queued and no operation id is spent.
+  ///
+  /// `base_values` is what the server is expected to hold for each field when
+  /// this write runs: the value an earlier queued write of this person's will
+  /// leave there, or the server's own value. That is what lets the server's
+  /// three-way merge keep a field someone else changed while applying this
+  /// one, and what stops a person's second edit of their own text from being
+  /// refused as a conflict with their own first edit.
+  bool queueTaskEdit(
     int taskId, {
     String? title,
     String? description,
     String? status,
     required String operationId,
   }) {
-    final current = task(taskId);
-    if (current == null || current.hidden) {
-      throw StateError('task $taskId is not in this person\'s mirror');
-    }
-    final serverRow = _db.select('SELECT server_data FROM task WHERE task_id = ?', [taskId]).first;
-    final server = jsonDecode((serverRow['server_data'] as String?) ?? '{}') as Map<String, dynamic>;
-    final changes = <String, dynamic>{};
-    final baseValues = <String, dynamic>{};
-    if (title != null && title != current.title) {
-      changes['title'] = title;
-      baseValues['title'] = server['title'];
-    }
-    if (description != null && description != current.description) {
-      changes['description'] = description;
-      baseValues['description'] = server['description'];
-    }
-    if (status != null && status != current.status) {
-      changes['status'] = status;
-      baseValues['status'] = server['status'];
-    }
-    if (changes.isEmpty) return;
-    final action = changes.keys.length == 1 && changes.containsKey('status') ? 'transition' : 'update';
-    _db.execute(
-      'INSERT INTO outbox(op_id, entity_type, entity_id, action, payload, base_version, state, created_at) '
-      'VALUES(?,?,?,?,?,?,?,?)',
-      [
-        operationId,
-        'task',
-        '$taskId',
-        action,
-        jsonEncode({'changes': changes, 'base_values': baseValues}),
-        _db.select('SELECT server_version FROM task WHERE task_id = ?', [taskId]).first['server_version'],
-        'pending',
-        DateTime.now().toUtc().toIso8601String(),
-      ],
-    );
-    final sets = <String>[];
-    final params = <Object?>[];
-    if (changes.containsKey('title')) {
-      sets.add('title = ?');
-      params.add(changes['title']);
-    }
-    if (changes.containsKey('description')) {
-      sets.add('description = ?');
-      params.add(changes['description']);
-    }
-    if (changes.containsKey('status')) {
-      sets.add('status = ?');
-      params.add(changes['status']);
-    }
-    sets.addAll(["sync_state = 'pending'", 'sync_note = NULL']);
-    params.add(taskId);
-    _db.execute('UPDATE task SET ${sets.join(', ')} WHERE task_id = ?', params);
+    return _tx(() {
+      final current = task(taskId);
+      if (current == null || current.hidden) {
+        throw StateError('task $taskId is not in this person\'s mirror');
+      }
+      final server = _taskServerData(taskId);
+      final chain = <String, dynamic>{};
+      for (final op in _db
+          .select(
+            "SELECT * FROM outbox WHERE entity_type = 'task' AND entity_id = ? "
+            "AND state IN ('pending','failed') ORDER BY seq, rowid",
+            ['$taskId'],
+          )
+          .map(_opFromRow)) {
+        chain.addAll(op.ownChanges);
+      }
+      final changes = <String, dynamic>{};
+      final baseValues = <String, dynamic>{};
+      void consider(String field, String? next, String? shown) {
+        if (next == null || next == shown) return;
+        changes[field] = next;
+        baseValues[field] = chain.containsKey(field) ? chain[field] : server[field];
+      }
+
+      consider('title', title, current.title);
+      consider('description', description, current.description);
+      consider('status', status, current.status);
+      if (changes.isEmpty) return false;
+      final action = changes.length == 1 && changes.containsKey('status') ? 'transition' : 'update';
+      final versionRow = _db.select('SELECT server_version FROM task WHERE task_id = ?', [taskId]).first;
+      _db.execute(
+        'INSERT INTO outbox(op_id, entity_type, entity_id, action, payload, base_version, state, created_at, '
+        'confirmed, seq) VALUES(?,?,?,?,?,?,?,?,0,?)',
+        [
+          operationId,
+          'task',
+          '$taskId',
+          action,
+          jsonEncode({'changes': changes, 'base_values': baseValues}),
+          versionRow['server_version'],
+          'pending',
+          DateTime.now().toUtc().toIso8601String(),
+          _nextSeq(),
+        ],
+      );
+      _refreshTask(taskId);
+      return true;
+    });
+  }
+
+  Map<String, dynamic> _taskServerData(int taskId) {
+    final rows = _db.select('SELECT server_data FROM task WHERE task_id = ?', [taskId]);
+    if (rows.isEmpty || rows.first['server_data'] == null) return const {};
+    return (jsonDecode(rows.first['server_data'] as String) as Map).cast<String, dynamic>();
   }
 
   /// Queues a comment on a task. The text is kept here until the server takes
   /// it; nothing about it depends on being online at the moment it is typed.
   void queueComment(int taskId, String text, {required String operationId}) {
     _db.execute(
-      'INSERT INTO outbox(op_id, entity_type, entity_id, action, payload, base_version, state, created_at) '
-      'VALUES(?,?,?,?,?,?,?,?)',
+      'INSERT INTO outbox(op_id, entity_type, entity_id, action, payload, base_version, state, created_at, seq) '
+      'VALUES(?,?,?,?,?,?,?,?,?)',
       [
         operationId,
         'task_comment',
@@ -443,6 +925,7 @@ class LocalStore {
         null,
         'pending',
         DateTime.now().toUtc().toIso8601String(),
+        _nextSeq(),
       ],
     );
   }
@@ -451,8 +934,8 @@ class LocalStore {
   /// moment it is typed, so it never needs the network to be saved.
   void queueLeaveRequest(String startDate, String endDate, String? reason, {required String operationId}) {
     _db.execute(
-      'INSERT INTO outbox(op_id, entity_type, entity_id, action, payload, base_version, state, created_at) '
-      'VALUES(?,?,?,?,?,?,?,?)',
+      'INSERT INTO outbox(op_id, entity_type, entity_id, action, payload, base_version, state, created_at, seq) '
+      'VALUES(?,?,?,?,?,?,?,?,?)',
       [
         operationId,
         'hr_leave_request',
@@ -464,16 +947,17 @@ class LocalStore {
         null,
         'pending',
         DateTime.now().toUtc().toIso8601String(),
+        _nextSeq(),
       ],
     );
   }
 
   List<OutboxOp> leaveRequests() =>
-      _db.select("SELECT * FROM outbox WHERE entity_type = 'hr_leave_request' ORDER BY created_at DESC").map(_opFromRow).toList();
+      _db.select("SELECT * FROM outbox WHERE entity_type = 'hr_leave_request' ORDER BY seq DESC").map(_opFromRow).toList();
 
   /// Comments still waiting for the server, newest last.
   List<OutboxOp> queuedComments() =>
-      _db.select("SELECT * FROM outbox WHERE entity_type = 'task_comment' ORDER BY created_at").map(_opFromRow).toList();
+      _db.select("SELECT * FROM outbox WHERE entity_type = 'task_comment' ORDER BY seq").map(_opFromRow).toList();
 
   // ------------------------------------------------------------ notifications
   /// The notifications this person was sent, newest first. They live in the
@@ -486,8 +970,10 @@ class LocalStore {
     final parsed = <NotificationRow>[];
     for (final row in rows) {
       final data = jsonDecode(row['data'] as String) as Map<String, dynamic>;
+      final id = int.tryParse(row['entity_id'] as String) ?? int.tryParse('${data['notification_id']}');
+      if (id == null) continue;
       parsed.add(NotificationRow(
-        notificationId: int.parse(row['entity_id'] as String),
+        notificationId: id,
         triggerType: (data['trigger_type'] as String?) ?? '',
         relatedTaskId: data['related_task_id'] as int?,
         relatedEscalationId: data['related_escalation_id'] as int?,
@@ -518,8 +1004,8 @@ class LocalStore {
 
   void queueNotificationRead(int notificationId, {required String operationId}) {
     _db.execute(
-      'INSERT INTO outbox(op_id, entity_type, entity_id, action, payload, base_version, state, created_at) '
-      'VALUES(?,?,?,?,?,?,?,?)',
+      'INSERT INTO outbox(op_id, entity_type, entity_id, action, payload, base_version, state, created_at, seq) '
+      'VALUES(?,?,?,?,?,?,?,?,?)',
       [
         operationId,
         'notification',
@@ -529,8 +1015,18 @@ class LocalStore {
         null,
         'pending',
         DateTime.now().toUtc().toIso8601String(),
+        _nextSeq(),
       ],
     );
+  }
+
+  /// One tap, one unit of work: the row is read here and the write is queued,
+  /// or neither happens.
+  void markNotificationRead(int notificationId, {required String operationId}) {
+    _tx(() {
+      queueNotificationRead(notificationId, operationId: operationId);
+      markNotificationReadLocal(notificationId);
+    });
   }
 
   // -------------------------------------------------- attendance corrections
@@ -545,8 +1041,8 @@ class LocalStore {
     required String operationId,
   }) {
     _db.execute(
-      'INSERT INTO outbox(op_id, entity_type, entity_id, action, payload, base_version, state, created_at) '
-      'VALUES(?,?,?,?,?,?,?,?)',
+      'INSERT INTO outbox(op_id, entity_type, entity_id, action, payload, base_version, state, created_at, seq) '
+      'VALUES(?,?,?,?,?,?,?,?,?)',
       [
         operationId,
         'attendance_correction',
@@ -564,12 +1060,13 @@ class LocalStore {
         null,
         'pending',
         DateTime.now().toUtc().toIso8601String(),
+        _nextSeq(),
       ],
     );
   }
 
   List<OutboxOp> queuedCorrections() => _db
-      .select("SELECT * FROM outbox WHERE entity_type = 'attendance_correction' ORDER BY created_at DESC")
+      .select("SELECT * FROM outbox WHERE entity_type = 'attendance_correction' ORDER BY seq DESC")
       .map(_opFromRow)
       .toList();
 
@@ -595,12 +1092,108 @@ class LocalStore {
   }
 
   List<OutboxOp> queuedOps() => _db
-      .select("SELECT * FROM outbox WHERE state IN ('pending','failed') ORDER BY created_at")
+      .select("SELECT * FROM outbox WHERE state IN ('pending','failed') ORDER BY seq")
       .map(_opFromRow)
       .toList();
 
+  /// The writes on one record that the server refused, oldest first. These are
+  /// the person's own words, standing over the record until they decide what
+  /// to do with them.
+  List<OutboxOp> refusedOps(String entityType, String entityId) => _db
+      .select(
+        'SELECT * FROM outbox WHERE entity_type = ? AND entity_id = ? '
+        "AND state IN ('conflict','rejected') ORDER BY seq, rowid",
+        [entityType, entityId],
+      )
+      .map(_opFromRow)
+      .toList();
+
+  /// The person gives up on their refused words: they are removed and the
+  /// record goes back to showing the server's copy.
+  ///
+  /// Returns how many refused writes were dropped. The rows are deleted rather
+  /// than marked, because every screen that lists outstanding work lists the
+  /// outbox: a row left behind would keep showing the person a write that they
+  /// have just told the app to forget.
+  int takeServerValue(int taskId) {
+    return _tx(() {
+      final refused = refusedOps('task', '$taskId');
+      if (refused.isEmpty) return 0;
+      for (final op in refused) {
+        _db.execute('DELETE FROM outbox WHERE op_id = ?', [op.operationId]);
+      }
+      _refreshTask(taskId);
+      _refreshEntity('task', '$taskId');
+      return refused.length;
+    });
+  }
+
+  /// The person asks for their refused words to be sent again.
+  ///
+  /// This is a **new** operation with a **new** operation id, based on what
+  /// the server holds *now* rather than on the values the refused attempt was
+  /// built from. Re-sending the old id would be answered `duplicate` and the
+  /// write would look accepted without ever running; re-using the old base
+  /// values would refuse it again for a reason the person has just changed.
+  ///
+  /// Returns the new operation id, or null when there is nothing to send back
+  /// (no refusal on the record, or the record is no longer this person's).
+  String? retryRefused(int taskId, {required String operationId}) {
+    return _tx(() {
+      final refused = refusedOps('task', '$taskId');
+      if (refused.isEmpty) return null;
+      final current = task(taskId);
+      if (current == null || current.hidden) return null; // nothing left to try again
+      final server = _taskServerData(taskId);
+      final changes = <String, dynamic>{};
+      final baseValues = <String, dynamic>{};
+      for (final op in refused) {
+        for (final entry in op.ownChanges.entries) {
+          if (!writableTaskFields.contains(entry.key)) continue;
+          // Oldest first, so the person's newest words win.
+          changes[entry.key] = entry.value;
+          baseValues[entry.key] = server[entry.key];
+        }
+      }
+      if (changes.isEmpty) return null;
+      final action = changes.length == 1 && changes.containsKey('status') ? 'transition' : 'update';
+      final versionRow = _db.select('SELECT server_version FROM task WHERE task_id = ?', [taskId]).first;
+      _db.execute(
+        'INSERT INTO outbox(op_id, entity_type, entity_id, action, payload, base_version, state, created_at, '
+        'confirmed, seq) VALUES(?,?,?,?,?,?,?,?,0,?)',
+        [
+          operationId,
+          'task',
+          '$taskId',
+          action,
+          jsonEncode({'changes': changes, 'base_values': baseValues}),
+          versionRow['server_version'],
+          'pending',
+          DateTime.now().toUtc().toIso8601String(),
+          _nextSeq(),
+        ],
+      );
+      for (final op in refused) {
+        _db.execute('DELETE FROM outbox WHERE op_id = ?', [op.operationId]);
+      }
+      _refreshTask(taskId);
+      return operationId;
+    });
+  }
+
+  /// The fields a client may write on a task. Anything else in a payload came
+  /// from somewhere else and must not be carried into a retry.
+  static const writableTaskFields = {'title', 'description', 'status'};
+
   List<OutboxOp> allOps() =>
-      _db.select('SELECT * FROM outbox ORDER BY created_at').map(_opFromRow).toList();
+      _db.select('SELECT * FROM outbox ORDER BY seq').map(_opFromRow).toList();
+
+  /// The next position in this PC's queue. It moves forward by one per write
+  /// and never looks at the clock, so a clock that steps back cannot reorder
+  /// the queue - which would replay an older edit after a newer one and leave
+  /// the server holding the older text while the screen shows the newer.
+  int _nextSeq() =>
+      _db.select('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM outbox').first['n'] as int;
 
   OutboxOp _opFromRow(Row row) => OutboxOp(
         operationId: row['op_id'] as String,
@@ -617,62 +1210,140 @@ class LocalStore {
             ? null
             : jsonDecode(row['server_response'] as String) as Map<String, dynamic>,
         createdAt: (row['created_at'] as String?) ?? '',
+        confirmed: (row['confirmed'] as int? ?? 1) == 1,
+        seq: (row['seq'] as int?) ?? 0,
       );
 
-  void recordOutcome(OutboxOp op, MutationOutcome outcome) {
-    _db.execute(
-      'UPDATE outbox SET state = ?, attempts = attempts + 1, last_error = ?, server_response = ? WHERE op_id = ?',
-      [
-        outcome.status,
-        outcome.status == 'applied' || outcome.status == 'duplicate' ? null : jsonEncode(outcome.error ?? {}),
-        jsonEncode({
-          'status': outcome.status,
-          'server_version': outcome.serverVersion,
-          'error': outcome.error,
-          'data': outcome.data,
-        }),
-        op.operationId,
-      ],
-    );
-    if (op.entityType != 'task') return; // comments and leave requests have no task row to update
-    final taskId = int.tryParse(op.entityId);
-    if (taskId == null) return;
-    if (outcome.status == 'applied' || outcome.status == 'duplicate') {
-      final data = outcome.data;
-      if (data != null) {
-        _projectTask(data, outcome.serverVersion, keepLocal: false);
+  /// Records a write the transport could not deliver. The operation stays
+  /// queued with the same operation id, and says how many times it has been
+  /// tried, so the person is told it is waiting rather than shown it as sent.
+  void recordAttempt(String operationId, String note) {
+    _tx(() {
+      _db.execute(
+        "UPDATE outbox SET attempts = attempts + 1, last_error = ? "
+        "WHERE op_id = ? AND state IN ('pending','failed')",
+        [note, operationId],
+      );
+      final row = _db.select('SELECT entity_type, entity_id FROM outbox WHERE op_id = ?', [operationId]);
+      if (row.isEmpty) return;
+      final entityType = row.first['entity_type'] as String;
+      final entityId = (row.first['entity_id'] as String?) ?? '';
+      if (entityType == 'task') {
+        final taskId = int.tryParse(entityId);
+        if (taskId != null) _refreshTask(taskId);
       }
-      _db.execute("UPDATE task SET sync_state = 'synced', sync_note = NULL WHERE task_id = ?", [taskId]);
-    } else if (outcome.status == 'conflict') {
-      final server = outcome.data ?? const <String, dynamic>{};
-      final fields = outcome.conflictingFields;
-      // Structured, so the screen can say it in the person's own language:
-      // the engine never bakes a sentence in English into the data.
-      final note = fields.isEmpty
-          ? jsonEncode({'kind': 'conflict', 'message': outcome.message})
-          : jsonEncode({
-              'kind': 'conflict',
-              'fields': {for (final f in fields) f: server[f]},
-            });
-      _db.execute("UPDATE task SET sync_state = 'conflict', sync_note = ? WHERE task_id = ?", [note, taskId]);
-    } else if (outcome.status == 'rejected') {
-      _db.execute("UPDATE task SET sync_state = 'rejected', sync_note = ? WHERE task_id = ?", [
-        jsonEncode({
-          'kind': 'refused',
-          'code': outcome.code,
-          'values': outcome.errorValues,
-          'message': outcome.message,
-        }),
-        taskId,
-      ]);
+    });
+  }
+
+  void recordOutcome(OutboxOp op, MutationOutcome outcome) {
+    _tx(() {
+      final accepted = outcome.status == 'applied' || outcome.status == 'duplicate';
+      final errorText = accepted
+          ? null
+          : outcome.status == 'failed'
+              // A deferred write says a plain sentence; a refusal keeps the
+              // server's whole error object so the screen can phrase it.
+              ? outcome.message
+              : jsonEncode(outcome.error ?? {});
+      final data = outcome.data;
+      // The operation stops standing over the row only when the server's own
+      // copy is in hand and contains it.
+      final confirmed = accepted && data != null && _satisfied(op.ownChanges, data) ? 1 : 0;
+      _db.execute(
+        'UPDATE outbox SET state = ?, attempts = attempts + 1, last_error = ?, server_response = ?, confirmed = ? '
+        'WHERE op_id = ?',
+        [
+          outcome.status,
+          errorText,
+          jsonEncode({
+            'status': outcome.status,
+            'server_version': outcome.serverVersion,
+            'error': outcome.error,
+            'data': data,
+          }),
+          confirmed,
+          op.operationId,
+        ],
+      );
+      // On a conflict the server's row is still the truth about every other
+      // field, and it is what the person is shown beside their own words.
+      if (data != null && (accepted || outcome.status == 'conflict')) {
+        _applyServerRow(op.entityType, op.entityId, data, outcome.serverVersion);
+      } else if (op.entityType == 'task') {
+        final taskId = int.tryParse(op.entityId);
+        if (taskId != null) _refreshTask(taskId);
+      }
+      _refreshEntity(op.entityType, op.entityId);
+    });
+  }
+
+  void _applyServerRow(String entityType, String entityId, Map<String, dynamic> data, int? version) {
+    if (!mirrored.contains(entityType) || entityId.isEmpty) return;
+    final json = jsonEncode(data);
+    final existing = _db.select(
+      'SELECT 1 FROM entity WHERE entity_type = ? AND entity_id = ?',
+      [entityType, entityId],
+    );
+    if (existing.isEmpty) {
+      _db.execute(
+        'INSERT INTO entity(entity_type, entity_id, version, updated_at, data, server_data, hidden) '
+        'VALUES(?,?,?,?,?,?,0)',
+        [entityType, entityId, version, DateTime.now().toUtc().toIso8601String(), json, json],
+      );
     } else {
-      _db.execute("UPDATE task SET sync_state = 'pending', sync_note = ? WHERE task_id = ?",
-          [outcome.message, taskId]);
+      _db.execute(
+        'UPDATE entity SET version = COALESCE(?, version), server_data = ?, hidden = 0 '
+        'WHERE entity_type = ? AND entity_id = ?',
+        [version, json, entityType, entityId],
+      );
     }
+    _confirmOps(entityType, entityId, data);
+    _refreshEntity(entityType, entityId);
+    if (entityType == 'task') _storeTaskServerData(entityId, data, version);
   }
 
   /// Refused writes about records that are no longer visible: the person
-  /// keeps their own words, and nothing else about the record.
+  /// keeps their own words, and nothing else about the record. Driven by the
+  /// outbox, so the words survive a sign-out that emptied the mirror.
+  List<RefusedRow> refusedAndGone() {
+    final out = <RefusedRow>[];
+    for (final row in _db.select(
+      "SELECT o.entity_id, o.payload, o.last_error, o.state FROM outbox o "
+      "WHERE o.entity_type = 'task' AND o.state IN ('conflict','rejected') "
+      'ORDER BY o.seq DESC, o.rowid DESC',
+    )) {
+      final entityId = row['entity_id'] as String?;
+      final taskId = entityId == null ? null : int.tryParse(entityId);
+      if (taskId == null) continue;
+      final taskRow = _db.select('SELECT hidden FROM task WHERE task_id = ?', [taskId]);
+      final gone = taskRow.isEmpty || (taskRow.first['hidden'] as int) == 1;
+      if (!gone) continue;
+      final payload = jsonDecode(row['payload'] as String) as Map<String, dynamic>;
+      var reason = row['last_error'] as String? ?? '';
+      String? code;
+      Map<String, dynamic> values = const {};
+      try {
+        final parsed = jsonDecode(reason);
+        if (parsed is Map) {
+          if (parsed['message'] is String) reason = parsed['message'] as String;
+          code = parsed['code'] as String?;
+          values = ((parsed['values'] as Map?) ?? const {}).cast<String, dynamic>();
+        }
+      } on FormatException {
+        // keep the raw text
+      }
+      out.add(RefusedRow(
+        entityId: taskId,
+        ownChanges: ((payload['changes'] as Map?) ?? const {}).cast<String, dynamic>(),
+        serverSays: reason,
+        serverCode: code,
+        serverValues: values,
+        state: row['state'] as String,
+      ));
+    }
+    return out;
+  }
+
   /// The stages of the workflows this person can see, in stage order. The
   /// board needs them because a task only carries its stage id.
   List<StageRow> stages() {
@@ -696,46 +1367,31 @@ class LocalStore {
     return stages;
   }
 
-  List<RefusedRow> refusedAndGone() => _db
-      .select(
-        "SELECT o.entity_id, o.payload, o.last_error, o.state FROM outbox o "
-        "JOIN task t ON t.task_id = CAST(o.entity_id AS INTEGER) "
-        "WHERE t.hidden = 1 AND o.state IN ('conflict','rejected')",
-      )
-      .map((r) {
-        final payload = jsonDecode(r['payload'] as String) as Map<String, dynamic>;
-        var reason = r['last_error'] as String? ?? '';
-        String? code;
-        Map<String, dynamic> values = const {};
-        try {
-          final parsed = jsonDecode(reason);
-          if (parsed is Map) {
-            if (parsed['message'] is String) reason = parsed['message'] as String;
-            code = parsed['code'] as String?;
-            values = ((parsed['values'] as Map?) ?? const {}).cast<String, dynamic>();
-          }
-        } on FormatException {
-          // keep the raw text
-        }
-        return RefusedRow(
-          entityId: int.parse(r['entity_id'] as String),
-          ownChanges: ((payload['changes'] as Map?) ?? const {}).cast<String, dynamic>(),
-          serverSays: reason,
-          serverCode: code,
-          serverValues: values,
-          state: r['state'] as String,
-        );
-      })
-      .toList();
-
   /// Sign-out on a shared PC: the mirror goes, the outbox stays (it is this
   /// person's unsent work and resumes when they sign in again).
+  ///
+  /// The pull cursors go with the mirror. Keeping them would tell the next
+  /// pull that everything before the cursor is already local, and the mirror
+  /// would stay empty until each record happened to change again.
   void wipeMirrorKeepOutbox() {
-    _db.execute('DELETE FROM task');
-    _db.execute('DELETE FROM entity');
-    _db.execute("DELETE FROM meta WHERE key IN ('user','last_pull_at')");
+    _tx(() {
+      _db.execute('DELETE FROM task');
+      _db.execute('DELETE FROM entity');
+      _db.execute("DELETE FROM meta WHERE key IN ('user','last_pull_at')");
+      _db.execute("DELETE FROM meta WHERE key LIKE 'cursor:%'");
+    });
   }
 
   int count(String table, {String where = '1=1'}) =>
       _db.select('SELECT count(*) c FROM $table WHERE $where').first['c'] as int;
+
+  /// Test seam: caps how many pages this file may grow to, so a write can be
+  /// made to fail with SQLite's own "database or disk is full" the way a full
+  /// disk does. Never called by the app.
+  void debugMaxPageCount(int pages) =>
+      _db.execute('PRAGMA max_page_count = $pages');
+
+  /// Test seam: the page count of the file as it stands, so a test can cap it
+  /// at exactly the current size.
+  int debugPageCount() => _db.select('PRAGMA page_count').first.values.first as int;
 }

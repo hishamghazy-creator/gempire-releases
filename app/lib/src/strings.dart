@@ -14,7 +14,8 @@ class Ar {
   static const appName = 'جي إمباير';
   static const workStation = 'ورك ستيشن';
   static const signIn = 'تسجيل الدخول';
-  static const signOut = 'تسجيل الخروج من هذا الجهاز';
+  // One action, one string: the gate and the work station menu both use this.
+  static const signOut = 'اخرج من الحساب على الجهاز ده';
   static const server = 'عنوان السيرفر';
   static const email = 'البريد الإلكتروني';
   static const password = 'كلمة المرور';
@@ -22,6 +23,65 @@ class Ar {
   static const pinRepeat = 'تأكيد الرقم السري';
   static const open = 'فتح';
   static const setPinOpen = 'تعيين الرقم السري وفتح';
+  static const close = 'إغلاق';
+  static const edit = 'تعديل';
+  /// The shortest PIN this build accepts. One place: the rule, the sentence
+  /// and the test all read it, so raising it to six changes nothing else.
+  /// Six digits, not four: the security slice's finding. Four is 10,000
+  /// guesses; six is 1,000,000. Records made by an older build with four
+  /// digits still open, because this is only enforced when a PIN is set.
+  static const minPinDigits = 6;
+  static const pinTooShort = 'الرقم السري قصير. لازم يكون $minPinDigits أرقام على الأقل.';
+  static const pinMismatch = 'الرقمين مش زي بعض. اكتبه تاني.';
+  static const signedInChoosePin = 'تم تسجيل الدخول. اختار الرقم السري بتاع الجهاز ده.';
+
+  // A file this build cannot open at all. It is a gate, never a loss: the
+  // sentence about the data being untouched comes first and is never softened.
+  static const fileBlockedTitle = 'النسخة دي مش قادرة تفتح بياناتك';
+  static const fileNothingChanged = 'بياناتك زي ما هي، ما اتغيّرش فيها حاجة.';
+  static const fileNewerBody =
+      'الجهاز ده اتفتح عليه نسخة أحدث من البرنامج، وغيّرت شكل البيانات المحفوظة هنا بطريقة النسخة دي ما تعرفهاش.';
+  static const fileMismatchBody =
+      'البيانات المحفوظة على الجهاز ده اتغيّرت من نسخة تانية من البرنامج، والنسخة دي ما تعرفش تقراها.';
+  static const fileVersionsLabel = 'شكل الملف على الجهاز';
+  static const fileBuildLabel = 'أقصى شكل تفهمه النسخة دي';
+  static const fileTableLabel = 'الجدول';
+  static const fileMissingLabel = 'اللي ناقص فيه';
+  static const fileAdvice = 'ثبّت النسخة اللي كنت بتشتغل بيها على الجهاز ده، وهتفتح بياناتك زي ما هي.';
+  // The third cause: the PIN was accepted, and this file is not the one it
+  // opens. It cannot be told apart from another account's file or a damaged
+  // one, so the sentence never claims to know which - it says both and moves on.
+  static const fileKeyBody =
+      'الرقم السري اتقبل، بس الملف اللي على الجهاز ده مش هو اللي بيفتحه. يمكن يكون ملف حساب تاني على نفس الجهاز، '
+      'ويمكن يكون الملف نفسه فيه مشكلة.';
+  static const fileKeyAdvice = 'بياناتك اللي على السيرفر زي ما هي، وتقدر تبدأ من جديد على الجهاز ده وتنزّلها من الأول.';
+  // The fourth cause: this PC still carries the PIN record an earlier build
+  // wrote. The data is untouched and this build cannot open it, so the only
+  // honest choices are a fresh start or the administrator.
+  static const fileLegacyBody =
+      'الجهاز ده فيه بيانات محفوظة من نسخة أقدم من البرنامج، والنسخة دي مش قادرة تفتحها. '
+      'البيانات نفسها لسه موجودة في مكانها.';
+  static const fileLegacyAdvice =
+      'لو مش محتاج حاجة من الملف القديم، ابدأ من جديد على الجهاز ده وهتختار رقم سري جديد. أو كلّم المسؤول الأول.';
+  static const updateProgram = 'حدّث البرنامج';
+  static const tellAdmin = 'كلّم المسؤول';
+  static const installAnyway = 'ثبّت النسخة دي برضه';
+  static const fileUpdateHint = 'افتح برنامج التحديث وثبّت نفس النسخة اللي كنت بتشتغل بيها على الجهاز ده.';
+  static const fileAdminHint = 'ابعت للمسؤول الأرقام اللي فوق، وقوله إن البرنامج رافض يفتح البيانات بسببها.';
+  // The last way out of a file this build can never open. The warning is the
+  // point: the queue goes with the file, and that cannot be undone.
+  static const startFresh = 'ابدأ من جديد على الجهاز ده';
+  static const startFreshTitle = 'تبدأ من جديد على الجهاز ده؟';
+  static const startFreshBody =
+      'هنمسح النسخة المحلية اللي على الجهاز ده، والبرنامج هينزّل شغلك من السيرفر من الأول. '
+      'أي كتابة لسه في الانتظار هتضيع مع المسح، ومش هينفع نرجّعها. '
+      'وهتختار رقم سري جديد للجهاز ده بعد كده.';
+  static const startFreshConfirm = 'امسح وابدأ من جديد';
+  /// Start fresh could not delete the file. Ordinary causes: another copy of
+  /// the program is open, or a backup or antivirus tool is reading it.
+  static const startFreshFileBusy =
+      'مش قادرين نمسح الملف، لأنه مفتوح في حاجة تانية. اقفل أي نسخة تانية من البرنامج على الجهاز ده '
+      '(وأي برنامج بيفحص الملفات) وجرّب تاني. مفيش حاجة اتغيرت.';
   static const pinChooseHint = 'اختر رقماً سرياً لهذا الجهاز. هو الذي يشفّر نسخة عملك المحفوظة هنا.';
   static const pinEnterHint = 'أدخل الرقم السري لفتح نسختك المحلية.';
   static const signInHint = 'سجّل الدخول مرة واحدة على هذا الجهاز. بعدها يفتح بالرقم السري، بالإنترنت أو بدونه.';
@@ -71,6 +131,10 @@ class Ar {
   static const files = 'الملفات';
   static const attach = 'إرفاق ملفات';
   static const attachOnlineNote = 'الرفع يحتاج الاتصال ويكتمل قبل مغادرة الشاشة.';
+  // The upload itself is not wired in this build, so the control says so
+  // instead of offering a button that does nothing when it is pressed.
+  static const attachNotReady = 'رفع الملفات لسه مش متاح في النسخة دي.';
+  static const commentRefusedFallback = 'السيرفر رفض التعليق ده.';
   // Two plain sentences, both true: what needs the line, and what does not.
   static const attachOffline =
       'إرفاق الملفات محتاج اتصال. تعليقك والبطاقة محفوظين هنا، وهيتبعتوا لوحدهم لما الخط يرجع.';
@@ -94,7 +158,39 @@ class Ar {
   static const markAllRead = 'تعليم الكل كمقروء';
   static const unread = 'غير مقروء';
   static const markRead = 'تعليم كمقروء';
-  static const queuedWrites = 'كتابتك اللي لسه ما اتبعتتش';
+  // True for every row under it: still waiting, conflicted, or refused. A
+  // refused write was sent and turned down, so "not sent yet" would be a lie.
+  static const queuedWrites = 'كتابتك اللي لسه ما اتحفظتش على السيرفر';
+
+  // The three things that can have happened to a person's words. Each one is
+  // said on its own, and none of them is allowed to look like another.
+  // 1. This machine could not keep them.
+  static const unsavedTitle = 'الجهاز ده ما قدرش يحفظ كتابتك';
+  static const unsavedBody = 'الكتابة دي مش محفوظة على الجهاز، وهتضيع لو قفلت البرنامج.';
+  static const unsavedDiskFull = 'الجهاز ما فيهوش مساحة فاضية.';
+  static const unsavedStorage = 'الجهاز ما قدرش يكتب ملفه.';
+  static const notSavedHere = 'مش محفوظ على الجهاز';
+  static const tryAgain = 'جرّب تاني';
+  static const copyOut = 'انسخ الكتابة';
+  static const copiedOut = 'اتنسخت. الصقها في أي مكان تحبه.';
+  // A card that cannot be cleared keeps showing a write that will never go
+  // anywhere. Dismissing it is behind a confirm, because it cannot be undone.
+  static const dismissUnsaved = 'مسحت النسخة دي';
+  static const dismissUnsavedTitle = 'تمسح الكتابة دي؟';
+  static const dismissUnsavedBody = 'هتتشال من الشاشة ومش هتتبعت للسيرفر. لو لسه محتاجها، انسخها الأول.';
+  static const dismissUnsavedConfirm = 'امسحها';
+  static const stillCannotSave = 'لسه مش قادر يحفظ على الجهاز. فضّي مساحة وجرّب تاني.';
+  // 2. The server refused them.
+  static const refusedTitle = 'السيرفر رفض كتابتك';
+  static const takeServerValue = 'خُد اللي عند السيرفر';
+  static const tookServerValue = 'اتشالت كتابتك، والبطاقة بقت على نسخة السيرفر.';
+  static const retrySent = 'اتبعتت تاني، ومستنية الخط.';
+  static const retryNothing = 'مفيش حاجة تتبعت تاني.';
+  static const retryNotOffered = 'المهمة دي مش معاك دلوقتي، فمفيش حاجة تتبعت تاني.';
+  static const refusedNoReason = 'السيرفر رفض التغيير ده.';
+  // 3. Saved here, waiting for a line.
+  static const waitingTitle = 'محفوظ هنا · في الانتظار';
+  static const waitingBody = 'هيتبعت لوحده أول ما الخط يرجع.';
   static const queuedWriteTask = 'تعديل على المهمة';
   static const queuedWriteComment = 'تعليق';
   static const backToList = 'رجوع';
@@ -137,6 +233,9 @@ class Ar {
   static const errorDependency = 'فيه سجل مرتبط بالتغيير ده لسه ما اتعملش على السيرفر';
   static const errorUnsupported = 'نوع التغيير ده مش مدعوم في المزامنة';
   static const errorPayload = 'البيانات المرسلة ناقصة';
+
+  // What the app itself says when something fails before the server answers.
+  static const errorGeneric = 'حصل خطأ. جرّب تاني.';
 
   // Field names that reach a person, in Arabic. A key that is not here is
   // shown as the server named it, never blank.
@@ -312,6 +411,46 @@ String arSyncNote(String? note) {
 }
 
 String arStatus(String? value) => value == null ? '' : (_statusAr[value] ?? value);
+
+/// Why this PC could not keep a write, said in Arabic from the receipt's own
+/// stable code. The engine's English sentence is only the fallback for a code
+/// this build has never seen.
+String arUnsavedReason({String? code, String? message}) {
+  switch (code) {
+    case 'disk_full':
+      return Ar.unsavedDiskFull;
+    case 'storage_failed':
+      return Ar.unsavedStorage;
+    default:
+      return (message == null || message.isEmpty) ? Ar.unsavedStorage : message;
+  }
+}
+
+/// A message the app itself produced, said in Arabic.
+///
+/// `AppState` carries a few fixed sentences of its own (a wrong password, a
+/// PIN that does not open the PC, an expired session). They are English
+/// inside the state object, so they are translated here at the edge rather
+/// than shown as they come. A message with no Arabic in it that is not one of
+/// these is a client failure the person cannot act on, so it becomes the one
+/// plain sentence instead of English stack noise. Anything the server said is
+/// left exactly as it came, which is the fallback the rest of the app uses.
+const _appMessages = <String, String>{
+  'Wrong email or password.': Ar.wrongCredentials,
+  'That PIN does not open this PC.': Ar.wrongPin,
+  'Your session expired. Sign in again; nothing queued was lost.': Ar.sessionExpired,
+  'Signed in. Now choose a PIN for this PC.': Ar.signedInChoosePin,
+};
+
+final _hasArabic = RegExp(r'[\u0600-\u06FF]');
+
+String arAppMessage(String? raw) {
+  if (raw == null || raw.isEmpty) return '';
+  final text = raw.trim();
+  final mapped = _appMessages[text] ?? _appMessages[text.replaceFirst(RegExp(r'^(Bad state|Exception): '), '')];
+  if (mapped != null) return mapped;
+  return _hasArabic.hasMatch(text) ? text : Ar.errorGeneric;
+}
 
 /// Dates the way the web shows them: day first, Latin digits, Arabic month
 /// names. 2026-12-17 becomes 17 ديسمبر 2026.

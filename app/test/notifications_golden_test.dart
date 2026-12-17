@@ -5,6 +5,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/src/app_state.dart';
@@ -18,6 +19,22 @@ Future<void> _loadFont(String family, String path) async {
   await loader.load();
 }
 
+/// The shell the app itself uses: Arabic locale, so the picture is laid out
+/// right-to-left exactly as the desktop build lays it out. A golden taken in
+/// an English shell is a picture of a screen nobody will ever see.
+Widget _shell(Widget home) => MaterialApp(
+      debugShowCheckedModeBanner: false,
+      locale: const Locale('ar'),
+      supportedLocales: const [Locale('ar')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      theme: ErpTheme.build(fontFamily: 'Roboto', fontFamilyFallback: const ['NotoKufiArabic']),
+      home: home,
+    );
+
 void main() {
   setUpAll(() async {
     await _loadFont('Roboto', '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf');
@@ -27,7 +44,7 @@ void main() {
   });
 
   testWidgets('notifications, unread and read', (tester) async {
-    tester.view.physicalSize = const Size(1000, 420);
+    tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -77,14 +94,7 @@ void main() {
     );
     addTearDown(app.dispose);
 
-    await tester.pumpWidget(MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ErpTheme.build(fontFamily: 'Roboto', fontFamilyFallback: const ['NotoKufiArabic']),
-      home: Directionality(
-        textDirection: TextDirection.rtl,
-        child: NotificationsScreen(app: app),
-      ),
-    ));
+    await tester.pumpWidget(_shell(NotificationsScreen(app: app)));
     await tester.pumpAndSettle();
 
     await expectLater(

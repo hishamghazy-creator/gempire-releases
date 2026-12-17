@@ -9,8 +9,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/src/app_state.dart';
 import 'package:gempire_desktop/src/secure_store.dart';
+import 'package:gempire_desktop/src/strings.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 import 'package:sqlite3/open.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 /// In-memory stand-in for the OS key store (DPAPI on Windows).
 class FakeSecureStore extends SecureStore {
@@ -36,7 +38,7 @@ class FakeSecureStore extends SecureStore {
   @override
   Future<void> setServer(String value) async => data['server'] = value;
   @override
-  Future<bool> get hasPin async => data.containsKey('pin_salt');
+  Future<bool> get hasPin async => data.containsKey('pin') || await hasLegacyPin;
 
   @override
   Future<String> setPin(String pin) async {
@@ -46,6 +48,25 @@ class FakeSecureStore extends SecureStore {
 
   @override
   Future<String?> unlock(String pin) async => data['pin'] == pin ? 'plain-key-for-test' : null;
+
+  // The base class reaches the real OS key store for these, which never answers
+  // in a widget test: the fake has to answer them too, or "start fresh" hangs
+  // instead of doing what the test is watching for.
+  @override
+  Future<bool> get hasLegacyPin async => data.containsKey('pin_check');
+
+  @override
+  Future<void> forgetLegacyRecord() async {
+    data.remove('pin_salt');
+    data.remove('db_salt');
+    data.remove('pin_check');
+  }
+
+  @override
+  Future<void> forget() async {
+    data.remove('pin');
+    await forgetLegacyRecord();
+  }
 }
 
 /// The smallest server that behaves like the ERP's sync endpoints.
@@ -123,11 +144,12 @@ class FakeServer implements SyncTransport {
     return {'ok': true};
   }
 
+  @override
   Future<List<MutationOutcome>> mutate(List<OutboxOp> ops) async {
     final out = <MutationOutcome>[];
     for (final op in ops) {
       if (op.entityType == 'hr_leave_request' && op.action == 'create') {
-        final key = '${(op.payload['client_operation_id'] as String?) ?? op.operationId}';
+        final key = (op.payload['client_operation_id'] as String?) ?? op.operationId;
         final body = (op.payload['body'] as Map).cast<String, dynamic>();
         final row = rows['hr_leave_request']![key] ??= {
           'leave_id': createdLeaveOps.length + 1,
@@ -151,7 +173,7 @@ class FakeServer implements SyncTransport {
       if (op.entityType == 'attendance_correction' && op.action == 'create') {
         // Idempotent the way the real server is: the client operation id is
         // the key, so a replay is the same request.
-        final key = '${(op.payload['client_operation_id'] as String?) ?? op.operationId}';
+        final key = (op.payload['client_operation_id'] as String?) ?? op.operationId;
         createdCorrectionOps.add(key);
         final row = rows['attendance_correction']![key] ??= {
           'correction_id': createdCorrectionOps.toSet().toList().indexOf(key) + 1,
@@ -229,17 +251,115 @@ void main() {
         secure: secure,
         storeOpener: (userId, key) async =>
             LocalStore.openForAccount(directory: tmp.path, userId: userId, key: null),
+        // The same place the opener looks, so the recovery path deletes the
+        // file this test actually made.
+        accountPathFor: (userId) async => LocalStore.accountPath(tmp.path, userId),
         transportFactory: (baseUrl, token) => server,
     );
     addTearDown(app.dispose);
     return app;
   }
 
+  String filePath(int userId) => LocalStore.accountPath(tmp.path, userId);
+
+  testWidgets('start fresh that cannot delete the file changes nothing and says why', (tester) async {
+    final old = LocalStore.openForAccount(directory: tmp.path, userId: 7, key: null);
+    old.close();
+    final raw = sqlite3.open(filePath(7));
+    raw.execute('PRAGMA user_version = 99');
+    raw.dispose();
+
+    final app = buildApp();
+    await app.load();
+    app.account = {'user_id': 7, 'name': 'Local Test Worker', 'email': 'w@example.local'};
+    secure.bindAccount(7);
+
+    expect(await app.choosePin('123456'), isFalse);
+    expect(app.fileBlocked, isA<SchemaTooNewException>());
+    expect(await secure.hasPin, isTrue, reason: 'the PIN record is written before the open fails');
+
+    // What a held file looks like from here: the directory will not let it go.
+    // On Windows the same failure comes from another copy of the program, a
+    // backup agent or a virus scanner reading the file.
+    Process.runSync('chmod', ['0555', tmp.path]);
+    addTearDown(() => Process.runSync('chmod', ['0755', tmp.path]));
+
+    await app.startFreshOnThisPc();
+
+    expect(File(filePath(7)).existsSync(), isTrue, reason: 'the file was not deleted');
+    expect(await secure.hasPin, isTrue, reason: 'and nothing was forgotten behind it');
+    expect(app.error, Ar.startFreshFileBusy, reason: 'the person is told why');
+    expect(app.fileBlocked, isA<SchemaTooNewException>(), reason: 'the panel can still explain itself');
+
+    Process.runSync('chmod', ['0755', tmp.path]);
+    await app.startFreshOnThisPc();
+    expect(File(filePath(7)).existsSync(), isFalse);
+    expect(await secure.hasPin, isFalse);
+    expect(app.error, isNull, reason: 'the reason for the failed press is not still on the panel');
+    expect(await app.choosePin('123456'), isTrue);
+    expect(app.ready, isTrue);
+  });
+
+  testWidgets('start fresh on a corrupt file: the button does something', (tester) async {
+    // A file that is not a database at all. The PIN is written before the open,
+    // so without clearing it the person can never get back to the choose-a-PIN
+    // step and the panel repeats itself for ever.
+    File(filePath(7)).writeAsBytesSync(List<int>.filled(4096, 0x41));
+
+    final app = buildApp();
+    await app.load();
+    app.account = {'user_id': 7, 'name': 'Local Test Worker', 'email': 'w@example.local'};
+    secure.bindAccount(7);
+
+    expect(await app.choosePin('123456'), isFalse);
+    expect(app.fileBlocked, isA<StoreKeyException>());
+    expect(app.ready, isFalse);
+
+    await app.startFreshOnThisPc();
+    expect(File(filePath(7)).existsSync(), isFalse, reason: 'the corrupt file is gone');
+    expect(await secure.hasPin, isFalse, reason: 'so the person is offered a new PIN again');
+
+    expect(await app.choosePin('123456'), isTrue);
+    expect(app.ready, isTrue);
+    await app.syncNow();
+    expect(app.tasks, isNotEmpty, reason: 'a fresh file pulls the work back');
+  });
+
+  testWidgets('start fresh on a file this build cannot read really starts fresh', (tester) async {
+    // A file from a newer build: the open refuses, so there is no store to ask
+    // for its path - which is exactly the case the button exists for.
+    final old = LocalStore.openForAccount(directory: tmp.path, userId: 7, key: null);
+    old.close();
+    final raw = sqlite3.open(filePath(7));
+    raw.execute('PRAGMA user_version = 99');
+    raw.dispose();
+    expect(File(filePath(7)).existsSync(), isTrue);
+
+    final app = buildApp();
+    await app.load();
+    app.account = {'user_id': 7, 'name': 'Local Test Worker', 'email': 'w@example.local'};
+    secure.bindAccount(7);
+
+    expect(await app.choosePin('123456'), isFalse);
+    expect(app.fileBlocked, isA<SchemaTooNewException>());
+    expect(app.ready, isFalse);
+
+    // The button the panel offers.
+    await app.startFreshOnThisPc();
+    expect(File(filePath(7)).existsSync(), isFalse, reason: 'the file it could not read is gone');
+
+    // And the person can work again, on a new file, with the same PIN.
+    expect(await app.choosePin('123456'), isTrue);
+    expect(app.ready, isTrue);
+    await app.syncNow();
+    expect(app.tasks, isNotEmpty, reason: 'a fresh file pulls the work back');
+  });
+
   testWidgets('the app opens the local copy with a PIN and shows the assigned work', (tester) async {
     final app = buildApp();
     await app.load();
     app.account = {'user_id': 7, 'name': 'Local Test Worker', 'email': 'w@example.local'};
-    await app.choosePin('1234');
+    await app.choosePin('123456');
     await app.syncNow();
 
     expect(app.ready, isTrue);
@@ -251,7 +371,7 @@ void main() {
     final app = buildApp();
     await app.load();
     app.account = {'user_id': 7, 'name': 'Local Test Worker', 'email': 'w@example.local'};
-    await app.choosePin('1234');
+    await app.choosePin('123456');
     await app.syncNow();
 
     server.online = false;
@@ -273,7 +393,7 @@ void main() {
     final app = buildApp();
     await app.load();
     app.account = {'user_id': 7, 'name': 'Local Test Worker', 'email': 'w@example.local'};
-    await app.choosePin('1234');
+    await app.choosePin('123456');
     await app.syncNow();
 
     server.online = false;
@@ -291,7 +411,7 @@ void main() {
     final app = buildApp();
     await app.load();
     app.account = {'user_id': 7, 'name': 'Local Test Worker', 'email': 'w@example.local'};
-    await app.choosePin('1234');
+    await app.choosePin('123456');
     await app.syncNow();
     server.online = false;
     await app.editTask(1, title: 'written with no line');
@@ -308,7 +428,7 @@ void main() {
     final app = buildApp();
     await app.load();
     app.account = {'user_id': 7, 'name': 'Local Test Worker', 'email': 'w@example.local'};
-    await app.choosePin('1234');
+    await app.choosePin('123456');
     await app.syncNow();
 
     server.online = false;
@@ -337,7 +457,7 @@ void main() {
     final app = buildApp();
     await app.load();
     app.account = {'user_id': 7, 'name': 'Local Test Worker', 'email': 'w@example.local'};
-    await app.choosePin('1234');
+    await app.choosePin('123456');
     await app.syncNow();
 
     server.online = false;

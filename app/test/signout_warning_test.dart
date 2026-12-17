@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/src/app_state.dart';
+import 'package:gempire_desktop/src/strings.dart';
 import 'package:gempire_desktop/src/screens/work_station.dart';
 import 'package:gempire_desktop/src/theme.dart';
 
@@ -43,7 +44,7 @@ void main() {
 
     await tester.tap(find.byType(PopupMenuButton<String>));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('تسجيل الخروج من هذا الجهاز').last);
+    await tester.tap(find.text(Ar.signOut).last);
     await tester.pumpAndSettle();
 
     expect(find.text('لسه فيه كتابة ما اتبعتتش'), findsOneWidget);

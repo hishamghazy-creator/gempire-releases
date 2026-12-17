@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
 import '../app_state.dart';
@@ -33,13 +34,19 @@ class _TaskCardScreenState extends State<TaskCardScreen> {
       builder: (context, _) {
         final task = widget.app.taskById(widget.task.taskId) ?? widget.task;
         final comments = widget.app.commentsFor(task.taskId);
+        final unsaved = widget.app.unsavedWrites.where((w) => w.entityId == '${task.taskId}').toList();
         return Scaffold(
           appBar: AppBar(
             title: Row(
               children: [
-                Text('${Ar.task} #${task.taskId}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                Text('${Ar.task} رقم ${task.taskId}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 const SizedBox(width: 12),
-                SyncBadge(task.syncState),
+                // The badge follows the newest write, not just the row: words
+                // this PC could not keep are not "synced" by any reading.
+                if (unsaved.isNotEmpty)
+                  const SyncBadge('rejected', label: Ar.notSavedHere)
+                else
+                  SyncBadge(task.syncState),
               ],
             ),
             actions: [
@@ -62,7 +69,7 @@ class _TaskCardScreenState extends State<TaskCardScreen> {
                     : const Icon(Icons.sync, size: 18),
               ),
               IconButton(
-                tooltip: 'Back',
+                tooltip: Ar.close,
                 onPressed: () => Navigator.of(context).maybePop(),
                 icon: const Icon(Icons.close, size: 19),
               ),
@@ -88,21 +95,9 @@ class _TaskCardScreenState extends State<TaskCardScreen> {
                   ),
                 ],
               ),
-              if (task.syncNote != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Text(arSyncNote(task.syncNote), style: const TextStyle(color: ErpTheme.red, fontSize: 12.5)),
-                ),
-              if (widget.app.queuedWritesFor(task.taskId).where((op) => op.entityType != 'task_comment').isNotEmpty) ...[
-                const SizedBox(height: 22),
-                const Text(Ar.queuedWrites,
-                    style: TextStyle(color: ErpTheme.dim, fontSize: 11.5, letterSpacing: 0.8)),
-                const SizedBox(height: 8),
-                for (final op in widget.app.queuedWritesFor(task.taskId).where((op) => op.entityType != 'task_comment'))
-                  _QueuedWrite(op: op),
-              ],
+              _WriteStates(app: widget.app, task: task, unsaved: unsaved),
               const SizedBox(height: 26),
-              const Text(Ar.comments, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5, letterSpacing: 0.8)),
+              const Text(Ar.comments, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
               const SizedBox(height: 8),
               for (final c in comments) _CommentRow(op: c),
               if (comments.isEmpty)
@@ -122,7 +117,7 @@ class _TaskCardScreenState extends State<TaskCardScreen> {
               ),
               const SizedBox(height: 10),
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: ElevatedButton(
                   onPressed: () {
                     final text = _comment.text.trim();
@@ -134,7 +129,7 @@ class _TaskCardScreenState extends State<TaskCardScreen> {
                 ),
               ),
               const SizedBox(height: 26),
-              const Text(Ar.files, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5, letterSpacing: 0.8)),
+              const Text(Ar.files, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
               const SizedBox(height: 8),
               _AttachControl(online: widget.app.online),
             ],
@@ -145,8 +140,11 @@ class _TaskCardScreenState extends State<TaskCardScreen> {
   }
 
   Future<void> _edit(BuildContext context) async {
-    final title = TextEditingController(text: widget.task.title ?? '');
-    final current = widget.task.status ?? 'Task';
+    // The freshest copy: the card may have been refreshed by a sync since the
+    // route opened, and editing stale text would overwrite what came back.
+    final fresh = widget.app.taskById(widget.task.taskId) ?? widget.task;
+    final title = TextEditingController(text: fresh.title ?? '');
+    final current = fresh.status ?? 'Task';
     final allowed = widget.app.allowedStatuses(current);
     var status = current;
     await showDialog<void>(
@@ -199,13 +197,15 @@ class _AttachControl extends StatelessWidget {
       return Row(
         children: [
           OutlinedButton.icon(
-            onPressed: () {},
+            onPressed: null,
             icon: const Icon(Icons.attach_file, size: 16),
             label: const Text(Ar.attach),
           ),
           const SizedBox(width: 10),
-          const Text(Ar.attachOnlineNote,
-              style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
+          const Expanded(
+            child: Text(Ar.attachNotReady,
+                style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
+          ),
         ],
       );
     }
@@ -250,7 +250,18 @@ class _CommentRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = (op.payload['body'] as Map?)?['text'] as String? ?? '';
+    final landed = op.state == 'applied' || op.state == 'duplicate';
     final refused = op.isRefused;
+    // A comment that has landed says so; one still waiting says that; one the
+    // server turned down keeps the person's words with the server's reason.
+    final label = landed
+        ? Ar.sent
+        : switch (op.state) {
+            'conflict' => Ar.conflict,
+            'rejected' => Ar.refused,
+            _ => Ar.waiting,
+          };
+    final reason = arSyncNote(op.lastError);
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(11),
@@ -266,12 +277,14 @@ class _CommentRow extends StatelessWidget {
           const SizedBox(height: 5),
           Row(
             children: [
-              SyncBadge(refused ? op.state : 'pending',
-                  label: refused ? Ar.refused : Ar.waiting),
+              SyncBadge(
+                refused ? op.state : (landed ? 'synced' : 'pending'),
+                label: label,
+              ),
               const SizedBox(width: 8),
               if (refused)
                 Expanded(
-                  child: Text(op.lastError ?? 'the server refused this comment',
+                  child: Text(reason.isEmpty ? Ar.commentRefusedFallback : reason,
                       style: const TextStyle(color: ErpTheme.red, fontSize: 11.5)),
                 ),
             ],
@@ -282,11 +295,246 @@ class _CommentRow extends StatelessWidget {
   }
 }
 
-/// One of the person's own writes that the server has not accepted yet, with
-/// what it is and where it stands. It is here so the card tells the truth
-/// about what has actually landed.
-class _QueuedWrite extends StatelessWidget {
-  const _QueuedWrite({required this.op});
+/// What has actually happened to this person's words on this task.
+///
+/// Three states, said apart and never merged into one another:
+///   * this machine could not keep them (they are in memory only),
+///   * the server refused them (they are still theirs to keep or drop),
+///   * they are saved here and waiting for a line.
+/// A state that reads as another one of these is the bug this card exists to
+/// not have.
+class _WriteStates extends StatelessWidget {
+  const _WriteStates({required this.app, required this.task, required this.unsaved});
+  final AppState app;
+  final TaskRow task;
+  final List<UnsavedWrite> unsaved;
+
+  @override
+  Widget build(BuildContext context) {
+    final refused = app.refusedWritesFor(task.taskId);
+    final waiting = app
+        .queuedWritesFor(task.taskId)
+        .where((op) => op.isQueued && op.entityType != 'task_comment')
+        .toList();
+    // A row that carries a state no write explains still says it. Nothing
+    // that happened to the work is allowed to be invisible.
+    final noteOnly = refused.isEmpty &&
+        unsaved.isEmpty &&
+        waiting.isEmpty &&
+        (task.syncState == 'conflict' || task.syncState == 'rejected') &&
+        (task.syncNote ?? '').isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (unsaved.isNotEmpty) _UnsavedBlock(app: app, writes: unsaved),
+        if (refused.isNotEmpty) _RefusedBlock(app: app, task: task, writes: refused),
+        if (waiting.isNotEmpty) _WaitingBlock(ops: waiting),
+        if (noteOnly)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Text(arSyncNote(task.syncNote), style: const TextStyle(color: ErpTheme.red, fontSize: 12.5)),
+          ),
+      ],
+    );
+  }
+}
+
+/// The frame the three states share, so they read as three answers to the same
+/// question rather than three unrelated pieces of furniture.
+class _StateBox extends StatelessWidget {
+  const _StateBox({required this.title, required this.color, required this.children});
+  final String title;
+  final Color color;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(top: 18),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 13),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.06),
+          border: Border.all(color: color.withValues(alpha: 0.5)),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            ...children,
+          ],
+        ),
+      );
+}
+
+/// State one: this PC could not keep the words. They are in memory for this
+/// run only, so the card says both things at once - not saved, and not going
+/// to survive closing the program - and offers to try again or to copy them
+/// out.
+class _UnsavedBlock extends StatelessWidget {
+  const _UnsavedBlock({required this.app, required this.writes});
+  final AppState app;
+  final List<UnsavedWrite> writes;
+
+  @override
+  Widget build(BuildContext context) {
+    return _StateBox(
+      title: Ar.unsavedTitle,
+      color: ErpTheme.red,
+      children: [
+        for (final write in writes) ...[
+          Text(_words(write), style: const TextStyle(fontSize: 13)),
+          const SizedBox(height: 4),
+          Text(
+            '${Ar.unsavedBody} ${arUnsavedReason(code: write.code, message: write.message)}',
+            style: const TextStyle(color: ErpTheme.red, fontSize: 12, height: 1.5),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ElevatedButton(onPressed: () => _retry(context, write), child: const Text(Ar.tryAgain)),
+              OutlinedButton(onPressed: () => _copy(context, write), child: const Text(Ar.copyOut)),
+              TextButton(onPressed: () => _dismiss(context, write), child: const Text(Ar.dismissUnsaved)),
+            ],
+          ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+
+  /// Exactly what the person typed, field names and all.
+  String _words(UnsavedWrite write) {
+    if (write.entityType == 'task_comment') return '${write.changes['text'] ?? ''}';
+    return write.changes.entries.map((e) => '${arFieldName(e.key)}: ${e.value}').join(' · ');
+  }
+
+  /// The engine's own retry: it re-queues with the operation id the words
+  /// already carry, so a later send is not answered as a duplicate.
+  void _retry(BuildContext context, UnsavedWrite write) {
+    final queued = app.retryUnsaved(write.id);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(queued ? Ar.waitingTitle : Ar.stillCannotSave)),
+    );
+  }
+
+  /// Clears a write that will never be sent, once the person has copied it out
+  /// or decided against it. Behind a confirm: nothing here can be undone.
+  Future<void> _dismiss(BuildContext context, UnsavedWrite write) async {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: ErpTheme.card,
+        title: const Text(Ar.dismissUnsavedTitle, style: TextStyle(fontSize: 15)),
+        content: const Text(Ar.dismissUnsavedBody, style: TextStyle(fontSize: 13, height: 1.6)),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text(Ar.stay)),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text(Ar.dismissUnsavedConfirm)),
+        ],
+      ),
+    );
+    if (go == true) app.discardUnsaved(write.id);
+  }
+
+  Future<void> _copy(BuildContext context, UnsavedWrite write) async {
+    await Clipboard.setData(ClipboardData(text: _words(write)));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(Ar.copiedOut)));
+  }
+}
+
+/// State two: the server refused the words. They are still the person's, so
+/// they stay on the card with the server's reason, and the two ways out are
+/// offered - send again as a new operation, or take the server's copy.
+class _RefusedBlock extends StatelessWidget {
+  const _RefusedBlock({required this.app, required this.task, required this.writes});
+  final AppState app;
+  final TaskRow task;
+  final List<OutboxOp> writes;
+
+  @override
+  Widget build(BuildContext context) {
+    // "Try again" only where the task is still theirs: once it is gone there
+    // is nothing to send back, and offering it would be a button that lies.
+    final theirs = app.tasks.any((t) => t.taskId == task.taskId);
+    return _StateBox(
+      title: Ar.refusedTitle,
+      color: ErpTheme.red,
+      children: [
+        for (final op in writes) ...[
+          Text(_ownWords(op), style: const TextStyle(fontSize: 13)),
+          const SizedBox(height: 4),
+          Text(_reason(op), style: const TextStyle(color: ErpTheme.red, fontSize: 12, height: 1.5)),
+          const SizedBox(height: 10),
+        ],
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (theirs)
+              ElevatedButton(onPressed: () => _retry(context), child: const Text(Ar.tryAgain)),
+            OutlinedButton(onPressed: () => _takeServer(context), child: const Text(Ar.takeServerValue)),
+          ],
+        ),
+        if (!theirs) ...[
+          const SizedBox(height: 6),
+          const Text(Ar.retryNotOffered, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
+        ],
+      ],
+    );
+  }
+
+  String _ownWords(OutboxOp op) {
+    final own = op.ownChanges;
+    if (own.isEmpty) return Ar.yourText;
+    return own.entries.map((e) => '${arFieldName(e.key)}: ${e.value}').join(' · ');
+  }
+
+  /// The server's reason, in Arabic from its stable code. The raw JSON the
+  /// engine stores is never shown to a person.
+  String _reason(OutboxOp op) {
+    final said = arSyncNote(op.lastError);
+    return said.isEmpty ? Ar.refusedNoReason : said;
+  }
+
+  /// The engine's retry, not a re-queue of the same text: a new operation with
+  /// a new id and fresh base values, or the server would answer `duplicate`
+  /// and the words would never run while the card said they were waiting.
+  void _retry(BuildContext context) {
+    final operationId = app.retryRefused(task.taskId);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(operationId == null ? Ar.retryNothing : Ar.retrySent)),
+    );
+  }
+
+  void _takeServer(BuildContext context) {
+    app.takeServerValue(task.taskId);
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(Ar.tookServerValue)));
+  }
+}
+
+/// State three: saved here, waiting for a line. Nothing to do but wait, so the
+/// box says that and lists what is waiting.
+class _WaitingBlock extends StatelessWidget {
+  const _WaitingBlock({required this.ops});
+  final List<OutboxOp> ops;
+
+  @override
+  Widget build(BuildContext context) => _StateBox(
+        title: Ar.waitingTitle,
+        color: ErpTheme.amber,
+        children: [
+          const Text(Ar.waitingBody, style: TextStyle(color: ErpTheme.dim, fontSize: 12)),
+          const SizedBox(height: 8),
+          for (final op in ops) _WaitingRow(op: op),
+        ],
+      );
+}
+
+class _WaitingRow extends StatelessWidget {
+  const _WaitingRow({required this.op});
   final OutboxOp op;
 
   @override
@@ -294,18 +542,16 @@ class _QueuedWrite extends StatelessWidget {
     final what = op.entityType == 'task_comment' ? Ar.queuedWriteComment : Ar.queuedWriteTask;
     final detail = op.entityType == 'task_comment'
         ? ((op.payload['body'] as Map?)?['text'] as String? ?? '')
-        : ((op.payload['changes'] as Map?) ?? const {}).entries.map((e) => '${arFieldName(e.key)}: ${e.value}').join(' · ');
-    final label = switch (op.state) {
-      'conflict' => Ar.conflict,
-      'rejected' => Ar.refused,
-      _ => Ar.waiting,
-    };
+        : ((op.payload['changes'] as Map?) ?? const {})
+            .entries
+            .map((e) => '${arFieldName(e.key)}: ${e.value}')
+            .join(' · ');
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: ErpTheme.card,
-        border: Border.all(color: op.isRefused ? ErpTheme.red.withValues(alpha: 0.45) : ErpTheme.line),
+        border: Border.all(color: ErpTheme.line),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -313,8 +559,6 @@ class _QueuedWrite extends StatelessWidget {
           Text(what, style: const TextStyle(fontSize: 12.5)),
           const SizedBox(width: 10),
           Expanded(child: Text(detail, style: const TextStyle(color: ErpTheme.dim, fontSize: 12))),
-          const SizedBox(width: 10),
-          SyncBadge(op.isRefused ? op.state : 'pending', label: label),
         ],
       ),
     );

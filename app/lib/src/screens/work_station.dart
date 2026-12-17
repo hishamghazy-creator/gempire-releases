@@ -4,6 +4,7 @@ import 'package:gempire_sync/gempire_sync.dart';
 import '../app_state.dart';
 import '../strings.dart';
 import '../theme.dart';
+import '../widgets/status_banner.dart';
 import '../widgets/task_editor.dart';
 
 class WorkStationScreen extends StatelessWidget {
@@ -65,7 +66,7 @@ class WorkStationScreen extends StatelessWidget {
               ),
               PopupMenuButton<String>(
                 onSelected: (value) {
-                  if (value == 'signout') _signOut(context);
+                  if (value == 'signout') _signOut(context, app);
                 },
                 itemBuilder: (_) => const [PopupMenuItem(value: 'signout', child: Text(Ar.signOut))],
               ),
@@ -77,7 +78,7 @@ class WorkStationScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(22, 14, 22, 28),
               children: [
                 if (app.error != null)
-                  _Banner(text: app.error!, color: ErpTheme.red),
+                  StatusBanner(text: arAppMessage(app.error)),
                 if (app.tasks.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 40),
@@ -88,15 +89,15 @@ class WorkStationScreen extends StatelessWidget {
                 for (final group in _grouped(app.tasks)) ...[
                   Padding(
                     padding: const EdgeInsets.only(top: 8, bottom: 8),
-                    child: Text(group.key.toUpperCase(),
-                        style: const TextStyle(color: ErpTheme.dim, fontSize: 11.5, letterSpacing: 0.8)),
+                    child: Text(group.key,
+                        style: const TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
                   ),
                   for (final task in group.value) _TaskTile(app: app, task: task),
                 ],
                 if (app.refused.isNotEmpty) ...[
                   const SizedBox(height: 26),
                   const Text(Ar.notSavedNoLongerYours,
-                      style: TextStyle(color: ErpTheme.red, fontSize: 12, letterSpacing: 0.8, fontWeight: FontWeight.w600)),
+                      style: TextStyle(color: ErpTheme.red, fontSize: 12, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
                   for (final row in app.refused) _RefusedTile(row: row),
                 ],
@@ -153,22 +154,6 @@ class _Pill extends StatelessWidget {
       );
 }
 
-class _Banner extends StatelessWidget {
-  const _Banner({required this.text, required this.color});
-  final String text;
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          border: Border.all(color: color.withValues(alpha: 0.5)),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(text, style: TextStyle(color: color, fontSize: 12.5)),
-      );
-}
-
 class _TaskTile extends StatelessWidget {
   const _TaskTile({required this.app, required this.task});
   final AppState app;
@@ -211,15 +196,19 @@ class _TaskTile extends StatelessWidget {
           ),
           if ((task.dueDate ?? '').isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(right: 10),
+              padding: const EdgeInsetsDirectional.only(start: 10),
               child: Text('${Ar.due} ${arDate(task.dueDate)}', style: const TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
             ),
           const SizedBox(width: 12),
           Text(arStatus(task.status), style: const TextStyle(color: ErpTheme.text, fontSize: 12.5)),
           const SizedBox(width: 12),
-          SyncBadge(task.syncState),
+          // Words this PC could not keep are not "synced" by any reading.
+          if (app.unsavedWrites.any((w) => w.entityId == '${task.taskId}'))
+            const SyncBadge('rejected', label: Ar.notSavedHere)
+          else
+            SyncBadge(task.syncState),
           IconButton(
-            tooltip: 'Edit',
+            tooltip: Ar.edit,
             onPressed: () => showTaskEditor(context, app, task),
             icon: const Icon(Icons.edit_outlined, size: 17, color: ErpTheme.dim),
           ),
@@ -232,8 +221,7 @@ class _TaskTile extends StatelessWidget {
 
 /// Signing out on a shared PC keeps the queue, so the person is told that
 /// rather than discovering it. The outbox is theirs; it is not thrown away.
-Future<void> _signOut(BuildContext context) async {
-  final app = context.findAncestorWidgetOfExactType<WorkStationScreen>()!.app;
+Future<void> _signOut(BuildContext context, AppState app) async {
   if (app.queued == 0) {
     await app.signOut();
     return;

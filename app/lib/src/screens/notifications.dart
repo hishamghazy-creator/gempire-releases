@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:gempire_sync/gempire_sync.dart';
+
 import '../app_state.dart';
 import '../strings.dart';
 import '../theme.dart';
@@ -67,13 +69,13 @@ class NotificationsScreen extends StatelessWidget {
 class _NotificationTile extends StatelessWidget {
   const _NotificationTile({required this.app, required this.row});
   final AppState app;
-  final dynamic row;
+  final NotificationRow row;
 
   @override
   Widget build(BuildContext context) {
-    final taskTitle = row.relatedTaskId == null ? null : app.taskById(row.relatedTaskId as int)?.title;
-    final when = arDate(row.createdAt as String?);
-    final unread = row.unread as bool;
+    final taskTitle = row.relatedTaskId == null ? null : app.taskById(row.relatedTaskId!)?.title;
+    final when = arDate(row.createdAt);
+    final unread = row.unread;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
@@ -99,7 +101,7 @@ class _NotificationTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(arTrigger(row.triggerType as String),
+                Text(arTrigger(row.triggerType),
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
@@ -116,7 +118,7 @@ class _NotificationTile extends StatelessWidget {
           if (unread) ...[
             const SizedBox(width: 10),
             TextButton(
-              onPressed: () => app.markNotificationRead(row.notificationId as int),
+              onPressed: () => app.markNotificationRead(row.notificationId),
               child: const Text(Ar.markRead),
             ),
           ],
