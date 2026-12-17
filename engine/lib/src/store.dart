@@ -24,6 +24,7 @@ import 'dart:io';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'models.dart';
+import 'posts.dart';
 
 class TaskRow {
   TaskRow({
@@ -1431,6 +1432,34 @@ class LocalStore {
         ? a.number.compareTo(b.number)
         : a.workflowId.compareTo(b.workflowId));
     return stages;
+  }
+
+  /// The posts this person can see, newest first by id, from the mirror.
+  ///
+  /// A post is the board's card; a task is one person's piece of work inside
+  /// one of its stages. The row is read through [PostRow] so the column comes
+  /// from `current_stage_instance_id` and nowhere else.
+  List<PostRow> posts() {
+    final rows = _db.select(
+      "SELECT data FROM entity WHERE entity_type = 'workflow' AND hidden = 0 AND data IS NOT NULL",
+    );
+    final posts = <PostRow>[];
+    for (final row in rows) {
+      final raw = row['data'];
+      if (raw is! String || raw.isEmpty) continue;
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is! Map<String, dynamic>) continue;
+        final post = PostRow.fromEntity(decoded);
+        if (post != null) posts.add(post);
+      } on FormatException {
+        // A row a broken build could not encode is not a reason to fail the
+        // board: the next sync replaces it.
+        continue;
+      }
+    }
+    posts.sort((a, b) => b.postId.compareTo(a.postId));
+    return posts;
   }
 
   /// Sign-out on a shared PC: the mirror goes, the outbox stays (it is this
