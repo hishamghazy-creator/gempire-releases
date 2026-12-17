@@ -39,8 +39,15 @@ jobs:
 
       # The engine loads SQLite through the system library on Linux; the app
       # bundle ships its own copy on Windows.
-      - name: System SQLite
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq libsqlite3-0 libsqlite3-dev
+      #
+      # The Arabic face is here for the same reason: the golden tests load
+      # Noto Kufi Arabic from the system font directory, so a runner without it
+      # fails pictures that are perfectly correct.
+      - name: System SQLite and the Arabic face the goldens use
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libsqlite3-0 libsqlite3-dev fonts-noto-core
+          ls -la /usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf
 
       - name: "Engine: dependencies and tests"
         working-directory: engine
