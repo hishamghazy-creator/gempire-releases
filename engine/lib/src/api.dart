@@ -33,6 +33,7 @@
 ///   memory.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -169,6 +170,10 @@ class HttpApiTransport implements ApiTransport {
             .timeout(timeout);
       }
       return _interpret(response);
+    } on TimeoutException {
+      return const ApiResult.offline(message: 'The request timed out.');
+    } on http.ClientException catch (e) {
+      return ApiResult.offline(message: e.message);
     } on SocketException catch (e) {
       return ApiResult.offline(message: e.message);
     } on HttpException catch (e) {
@@ -178,6 +183,8 @@ class HttpApiTransport implements ApiTransport {
       return ApiResult.failed(502, message: 'The server sent something that is not JSON: ${e.message}');
     }
   }
+
+  void close() => _client.close();
 
   ApiResult _interpret(http.Response response) {
     final status = response.statusCode;

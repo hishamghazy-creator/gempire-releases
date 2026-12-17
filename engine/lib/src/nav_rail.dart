@@ -215,6 +215,47 @@ class NavRail {
     return fromRows(rows);
   }
 
+  /// Accept a current permission response atomically. A wrong-shaped reply
+  /// must not overwrite a working cache with partial data or guessed labels.
+  static NavRail? tryFromCurrentJson(Object? value) {
+    final raw = value is List ? value : (value is Map ? value['rows'] : null);
+    if (raw is! List) return null;
+    final ids = <String>{};
+    final slots = <(String, int)>{};
+    final groups = <String, (int, String, String, String)>{};
+    final orders = <int, String>{};
+    final rows = <NavRow>[];
+    final token = RegExp(r'^[a-z0-9][a-z0-9_.-]{0,95}$');
+    final path = RegExp(r'^/(?:[a-z0-9][a-z0-9_-]*(?:/[a-z0-9][a-z0-9_-]*)*)?$');
+    for (final item in raw) {
+      if (item is! Map) return null;
+      for (final key in ['link_id', 'group_code', 'icon', 'group_icon']) {
+        final field = item[key];
+        if (field is! String || !token.hasMatch(field)) return null;
+      }
+      for (final key in ['label_ar', 'label_en', 'group_label_ar', 'group_label_en']) {
+        final field = item[key];
+        if (field is! String || field.trim().isEmpty || field.length > 180) return null;
+      }
+      final route = item['route'];
+      final scoped = item['permission_scoped'];
+      final codes = item['section_codes'];
+      if (route is! String || !path.hasMatch(route) || scoped is! bool ||
+          codes is! List || codes.any((code) => code is! String || !token.hasMatch(code))) return null;
+      final row = NavRow.fromJson(item)!;
+      if (item['order'] is! int || item['group_order'] is! int ||
+          row.order < 1 || row.groupOrder < 1 || !ids.add(row.linkId) ||
+          !slots.add((row.groupCode, row.order))) return null;
+      final group = (row.groupOrder, row.groupLabelAr, row.groupLabelEn, row.groupIcon);
+      if (groups.putIfAbsent(row.groupCode, () => group) != group ||
+          orders.putIfAbsent(row.groupOrder, () => row.groupCode) != row.groupCode) return null;
+      rows.add(row);
+    }
+    rows.sort((a, b) => a.groupOrder != b.groupOrder
+        ? a.groupOrder.compareTo(b.groupOrder) : a.order.compareTo(b.order));
+    return fromRows(rows);
+  }
+
   /// The whole rail as JSON, for the local copy.
   String encode() {
     final rows = <NavRow>[

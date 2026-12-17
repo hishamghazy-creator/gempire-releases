@@ -8,15 +8,20 @@ import 'package:path_provider/path_provider.dart';
 
 import 'data_location.dart';
 import 'idle_lock.dart';
+import 'page_api.dart';
 import 'reconcile.dart';
 
 import 'secure_store.dart';
+import 'shell/web_version.dart';
 import 'strings.dart';
 import 'updater.dart';
+
+enum UpdatePhase { idle, downloading, verifying, handingOff }
 
 typedef StoreOpener = Future<LocalStore> Function(int userId, String? key);
 typedef AccountPathFor = Future<String> Function(int userId);
 typedef TransportFactory = SyncTransport Function(String baseUrl, String? token);
+typedef PageTransportFactory = ApiTransport Function(String baseUrl, String token);
 
 /// Owns the engine and everything the screens show. One account at a time:
 /// signing in as someone else opens that person's own database file.
@@ -25,12 +30,14 @@ class AppState extends ChangeNotifier {
     SecureStore? secure,
     StoreOpener? storeOpener,
     TransportFactory? transportFactory,
+    PageTransportFactory? pageTransportFactory,
     AccountPathFor? accountPathFor,
     String defaultServer = 'https://gempire-api.fastapicloud.dev',
   })  : secure = secure ?? SecureStore(),
         _openStore = storeOpener ?? _defaultStoreOpener,
         _accountPathFor = accountPathFor ?? _defaultAccountPath,
         _makeTransport = transportFactory ?? _defaultTransport,
+        _makePageTransport = pageTransportFactory ?? _defaultPageTransport,
         server = defaultServer;
 
   final SecureStore secure;
@@ -42,11 +49,17 @@ class AppState extends ChangeNotifier {
   /// what failed, which is the only time the recovery runs.
   final AccountPathFor _accountPathFor;
   final TransportFactory _makeTransport;
+  final PageTransportFactory _makePageTransport;
 
   String server;
   Map<String, dynamic>? account;
   LocalStore? _store;
   SyncEngine? _engine;
+  ApiTransport? _pageTransport;
+  PageApi? pageApi;
+  LocalStore? _navRefreshStore;
+  Future<void>? _navRefresh;
+  bool get navLoading => _navRefreshStore != null && navRail.isEmpty;
   Timer? _timer;
   Timer? _idleTimer;
 
@@ -61,6 +74,7 @@ class AppState extends ChangeNotifier {
   /// endpoint, so a menu item cannot exist on one and not another - but only if
   /// each of them reads the server's copy rather than keeping a list.
   NavRail navRail = NavRail.empty;
+  String? webRailVersion;
 
   /// Which stages carry the two publish transitions, by position in the
   /// workspace's stage template. Empty means nothing lifts and every move is
@@ -107,7 +121,11 @@ class AppState extends ChangeNotifier {
   /// Why the last install attempt did not happen, in one Arabic sentence.
   String? updateError;
 
-  bool updateInstalling = false;
+  UpdatePhase updatePhase = UpdatePhase.idle;
+  bool get updateInstalling => updatePhase != UpdatePhase.idle;
+  bool updateChecking = false;
+  UpdateCancellation? _updateCancellation;
+  UpdateDecision? rolledBackUpdate;
   DateTime? lastUpdateCheck;
 
   /// The updater itself. Created by main() with the build's own version, and
@@ -170,6 +188,9 @@ class AppState extends ChangeNotifier {
   static SyncTransport _defaultTransport(String baseUrl, String? token) =>
       HttpSyncTransport(baseUrl: baseUrl, sessionToken: token);
 
+  static ApiTransport _defaultPageTransport(String base, String token) =>
+      HttpApiTransport(baseUrl: base, sessionToken: token);
+
   Future<void> load() async {
     account = await secure.account;
     final signedInId = account?['user_id'];
@@ -230,8 +251,17 @@ class AppState extends ChangeNotifier {
     final token = await secure.token;
     _engine = SyncEngine(store: store, transport: _makeTransport(server, token));
     locked = false;
+    if (token != null) {
+      final base = server;
+      final transport = _makePageTransport(base, token);
+      _pageTransport = transport;
+      pageApi = PageApi(app: this, transport: transport,
+          isCurrent: () => _isNavScope(store, userId, base));
+    }
     _refreshFromStore();
     _readCachedNavigation();
+    // This lightweight permission read is independent of the data sync.
+    unawaited(refreshNavigation());
     // If this run moved the database out of the old folder, say what actually
     // came across - after it is open, counted, not before. One line in
     // %LOCALAPPDATA%\G-Empire\ERP\migration.log, so a missing row is visible
@@ -281,6 +311,7 @@ class AppState extends ChangeNotifier {
   /// and the decrypted pages from this process; the file, the queue and the
   /// account stay untouched, so the next PIN opens exactly what was there.
   void lockNow() {
+    _clearNavigationScope();
     _timer?.cancel();
     _idleTimer?.cancel();
     _timer = null;
@@ -550,6 +581,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> syncNow() async {
     final engine = _engine;
+    final store = _store;
     if (engine == null || busy) return;
     busy = true;
     error = null;
@@ -566,8 +598,9 @@ class AppState extends ChangeNotifier {
       }
     } on SyncAuthException {
       // The session is dead, so the file must not stay open behind the gate.
-      lockNow();
-      error = 'Your session expired. Sign in again; nothing queued was lost.';
+      if (store != null && identical(_engine, engine) && identical(_store, store)) {
+        await _expireNavigationSession(store, _navigationCacheKey(server));
+      }
     } catch (e) {
       error = '$e';
     } finally {
@@ -577,16 +610,64 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// The rail and the stage template as they were last seen on this PC.
-  void _readCachedNavigation() {
-    navRail = NavRail.decode(_store?.meta('nav_rail'));
-    // The cached template carries the roles, so the publish steps are rebuilt
-    // from it on every open rather than only when a fetch succeeds.
-    publishSteps = publishStepsFromRoles(
-      stageTemplateFrom(_cachedTemplate()),
-    );
+  static String? _navigationCacheKey(String base) {
+    final uri = Uri.tryParse(base);
+    if (uri == null || uri.host.isEmpty || (uri.scheme != 'https' && uri.scheme != 'http')) return null;
+    return 'nav_rail_v3:${uri.origin}';
   }
 
+  bool _isNavScope(LocalStore store, int userId, String base) =>
+      !locked && identical(_store, store) && account?['user_id'] == userId && server == base;
+
+  void _clearNavigationScope() {
+    navRail = NavRail.empty;
+    webRailVersion = null;
+    _navRefreshStore = null;
+    _navRefresh = null;
+    pageApi = null;
+    final transport = _pageTransport;
+    _pageTransport = null;
+    if (transport is HttpApiTransport) transport.close();
+  }
+
+  Future<void> _expireNavigationSession(LocalStore store, String? key) async {
+    if (!identical(_store, store)) return;
+    try {
+      if (key != null) store.setMeta(key, '');
+      store.setMeta('nav_rail', ''); // obsolete unscoped cache is never read
+    } finally {
+      busy = true;
+      lockNow();
+      try {
+        await secure.setToken(null);
+        await secure.setAccount(null);
+      } finally {
+        account = null;
+        error = 'Your session expired. Sign in again; nothing queued was lost.';
+        busy = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// The rail and the stage template as they were last seen on this PC.
+  void _readCachedNavigation() {
+    final key = _navigationCacheKey(server);
+    final cached = key == null ? null : _store?.meta(key);
+    if (cached != null && cached.isNotEmpty) {
+      try {
+        navRail = NavRail.tryFromCurrentJson(jsonDecode(cached)) ?? NavRail.empty;
+      } on FormatException {
+        navRail = NavRail.empty;
+      }
+    } else {
+      navRail = NavRail.empty;
+    }
+    webRailVersion = parseWebVersion({'version': _store?.meta('web_rail_release')});
+    // The cached template carries the roles, so the publish steps are rebuilt
+    // from it on every open rather than only when a fetch succeeds.
+    publishSteps = publishStepsFromRoles(stageTemplateFrom(_cachedTemplate()));
+  }
 
   /// The cached stage template as the endpoint sent it, decoded, or null when
   /// there is no cache. Kept separate so the read path and the fetch path parse
@@ -601,31 +682,69 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<void> refreshWebRailVersion() async {
+    final store = _store;
+    final user = account?['user_id'];
+    final base = server;
+    if (store == null || user is! int || !_isNavScope(store, user, base)) return;
+    final version = await fetchWebVersion();
+    if (version == null || !_isNavScope(store, user, base)) return;
+    webRailVersion = version;
+    try { store.setMeta('web_rail_release', version); } on Object {
+      // The public label can still be displayed if the offline copy is unavailable.
+    }
+    notifyListeners();
+  }
+
   /// Fetches the rail for this person and the workspace's stage template, and
   /// keeps both in the local file. Never throws: a rail that cannot be fetched
   /// leaves the last one in place, which is the whole point of keeping it.
-  Future<void> refreshNavigation() async {
+  Future<void> refreshNavigation() {
     final base = server;
-    final token = await secure.token;
-    if (base == null || base.isEmpty || token == null) return;
-    final api = HttpApiTransport(baseUrl: base, sessionToken: token);
+    final userId = account?['user_id'];
+    final store = _store;
+    final api = pageApi;
+    final key = _navigationCacheKey(base);
+    if (store == null || api == null || key == null || userId is! int ||
+        !_isNavScope(store, userId, base)) return Future.value();
+    if (identical(_navRefreshStore, store) && _navRefresh != null) return _navRefresh!;
+    _navRefreshStore = store;
+    final current = _refreshNavigationForScope(base, userId, store, api, key);
+    _navRefresh = current;
+    return current;
+  }
+
+  Future<void> _refreshNavigationForScope(String base, int userId, LocalStore store, PageApi api, String key) async {
     try {
-      final nav = await api.send(const ApiRequest.get('/internal/workspace/nav'));
+      final nav = await api.get('/internal/workspace/nav');
+      if (!_isNavScope(store, userId, base)) return;
+      if (nav.kind == ApiResultKind.unauthorized) {
+        await _expireNavigationSession(store, key);
+        return;
+      }
       if (nav.ok) {
-        final rail = NavRail.fromJson(nav.json);
-        if (!rail.isEmpty) {
+        final rail = NavRail.tryFromCurrentJson(nav.json);
+        if (rail != null) {
+          store.setMeta(key, rail.encode());
           navRail = rail;
-          _store?.setMeta('nav_rail', rail.encode());
+          notifyListeners();
         }
       }
-      final template = await api.send(const ApiRequest.get('/production-board/template'));
+      final template = await api.get('/production-board/template');
+      if (!_isNavScope(store, userId, base)) return;
       if (template.ok && template.json is List) {
-        _store?.setMeta('stage_template', jsonEncode(template.json));
+        store.setMeta('stage_template', jsonEncode(template.json));
         publishSteps = publishStepsFromRoles(stageTemplateFrom(template.json));
+        notifyListeners();
       }
-      notifyListeners();
     } on Object {
       // Offline, or a server that does not answer: keep what is cached.
+    } finally {
+      if (identical(_navRefreshStore, store)) {
+        _navRefreshStore = null;
+        _navRefresh = null;
+        notifyListeners();
+      }
     }
   }
 
@@ -727,6 +846,7 @@ class AppState extends ChangeNotifier {
   /// the record would destroy the person's unsent work. A full wipe is
   /// `SecureStore.forgetEverything`, which is a separate, explicit action.
   Future<void> signOut() async {
+    _clearNavigationScope();
     _timer?.cancel();
     _idleTimer?.cancel();
     _store?.wipeMirrorKeepOutbox();
@@ -759,6 +879,7 @@ class AppState extends ChangeNotifier {
   /// the server address are kept: this is a fresh copy on this PC, not a
   /// sign-out.
   Future<void> startFreshOnThisPc() async {
+    _clearNavigationScope();
     final store = _store;
     _timer?.cancel();
     store?.close();
@@ -825,57 +946,74 @@ class AppState extends ChangeNotifier {
   /// Looks at the channel and decides. Windows only, never throws, and never
   /// interrupts what the person is doing: a failed check leaves no trace.
   Future<void> checkForUpdates() async {
-    if (!updatesEnabled || updateInstalling) return;
     final updater = this.updater;
-    if (updater == null) return;
-    final decision = await updater.check();
-    lastUpdateCheck = DateTime.now();
-    if (decision.verdict == UpdateVerdict.unreadable) {
-      // A broken or unreachable manifest is not worth a word on screen.
-      notifyListeners();
-      return;
-    }
-    update = decision.offersAnUpdate ? decision : null;
+    if (!updatesEnabled || updater == null || updateInstalling || updateChecking) return;
+    updateChecking = true;
     notifyListeners();
+    try {
+      final decision = await updater.check();
+      lastUpdateCheck = DateTime.now();
+      // A failed automatic check is silent and does not discard a prior offer.
+      if (decision.verdict == UpdateVerdict.unreadable || updateInstalling) return;
+      update = decision.offersAnUpdate ? decision : null;
+      rolledBackUpdate = decision.canOverrideRollback ? decision : null;
+    } finally {
+      updateChecking = false;
+      notifyListeners();
+    }
   }
 
-  /// Downloads the package the check found, verifies it, and hands it to the
-  /// updater. Nothing is installed unless the person pressed the button that
-  /// called this.
-  Future<void> takeUpdate() async {
-    final decision = update;
+  /// Never called from a check. A manual override installs exactly the skipped
+  /// build displayed at the moment of the press, after normal verification.
+  Future<void> takeUpdate({bool overrideRollback = false, UpdateManifest? shown}) async {
+    final decision = overrideRollback ? rolledBackUpdate : update;
     final updater = this.updater;
-    if (decision == null || updater == null || updateInstalling) return;
-    final manifest = decision.manifest;
-    if (manifest == null) return;
+    final manifest = decision?.manifest;
+    if (manifest == null || updater == null || updateInstalling ||
+        (shown != null && !identical(shown, manifest))) {
+      return;
+    }
 
-    updateInstalling = true;
+    final cancellation = UpdateCancellation();
+    _updateCancellation = cancellation;
+    updatePhase = UpdatePhase.downloading;
     updateProgress = 0;
     updateError = null;
     notifyListeners();
     try {
-      final package = await updater.download(manifest, onProgress: (received, total) {
-        updateProgress = total > 0 ? (received / total).clamp(0, 1) : null;
-        notifyListeners();
-      });
-      updateProgress = 1;
+      final package = await updater.download(manifest, cancellation: cancellation,
+          onProgress: (received, total) {
+            updateProgress = total > 0 ? (received / total).clamp(0.0, 1.0).toDouble() : null;
+            notifyListeners();
+          }, onVerifying: () {
+            updatePhase = UpdatePhase.verifying;
+            updateProgress = null;
+            notifyListeners();
+          });
+      cancellation.check();
+      updatePhase = UpdatePhase.handingOff;
+      updateProgress = null;
       notifyListeners();
       await updater.install(package, manifest);
-      notice = Ar.updateInstalling;
-      notifyListeners();
-      // The updater waits for this process to end before it runs the setup, so
-      // the app has to go. Long enough for the sentence to be read.
       await Future<void>.delayed(const Duration(milliseconds: 1200));
       (exitApp ?? exit)(0);
+    } on UpdateCancelled {
+      // Cancellation never runs the installer or changes the person's data.
     } on UpdateVerificationException {
       updateError = Ar.updateHashMismatch;
     } catch (_) {
-      updateError = Ar.updateFailed;
+      updateError = updatePhase == UpdatePhase.handingOff
+          ? Ar.updateHandoffFailed : Ar.updateFailed;
     } finally {
-      updateInstalling = false;
+      _updateCancellation = null;
+      updatePhase = UpdatePhase.idle;
       updateProgress = null;
       notifyListeners();
     }
+  }
+
+  void cancelUpdateDownload() {
+    if (updatePhase == UpdatePhase.downloading) _updateCancellation?.cancel();
   }
 
   /// The person said "later". The offer goes away until the next check, and the
@@ -916,9 +1054,11 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _clearNavigationScope();
     _timer?.cancel();
     _idleTimer?.cancel();
     _store?.close();
+    _store = null;
     super.dispose();
   }
 }

@@ -157,6 +157,7 @@ class _FileBlockedPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tooNew = failure is SchemaTooNewException ? failure as SchemaTooNewException : null;
+    final offered = (app.update ?? app.rolledBackUpdate)?.manifest;
     final mismatch = failure is SchemaMismatchException ? failure as SchemaMismatchException : null;
     // The PIN was accepted and this file is not the one it opens. By
     // construction a wrong PIN never gets this far, and the file cannot say
@@ -190,6 +191,11 @@ class _FileBlockedPanel extends StatelessWidget {
             style: const TextStyle(color: ErpTheme.green, fontSize: 13, height: 1.6)),
         const SizedBox(height: 16),
         if (tooNew != null) ...[
+          if (offered != null) ...[
+            Text(Ar.updateOfferedVersion.replaceAll('{version}', '\u2066${offered.display}\u2069'),
+                style: const TextStyle(color: ErpTheme.gold, fontSize: 13)),
+            const SizedBox(height: 10),
+          ],
           _Number(label: Ar.fileVersionsLabel, value: '${tooNew.fileVersion}'),
           const SizedBox(height: 6),
           _Number(label: Ar.fileBuildLabel, value: '${tooNew.buildVersion}'),
@@ -204,7 +210,9 @@ class _FileBlockedPanel extends StatelessWidget {
             ? Ar.fileLegacyAdvice
             : keyMismatch
                 ? Ar.fileKeyAdvice
-                : Ar.fileAdvice,
+                : tooNew != null && offered != null
+                    ? Ar.fileOfferedUpdateAdvice
+                    : Ar.fileAdvice,
             style: const TextStyle(color: ErpTheme.dim, fontSize: 12.5, height: 1.6)),
         const SizedBox(height: 18),
         Wrap(
@@ -215,7 +223,7 @@ class _FileBlockedPanel extends StatelessWidget {
             // mismatch only. For a file this key cannot open, and for
             // a PC still carrying the earlier build's record, it is
             // not the answer, so it is not offered there.
-            if (!keyMismatch && !legacy)
+            if (!keyMismatch && !legacy && (tooNew == null || screen.onInstallAnyway == null))
               ElevatedButton(
                 onPressed: screen.onUpdateProgram ?? () => _say(context, Ar.fileUpdateHint),
                 child: const Text(Ar.updateProgram),
@@ -229,11 +237,11 @@ class _FileBlockedPanel extends StatelessWidget {
                     onPressed: screen.onTellAdministrator ?? () => _say(context, Ar.fileAdminHint),
                     child: const Text(Ar.tellAdmin),
                   ),
-            // The updater's rollback skip list can leave the newer
-            // build installed but not offered; that is the one case
-            // where opening it anyway is the right way out.
-            if (screen.onInstallAnyway != null)
-              TextButton(onPressed: screen.onInstallAnyway, child: const Text(Ar.installAnyway)),
+            // The offer is a way to try a newer build, not a guarantee that
+            // this exact build wrote the file or can open it.
+            if (tooNew != null && screen.onInstallAnyway != null)
+              ElevatedButton(onPressed: screen.onInstallAnyway,
+                  child: const Text(Ar.installOfferedVersion)),
           ],
         ),
         if (app.error != null) ...[

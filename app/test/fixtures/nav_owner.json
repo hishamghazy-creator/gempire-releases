@@ -1,0 +1,1010 @@
+[
+ {
+  "link_id": "nav.home.dashboard",
+  "group_code": "home",
+  "group_order": 1,
+  "group_label_ar": "الرئيسية",
+  "group_label_en": "Home",
+  "order": 1,
+  "route": "/",
+  "label_ar": "لوحة التحكم",
+  "label_en": "Dashboard",
+  "icon": "dashboard",
+  "section_codes": [],
+  "section_code": null,
+  "permission_scoped": false,
+  "group_icon": "home"
+ },
+ {
+  "link_id": "nav.workstation.pipeline",
+  "group_code": "workstation",
+  "group_order": 2,
+  "group_label_ar": "ورك ستيشن",
+  "group_label_en": "Workstation",
+  "order": 1,
+  "route": "/production-board",
+  "label_ar": "خط السير",
+  "label_en": "Pipeline",
+  "icon": "operations-pipeline",
+  "section_codes": [],
+  "section_code": null,
+  "permission_scoped": false,
+  "group_icon": "operations-pipeline"
+ },
+ {
+  "link_id": "nav.workstation.my_day",
+  "group_code": "workstation",
+  "group_order": 2,
+  "group_label_ar": "ورك ستيشن",
+  "group_label_en": "Workstation",
+  "order": 2,
+  "route": "/my-day",
+  "label_ar": "أعمال اليوم",
+  "label_en": "My Day",
+  "icon": "my-work",
+  "section_codes": [],
+  "section_code": null,
+  "permission_scoped": false,
+  "group_icon": "operations-pipeline"
+ },
+ {
+  "link_id": "nav.workstation.projects_stream",
+  "group_code": "workstation",
+  "group_order": 2,
+  "group_label_ar": "ورك ستيشن",
+  "group_label_en": "Workstation",
+  "order": 3,
+  "route": "/projects",
+  "label_ar": "تدفق المشاريع",
+  "label_en": "Projects stream",
+  "icon": "projects",
+  "section_codes": [
+   "clients.projects"
+  ],
+  "section_code": "clients.projects",
+  "permission_scoped": true,
+  "group_icon": "operations-pipeline"
+ },
+ {
+  "link_id": "nav.my_projects.clients",
+  "group_code": "my_projects",
+  "group_order": 3,
+  "group_label_ar": "مشاريعي",
+  "group_label_en": "My Projects",
+  "order": 1,
+  "route": "/clients",
+  "label_ar": "العملاء",
+  "label_en": "Clients",
+  "icon": "clients",
+  "section_codes": [
+   "clients.clients"
+  ],
+  "section_code": "clients.clients",
+  "permission_scoped": false,
+  "group_icon": "my-projects"
+ },
+ {
+  "link_id": "nav.my_projects.projects",
+  "group_code": "my_projects",
+  "group_order": 3,
+  "group_label_ar": "مشاريعي",
+  "group_label_en": "My Projects",
+  "order": 2,
+  "route": "/projects",
+  "label_ar": "المشاريع",
+  "label_en": "Projects",
+  "icon": "projects",
+  "section_codes": [
+   "clients.projects"
+  ],
+  "section_code": "clients.projects",
+  "permission_scoped": false,
+  "group_icon": "my-projects"
+ },
+ {
+  "link_id": "nav.my_projects.services",
+  "group_code": "my_projects",
+  "group_order": 3,
+  "group_label_ar": "مشاريعي",
+  "group_label_en": "My Projects",
+  "order": 3,
+  "route": "/control-panel/service-lines",
+  "label_ar": "الخدمات",
+  "label_en": "Services",
+  "icon": "services",
+  "section_codes": [
+   "clients.services",
+   "control.service_lines"
+  ],
+  "section_code": null,
+  "permission_scoped": false,
+  "group_icon": "my-projects"
+ },
+ {
+  "link_id": "nav.human_resources.overview",
+  "group_code": "human_resources",
+  "group_order": 4,
+  "group_label_ar": "الموارد البشرية",
+  "group_label_en": "Human Resources",
+  "order": 1,
+  "route": "/human-resources",
+  "label_ar": "نظرة عامة",
+  "label_en": "Overview",
+  "icon": "overview",
+  "section_codes": [
+   "hr.overview"
+  ],
+  "section_code": "hr.overview",
+  "permission_scoped": false,
+  "group_icon": "hr"
+ },
+ {
+  "link_id": "nav.human_resources.attendance_punch",
+  "group_code": "human_resources",
+  "group_order": 4,
+  "group_label_ar": "الموارد البشرية",
+  "group_label_en": "Human Resources",
+  "order": 2,
+  "route": "/attendance",
+  "label_ar": "بصمة الحضور",
+  "label_en": "Attendance punch",
+  "icon": "punch",
+  "section_codes": [],
+  "section_code": null,
+  "permission_scoped": false,
+  "group_icon": "hr"
+ },
+ {
+  "link_id": "nav.human_resources.departments",
+  "group_code": "human_resources",
+  "group_order": 4,
+  "group_label_ar": "الموارد البشرية",
+  "group_label_en": "Human Resources",
+  "order": 3,
+  "route": "/organization/departments",
+  "label_ar": "الأقسام",
+  "label_en": "Departments",
+  "icon": "departments",
+  "section_codes": [
+   "hr.departments"
+  ],
+  "section_code": "hr.departments",
+  "permission_scoped": false,
+  "group_icon": "hr"
+ },
+ {
+  "link_id": "nav.human_resources.employees",
+  "group_code": "human_resources",
+  "group_order": 4,
+  "group_label_ar": "الموارد البشرية",
+  "group_label_en": "Human Resources",
+  "order": 4,
+  "route": "/employees",
+  "label_ar": "الموظفون",
+  "label_en": "Employees",
+  "icon": "employees",
+  "section_codes": [
+   "hr.employees"
+  ],
+  "section_code": "hr.employees",
+  "permission_scoped": false,
+  "group_icon": "hr"
+ },
+ {
+  "link_id": "nav.human_resources.my_employee_card",
+  "group_code": "human_resources",
+  "group_order": 4,
+  "group_label_ar": "الموارد البشرية",
+  "group_label_en": "Human Resources",
+  "order": 5,
+  "route": "/my-card",
+  "label_ar": "كارت الموظف",
+  "label_en": "My Employee Card",
+  "icon": "my-card",
+  "section_codes": [
+   "hr.my_card"
+  ],
+  "section_code": "hr.my_card",
+  "permission_scoped": false,
+  "group_icon": "hr"
+ },
+ {
+  "link_id": "nav.human_resources.employee_logins",
+  "group_code": "human_resources",
+  "group_order": 4,
+  "group_label_ar": "الموارد البشرية",
+  "group_label_en": "Human Resources",
+  "order": 6,
+  "route": "/employee-logins",
+  "label_ar": "آخر دخول للموظفين",
+  "label_en": "Employee logins",
+  "icon": "accounts-access",
+  "section_codes": [],
+  "section_code": null,
+  "permission_scoped": false,
+  "group_icon": "hr"
+ },
+ {
+  "link_id": "nav.finance.overview",
+  "group_code": "finance",
+  "group_order": 5,
+  "group_label_ar": "المالية",
+  "group_label_en": "Finance",
+  "order": 1,
+  "route": "/finance/overview",
+  "label_ar": "نظرة عامة",
+  "label_en": "Overview",
+  "icon": "overview",
+  "section_codes": [
+   "finance.overview"
+  ],
+  "section_code": "finance.overview",
+  "permission_scoped": false,
+  "group_icon": "finance"
+ },
+ {
+  "link_id": "nav.finance.invoices",
+  "group_code": "finance",
+  "group_order": 5,
+  "group_label_ar": "المالية",
+  "group_label_en": "Finance",
+  "order": 2,
+  "route": "/finance/invoices",
+  "label_ar": "الفواتير",
+  "label_en": "Invoices",
+  "icon": "invoices",
+  "section_codes": [
+   "finance.invoices"
+  ],
+  "section_code": "finance.invoices",
+  "permission_scoped": false,
+  "group_icon": "finance"
+ },
+ {
+  "link_id": "nav.finance.payments",
+  "group_code": "finance",
+  "group_order": 5,
+  "group_label_ar": "المالية",
+  "group_label_en": "Finance",
+  "order": 3,
+  "route": "/finance/payments",
+  "label_ar": "المدفوعات",
+  "label_en": "Payments",
+  "icon": "payments",
+  "section_codes": [
+   "finance.payments"
+  ],
+  "section_code": "finance.payments",
+  "permission_scoped": false,
+  "group_icon": "finance"
+ },
+ {
+  "link_id": "nav.finance.expenses",
+  "group_code": "finance",
+  "group_order": 5,
+  "group_label_ar": "المالية",
+  "group_label_en": "Finance",
+  "order": 4,
+  "route": "/finance/expenses",
+  "label_ar": "المصروفات",
+  "label_en": "Expenses",
+  "icon": "expenses",
+  "section_codes": [
+   "finance.expenses"
+  ],
+  "section_code": "finance.expenses",
+  "permission_scoped": false,
+  "group_icon": "finance"
+ },
+ {
+  "link_id": "nav.finance.expense_categories",
+  "group_code": "finance",
+  "group_order": 5,
+  "group_label_ar": "المالية",
+  "group_label_en": "Finance",
+  "order": 5,
+  "route": "/finance/expense-categories",
+  "label_ar": "فئات المصروفات",
+  "label_en": "Expense categories",
+  "icon": "expenses",
+  "section_codes": [
+   "finance.dashboard"
+  ],
+  "section_code": "finance.dashboard",
+  "permission_scoped": false,
+  "group_icon": "finance"
+ },
+ {
+  "link_id": "nav.finance.payroll",
+  "group_code": "finance",
+  "group_order": 5,
+  "group_label_ar": "المالية",
+  "group_label_en": "Finance",
+  "order": 6,
+  "route": "/finance/payroll",
+  "label_ar": "الرواتب",
+  "label_en": "Payroll",
+  "icon": "payroll",
+  "section_codes": [
+   "finance.payroll"
+  ],
+  "section_code": "finance.payroll",
+  "permission_scoped": false,
+  "group_icon": "finance"
+ },
+ {
+  "link_id": "nav.finance.payroll_records",
+  "group_code": "finance",
+  "group_order": 5,
+  "group_label_ar": "المالية",
+  "group_label_en": "Finance",
+  "order": 7,
+  "route": "/finance/payroll/records",
+  "label_ar": "سجلات الرواتب",
+  "label_en": "Payroll records",
+  "icon": "payroll",
+  "section_codes": [
+   "finance.payroll"
+  ],
+  "section_code": "finance.payroll",
+  "permission_scoped": false,
+  "group_icon": "finance"
+ },
+ {
+  "link_id": "nav.finance.bonuses",
+  "group_code": "finance",
+  "group_order": 5,
+  "group_label_ar": "المالية",
+  "group_label_en": "Finance",
+  "order": 8,
+  "route": "/finance/payroll/bonuses",
+  "label_ar": "المكافآت",
+  "label_en": "Bonuses",
+  "icon": "payroll",
+  "section_codes": [
+   "finance.payroll"
+  ],
+  "section_code": "finance.payroll",
+  "permission_scoped": false,
+  "group_icon": "finance"
+ },
+ {
+  "link_id": "nav.finance.deductions",
+  "group_code": "finance",
+  "group_order": 5,
+  "group_label_ar": "المالية",
+  "group_label_en": "Finance",
+  "order": 9,
+  "route": "/finance/payroll/deductions",
+  "label_ar": "الخصومات",
+  "label_en": "Deductions",
+  "icon": "payroll",
+  "section_codes": [
+   "finance.payroll"
+  ],
+  "section_code": "finance.payroll",
+  "permission_scoped": false,
+  "group_icon": "finance"
+ },
+ {
+  "link_id": "nav.finance.advances",
+  "group_code": "finance",
+  "group_order": 5,
+  "group_label_ar": "المالية",
+  "group_label_en": "Finance",
+  "order": 10,
+  "route": "/finance/payroll/advances",
+  "label_ar": "السُلف",
+  "label_en": "Advances",
+  "icon": "payroll",
+  "section_codes": [
+   "finance.payroll"
+  ],
+  "section_code": "finance.payroll",
+  "permission_scoped": false,
+  "group_icon": "finance"
+ },
+ {
+  "link_id": "nav.finance.financial_periods",
+  "group_code": "finance",
+  "group_order": 5,
+  "group_label_ar": "المالية",
+  "group_label_en": "Finance",
+  "order": 11,
+  "route": "/finance/periods",
+  "label_ar": "الفترات المالية",
+  "label_en": "Financial Periods",
+  "icon": "financial-periods",
+  "section_codes": [
+   "finance.periods"
+  ],
+  "section_code": "finance.periods",
+  "permission_scoped": false,
+  "group_icon": "finance"
+ },
+ {
+  "link_id": "nav.finance.financial_reports",
+  "group_code": "finance",
+  "group_order": 5,
+  "group_label_ar": "المالية",
+  "group_label_en": "Finance",
+  "order": 12,
+  "route": "/finance/reports",
+  "label_ar": "التقارير المالية",
+  "label_en": "Financial Reports",
+  "icon": "financial-reports",
+  "section_codes": [
+   "finance.reports"
+  ],
+  "section_code": "finance.reports",
+  "permission_scoped": false,
+  "group_icon": "finance"
+ },
+ {
+  "link_id": "nav.finance.receivables_report",
+  "group_code": "finance",
+  "group_order": 5,
+  "group_label_ar": "المالية",
+  "group_label_en": "Finance",
+  "order": 13,
+  "route": "/finance/reports/receivables",
+  "label_ar": "تقرير المستحقات",
+  "label_en": "Receivables report",
+  "icon": "financial-reports",
+  "section_codes": [
+   "finance.reports"
+  ],
+  "section_code": "finance.reports",
+  "permission_scoped": false,
+  "group_icon": "finance"
+ },
+ {
+  "link_id": "nav.finance.aging_report",
+  "group_code": "finance",
+  "group_order": 5,
+  "group_label_ar": "المالية",
+  "group_label_en": "Finance",
+  "order": 14,
+  "route": "/finance/reports/aging",
+  "label_ar": "تقرير أعمار الديون",
+  "label_en": "Aging report",
+  "icon": "financial-reports",
+  "section_codes": [
+   "finance.reports"
+  ],
+  "section_code": "finance.reports",
+  "permission_scoped": false,
+  "group_icon": "finance"
+ },
+ {
+  "link_id": "nav.finance.revenue_report",
+  "group_code": "finance",
+  "group_order": 5,
+  "group_label_ar": "المالية",
+  "group_label_en": "Finance",
+  "order": 15,
+  "route": "/finance/reports/revenue",
+  "label_ar": "تقرير الإيرادات",
+  "label_en": "Revenue report",
+  "icon": "financial-reports",
+  "section_codes": [
+   "finance.reports"
+  ],
+  "section_code": "finance.reports",
+  "permission_scoped": false,
+  "group_icon": "finance"
+ },
+ {
+  "link_id": "nav.finance.expenses_report",
+  "group_code": "finance",
+  "group_order": 5,
+  "group_label_ar": "المالية",
+  "group_label_en": "Finance",
+  "order": 16,
+  "route": "/finance/reports/expenses",
+  "label_ar": "تقرير المصروفات",
+  "label_en": "Expenses report",
+  "icon": "financial-reports",
+  "section_codes": [
+   "finance.reports"
+  ],
+  "section_code": "finance.reports",
+  "permission_scoped": false,
+  "group_icon": "finance"
+ },
+ {
+  "link_id": "nav.performance.overview",
+  "group_code": "performance",
+  "group_order": 6,
+  "group_label_ar": "الأداء",
+  "group_label_en": "Performance",
+  "order": 1,
+  "route": "/performance/overview",
+  "label_ar": "نظرة عامة",
+  "label_en": "Overview",
+  "icon": "overview",
+  "section_codes": [
+   "performance.overview"
+  ],
+  "section_code": "performance.overview",
+  "permission_scoped": false,
+  "group_icon": "performance"
+ },
+ {
+  "link_id": "nav.performance.kpi_performance",
+  "group_code": "performance",
+  "group_order": 6,
+  "group_label_ar": "الأداء",
+  "group_label_en": "Performance",
+  "order": 2,
+  "route": "/performance",
+  "label_ar": "مؤشرات الأداء",
+  "label_en": "KPI & Performance",
+  "icon": "kpi-performance",
+  "section_codes": [
+   "performance.kpi"
+  ],
+  "section_code": "performance.kpi",
+  "permission_scoped": false,
+  "group_icon": "performance"
+ },
+ {
+  "link_id": "nav.performance.reports",
+  "group_code": "performance",
+  "group_order": 6,
+  "group_label_ar": "الأداء",
+  "group_label_en": "Performance",
+  "order": 3,
+  "route": "/reports",
+  "label_ar": "التقارير",
+  "label_en": "Reports",
+  "icon": "reports",
+  "section_codes": [
+   "performance.reports"
+  ],
+  "section_code": "performance.reports",
+  "permission_scoped": false,
+  "group_icon": "performance"
+ },
+ {
+  "link_id": "nav.performance.sla",
+  "group_code": "performance",
+  "group_order": 6,
+  "group_label_ar": "الأداء",
+  "group_label_en": "Performance",
+  "order": 4,
+  "route": "/sla",
+  "label_ar": "SLA",
+  "label_en": "SLA",
+  "icon": "sla",
+  "section_codes": [
+   "performance.sla"
+  ],
+  "section_code": "performance.sla",
+  "permission_scoped": false,
+  "group_icon": "performance"
+ },
+ {
+  "link_id": "nav.performance.team_kpis",
+  "group_code": "performance",
+  "group_order": 6,
+  "group_label_ar": "الأداء",
+  "group_label_en": "Performance",
+  "order": 5,
+  "route": "/kpi",
+  "label_ar": "مؤشرات الفريق",
+  "label_en": "Team KPIs",
+  "icon": "kpi-performance",
+  "section_codes": [],
+  "section_code": null,
+  "permission_scoped": false,
+  "group_icon": "performance"
+ },
+ {
+  "link_id": "nav.performance.leave",
+  "group_code": "performance",
+  "group_order": 6,
+  "group_label_ar": "الأداء",
+  "group_label_en": "Performance",
+  "order": 6,
+  "route": "/leave",
+  "label_ar": "إجازة",
+  "label_en": "Leave",
+  "icon": "leave",
+  "section_codes": [],
+  "section_code": null,
+  "permission_scoped": false,
+  "group_icon": "performance"
+ },
+ {
+  "link_id": "nav.control_panel.overview",
+  "group_code": "control_panel",
+  "group_order": 7,
+  "group_label_ar": "لوحة التحكم",
+  "group_label_en": "Control Panel",
+  "order": 1,
+  "route": "/control-panel",
+  "label_ar": "نظرة عامة",
+  "label_en": "Overview",
+  "icon": "overview",
+  "section_codes": [
+   "control.overview"
+  ],
+  "section_code": "control.overview",
+  "permission_scoped": false,
+  "group_icon": "control-panel"
+ },
+ {
+  "link_id": "nav.control_panel.service_lines",
+  "group_code": "control_panel",
+  "group_order": 7,
+  "group_label_ar": "لوحة التحكم",
+  "group_label_en": "Control Panel",
+  "order": 2,
+  "route": "/control-panel/service-lines",
+  "label_ar": "خطوط الخدمة",
+  "label_en": "Service Lines",
+  "icon": "service-lines",
+  "section_codes": [
+   "clients.services",
+   "control.service_lines"
+  ],
+  "section_code": null,
+  "permission_scoped": false,
+  "group_icon": "control-panel"
+ },
+ {
+  "link_id": "nav.control_panel.access_permissions",
+  "group_code": "control_panel",
+  "group_order": 7,
+  "group_label_ar": "لوحة التحكم",
+  "group_label_en": "Control Panel",
+  "order": 3,
+  "route": "/control-panel/access-permissions",
+  "label_ar": "أذونات الوصول",
+  "label_en": "Access Permissions",
+  "icon": "access-permissions",
+  "section_codes": [
+   "control.access_permissions"
+  ],
+  "section_code": "control.access_permissions",
+  "permission_scoped": false,
+  "group_icon": "control-panel"
+ },
+ {
+  "link_id": "nav.control_panel.accounts_security",
+  "group_code": "control_panel",
+  "group_order": 7,
+  "group_label_ar": "لوحة التحكم",
+  "group_label_en": "Control Panel",
+  "order": 4,
+  "route": "/access",
+  "label_ar": "الحسابات والأمان",
+  "label_en": "Accounts & Security",
+  "icon": "accounts-access",
+  "section_codes": [
+   "hr.access"
+  ],
+  "section_code": "hr.access",
+  "permission_scoped": false,
+  "group_icon": "control-panel"
+ },
+ {
+  "link_id": "nav.control_panel.job_titles",
+  "group_code": "control_panel",
+  "group_order": 7,
+  "group_label_ar": "لوحة التحكم",
+  "group_label_en": "Control Panel",
+  "order": 5,
+  "route": "/control-panel/roles",
+  "label_ar": "المسميات الوظيفية",
+  "label_en": "Job titles",
+  "icon": "roles-permissions",
+  "section_codes": [
+   "hr.roles"
+  ],
+  "section_code": "hr.roles",
+  "permission_scoped": false,
+  "group_icon": "control-panel"
+ },
+ {
+  "link_id": "nav.control_panel.communication_settings",
+  "group_code": "control_panel",
+  "group_order": 7,
+  "group_label_ar": "لوحة التحكم",
+  "group_label_en": "Control Panel",
+  "order": 6,
+  "route": "/control-panel/communication",
+  "label_ar": "إعدادات التواصل",
+  "label_en": "Communication Settings",
+  "icon": "communication-settings",
+  "section_codes": [
+   "control.communication"
+  ],
+  "section_code": "control.communication",
+  "permission_scoped": false,
+  "group_icon": "control-panel"
+ },
+ {
+  "link_id": "nav.control_panel.backup_recovery",
+  "group_code": "control_panel",
+  "group_order": 7,
+  "group_label_ar": "لوحة التحكم",
+  "group_label_en": "Control Panel",
+  "order": 7,
+  "route": "/control-panel/backup",
+  "label_ar": "النسخ الاحتياطي والاستعادة",
+  "label_en": "Backup & Recovery",
+  "icon": "backup-recovery",
+  "section_codes": [
+   "control.backup"
+  ],
+  "section_code": "control.backup",
+  "permission_scoped": false,
+  "group_icon": "control-panel"
+ },
+ {
+  "link_id": "nav.control_panel.backup_schedule",
+  "group_code": "control_panel",
+  "group_order": 7,
+  "group_label_ar": "لوحة التحكم",
+  "group_label_en": "Control Panel",
+  "order": 8,
+  "route": "/control-panel/backup-schedule",
+  "label_ar": "جدولة النسخ الاحتياطي",
+  "label_en": "Backup schedule",
+  "icon": "backup-recovery",
+  "section_codes": [
+   "control.overview"
+  ],
+  "section_code": "control.overview",
+  "permission_scoped": false,
+  "group_icon": "control-panel"
+ },
+ {
+  "link_id": "nav.control_panel.workspace_modules",
+  "group_code": "control_panel",
+  "group_order": 7,
+  "group_label_ar": "لوحة التحكم",
+  "group_label_en": "Control Panel",
+  "order": 9,
+  "route": "/control-panel/workspace-modules",
+  "label_ar": "وحدات مساحة العمل",
+  "label_en": "Workspace modules",
+  "icon": "control-panel",
+  "section_codes": [
+   "control.overview"
+  ],
+  "section_code": "control.overview",
+  "permission_scoped": false,
+  "group_icon": "control-panel"
+ },
+ {
+  "link_id": "nav.control_panel.system_data",
+  "group_code": "control_panel",
+  "group_order": 7,
+  "group_label_ar": "لوحة التحكم",
+  "group_label_en": "Control Panel",
+  "order": 10,
+  "route": "/control-panel/system",
+  "label_ar": "النظام والبيانات",
+  "label_en": "System & Data",
+  "icon": "system-data",
+  "section_codes": [
+   "control.system"
+  ],
+  "section_code": "control.system",
+  "permission_scoped": false,
+  "group_icon": "control-panel"
+ },
+ {
+  "link_id": "nav.control_panel.escalations",
+  "group_code": "control_panel",
+  "group_order": 7,
+  "group_label_ar": "لوحة التحكم",
+  "group_label_en": "Control Panel",
+  "order": 11,
+  "route": "/escalations",
+  "label_ar": "التصعيدات",
+  "label_en": "Escalations",
+  "icon": "assignment-exceptions",
+  "section_codes": [],
+  "section_code": null,
+  "permission_scoped": false,
+  "group_icon": "control-panel"
+ },
+ {
+  "link_id": "nav.control_panel.follow_ups",
+  "group_code": "control_panel",
+  "group_order": 7,
+  "group_label_ar": "لوحة التحكم",
+  "group_label_en": "Control Panel",
+  "order": 12,
+  "route": "/follow-ups",
+  "label_ar": "المتابعات",
+  "label_en": "Follow-ups",
+  "icon": "communication-center",
+  "section_codes": [],
+  "section_code": null,
+  "permission_scoped": false,
+  "group_icon": "control-panel"
+ },
+ {
+  "link_id": "nav.control_panel.assignment_exceptions",
+  "group_code": "control_panel",
+  "group_order": 7,
+  "group_label_ar": "لوحة التحكم",
+  "group_label_en": "Control Panel",
+  "order": 13,
+  "route": "/assignment-exceptions",
+  "label_ar": "استثناءات الإسناد",
+  "label_en": "Assignment Exceptions",
+  "icon": "assignment-exceptions",
+  "section_codes": [
+   "control.assignment_exceptions"
+  ],
+  "section_code": "control.assignment_exceptions",
+  "permission_scoped": false,
+  "group_icon": "control-panel"
+ },
+ {
+  "link_id": "nav.control_panel.financial_permissions",
+  "group_code": "control_panel",
+  "group_order": 7,
+  "group_label_ar": "لوحة التحكم",
+  "group_label_en": "Control Panel",
+  "order": 14,
+  "route": "/finance/permissions",
+  "label_ar": "الصلاحيات المالية",
+  "label_en": "Financial Permissions",
+  "icon": "financial-permissions",
+  "section_codes": [
+   "control.financial_permissions"
+  ],
+  "section_code": "control.financial_permissions",
+  "permission_scoped": false,
+  "group_icon": "control-panel"
+ },
+ {
+  "link_id": "nav.control_panel.audit_log",
+  "group_code": "control_panel",
+  "group_order": 7,
+  "group_label_ar": "لوحة التحكم",
+  "group_label_en": "Control Panel",
+  "order": 15,
+  "route": "/audit-log",
+  "label_ar": "سجل التدقيق",
+  "label_en": "Audit Log",
+  "icon": "audit-log",
+  "section_codes": [
+   "control.audit_log"
+  ],
+  "section_code": "control.audit_log",
+  "permission_scoped": false,
+  "group_icon": "control-panel"
+ },
+ {
+  "link_id": "nav.communication.communication_center",
+  "group_code": "communication",
+  "group_order": 8,
+  "group_label_ar": "التواصل",
+  "group_label_en": "Communication",
+  "order": 1,
+  "route": "/communications",
+  "label_ar": "مركز التواصل",
+  "label_en": "Communication Center",
+  "icon": "communication-center",
+  "section_codes": [
+   "comm.center"
+  ],
+  "section_code": "comm.center",
+  "permission_scoped": false,
+  "group_icon": "communication-center"
+ },
+ {
+  "link_id": "nav.communication.internal_mail",
+  "group_code": "communication",
+  "group_order": 8,
+  "group_label_ar": "التواصل",
+  "group_label_en": "Communication",
+  "order": 2,
+  "route": "/communications/mail",
+  "label_ar": "البريد الداخلي",
+  "label_en": "Internal Mail",
+  "icon": "mail-box",
+  "section_codes": [
+   "comm.mail"
+  ],
+  "section_code": "comm.mail",
+  "permission_scoped": false,
+  "group_icon": "communication-center"
+ },
+ {
+  "link_id": "nav.communication.communication_notifications",
+  "group_code": "communication",
+  "group_order": 8,
+  "group_label_ar": "التواصل",
+  "group_label_en": "Communication",
+  "order": 3,
+  "route": "/communications/notifications",
+  "label_ar": "إشعارات التواصل",
+  "label_en": "Communication notifications",
+  "icon": "notifications",
+  "section_codes": [
+   "comm.center"
+  ],
+  "section_code": "comm.center",
+  "permission_scoped": false,
+  "group_icon": "communication-center"
+ },
+ {
+  "link_id": "nav.communication.archived_rooms",
+  "group_code": "communication",
+  "group_order": 8,
+  "group_label_ar": "التواصل",
+  "group_label_en": "Communication",
+  "order": 4,
+  "route": "/communications/archived",
+  "label_ar": "المحادثات المؤرشفة",
+  "label_en": "Archived rooms",
+  "icon": "communication-center",
+  "section_codes": [
+   "comm.center"
+  ],
+  "section_code": "comm.center",
+  "permission_scoped": false,
+  "group_icon": "communication-center"
+ },
+ {
+  "link_id": "nav.communication.communication_policies",
+  "group_code": "communication",
+  "group_order": 8,
+  "group_label_ar": "التواصل",
+  "group_label_en": "Communication",
+  "order": 5,
+  "route": "/communications/policies",
+  "label_ar": "سياسات التواصل",
+  "label_en": "Communication policies",
+  "icon": "communication-settings",
+  "section_codes": [
+   "comm.center"
+  ],
+  "section_code": "comm.center",
+  "permission_scoped": false,
+  "group_icon": "communication-center"
+ },
+ {
+  "link_id": "nav.communication.meeting_providers",
+  "group_code": "communication",
+  "group_order": 8,
+  "group_label_ar": "التواصل",
+  "group_label_en": "Communication",
+  "order": 6,
+  "route": "/communications/providers",
+  "label_ar": "مزودو الاجتماعات",
+  "label_en": "Meeting providers",
+  "icon": "communication-settings",
+  "section_codes": [
+   "comm.center"
+  ],
+  "section_code": "comm.center",
+  "permission_scoped": false,
+  "group_icon": "communication-center"
+ },
+ {
+  "link_id": "nav.settings",
+  "group_code": "settings",
+  "group_order": 9,
+  "group_label_ar": "الإعدادات",
+  "group_label_en": "Settings",
+  "order": 1,
+  "route": "/settings",
+  "label_ar": "الإعدادات",
+  "label_en": "Settings",
+  "icon": "settings",
+  "section_codes": [],
+  "section_code": null,
+  "permission_scoped": false,
+  "group_icon": "settings"
+ }
+]
