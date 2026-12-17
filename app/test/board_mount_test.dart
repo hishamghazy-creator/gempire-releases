@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/src/app_state.dart';
+import 'package:gempire_desktop/src/board_posts.dart';
 import 'package:gempire_desktop/src/screens/board.dart';
 import 'package:gempire_desktop/src/screens/board_data.dart';
 import 'package:gempire_desktop/src/shell/board_mount.dart';
@@ -12,7 +13,7 @@ import 'nav_manifest_test.dart' show payload;
 class _AdapterProbe extends BoardData {
   bool wasDisposed = false;
   @override
-  List<TaskRow> get cards => const [];
+  List<BoardPost> get cards => const [];
   @override
   List<BoardStage> get stages => const [];
   @override

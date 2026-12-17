@@ -45,6 +45,12 @@ class BoardMount {
     return _data = data;
   }
 
+  void updateExisting(void Function(BoardData) update) {
+    _invalidateStale();
+    final data = _data;
+    if (!_disposed && data != null) update(data);
+  }
+
   void _invalidateStale() {
     if (_scope == _currentScope) return;
     _release();

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../board_mirror.dart';
 import '../screens/attendance.dart';
 import '../screens/board.dart';
 import '../screens/notifications.dart';
@@ -37,8 +38,11 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
 
   void _bindBoard() {
     _boardMount?.dispose();
-    final factory = widget.boardDataFactory;
-    _boardMount = factory == null ? null : BoardMount(app, factory);
+    _boardMount = BoardMount(
+      app,
+      widget.boardDataFactory ??
+          (state) => MirrorBoardData(state, arabic: _arabic),
+    );
   }
 
   @override
@@ -60,7 +64,12 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
   Widget build(BuildContext context) => DesktopShell(
     manifest: app.navRail,
     arabic: _arabic,
-    onLanguage: () => setState(() => _arabic = !_arabic),
+    onLanguage: () {
+      setState(() => _arabic = !_arabic);
+      _boardMount?.updateExisting((board) {
+        if (board is MirrorBoardData) board.setArabic(_arabic);
+      });
+    },
     chromeTheme: workspaceTheme,
     colors: workspaceColors,
     icons: workspaceIcon,
