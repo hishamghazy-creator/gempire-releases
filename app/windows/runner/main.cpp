@@ -1,6 +1,7 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
+#include <dwmapi.h>
 
 #include <string>
 
@@ -9,6 +10,23 @@
 
 
 namespace {
+
+// The frame is drawn by Windows, not by Flutter.
+//
+// A dark program under a white title bar reads as two programs stapled
+// together, and it is the first thing anyone sees. DWMWA_USE_IMMERSIVE_DARK_MODE
+// is attribute 20 on Windows 10 2004 and later and 19 on the builds before it;
+// both are tried, and a refusal is not fatal - an older Windows keeps the frame
+// it always drew, which is what it did before this line existed.
+void UseDarkTitleBar(HWND window) {
+  const BOOL dark = TRUE;
+  const DWORD kImmersiveDarkMode = 20;
+  const DWORD kImmersiveDarkModeLegacy = 19;
+  if (FAILED(DwmSetWindowAttribute(window, kImmersiveDarkMode, &dark, sizeof(dark)))) {
+    DwmSetWindowAttribute(window, kImmersiveDarkModeLegacy, &dark, sizeof(dark));
+  }
+}
+
 
 // A half-copied folder must not become a broken window.
 //
@@ -165,6 +183,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
+  UseDarkTitleBar(window.GetHandle());
 
   ::MSG msg;
   while (::GetMessage(&msg, nullptr, 0, 0)) {
