@@ -4,27 +4,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/src/app_state.dart';
+import 'package:gempire_desktop/src/board_posts.dart';
 import 'package:gempire_desktop/src/screens/board.dart';
 import 'package:gempire_desktop/src/screens/board_data.dart';
 import 'package:gempire_desktop/src/theme.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
-TaskRow _card(
+BoardPost _card(
   int id,
   String title,
-  int stage, {
-  bool hidden = false,
+  int? stage, {
   String description = '',
-}) => TaskRow(
-  taskId: id,
+  String status = 'In Progress',
+  PostLive? live,
+}) => BoardPost(
+  postId: id,
   title: title,
-  description: description,
-  status: 'In Progress',
-  dueDate: null,
-  stageId: stage,
-  syncState: 'synced',
-  syncNote: null,
-  hidden: hidden,
+  content: description,
+  columnStageId: stage,
+  status: status,
+  live: live,
 );
 
 class _Fixture extends BoardData {
@@ -37,6 +36,9 @@ class _Fixture extends BoardData {
   final String? cardMonth;
   final String cardContent;
   var approved = false;
+  var allowPublish = false;
+  var published = false;
+  PostLive? live;
   int taskStage;
   final bool ar;
   var assigned = const BoardAssignment('مهاب');
@@ -60,38 +62,49 @@ class _Fixture extends BoardData {
   void selectMonth(String monthId) {}
   @override
   List<BoardStage> get stages => [
-    BoardStage(id: 1, label: ar ? 'كونتنت' : 'Content', isContent: true),
-    BoardStage(id: 2, label: ar ? 'ميديا برودكشن' : 'Media Production'),
-    BoardStage(id: 3, label: ar ? 'تصميم' : 'Design'),
+    BoardStage(
+      id: 1,
+      label: ar ? 'كونتنت' : 'Content',
+      isContent: true,
+      stageInstanceIds: const {1},
+    ),
+    BoardStage(
+      id: 2,
+      label: ar ? 'ميديا برودكشن' : 'Media Production',
+      stageInstanceIds: const {2},
+    ),
+    BoardStage(
+      id: 3,
+      label: ar ? 'تصميم' : 'Design',
+      stageInstanceIds: const {3},
+    ),
     BoardStage(
       id: 4,
       label: ar ? 'مراجعة' : 'Review',
       publishStep: BoardPublishStep.review,
+      stageInstanceIds: const {4},
     ),
     BoardStage(
       id: 5,
       label: ar ? 'جاهز للنشر' : 'Ready to Publish',
       publishStep: BoardPublishStep.readyToPublish,
-    ),
-    BoardStage(
-      id: 6,
-      label: ar ? 'تم النشر' : 'Published',
-      publishStep: BoardPublishStep.published,
+      stageInstanceIds: const {5},
     ),
   ];
   @override
-  List<TaskRow> get cards => [
+  List<BoardPost> get cards => [
     if (!_removed)
       _card(
         1,
         ar ? 'اختبار إسناد' : 'Assign test',
         taskStage,
         description: cardContent,
+        status: published || taskStage == 6 ? 'Completed' : 'In Progress',
+        live: live,
       ),
     _card(2, ar ? 'فيديو' : 'Video', 2),
     _card(3, ar ? 'تصميم البوست' : 'Post design', 3),
     _card(4, 'Morning post', 3),
-    _card(5, 'Never show this title', 1, hidden: true),
   ];
   @override
   BoardCardDetails? details(int taskId) => switch (taskId) {
@@ -151,6 +164,27 @@ class _Fixture extends BoardData {
     moveCount++;
     taskStage = stageId;
     notifyListeners();
+  }
+
+  @override
+  BoardDropTarget? dragTarget(BoardPost post) {
+    if (post.postId != 1 || post.columnStageId != taskStage || published)
+      return null;
+    if (taskStage == 4) return (kind: BoardDropKind.stage, stageId: 5);
+    if (taskStage == 5 && allowPublish)
+      return (kind: BoardDropKind.publish, stageId: null);
+    return null;
+  }
+
+  @override
+  Future<void> drop(BoardPost post, BoardDropTarget target) async {
+    if (dragTarget(post) != target) throw StateError('stale');
+    if (target.kind == BoardDropKind.publish) {
+      published = true;
+      notifyListeners();
+    } else {
+      await move(post.postId, target.stageId!);
+    }
   }
 
   @override
@@ -239,7 +273,6 @@ void main() {
     final fixture = _Fixture();
     await mount(tester, fixture);
     expect(find.text('+'), findsOneWidget);
-    expect(find.text('Never show this title'), findsNothing);
     expect(find.text('خط السير'), findsOneWidget);
     expect(find.text('ورك ستيشن'), findsNothing);
     expect(find.text('مُسند إلى مهاب'), findsOneWidget);
@@ -315,11 +348,12 @@ void main() {
     },
   );
 
-  Finder column(int id) => find.byKey(ValueKey('board-column-$id'));
+  Finder column(int id) =>
+      find.byKey(ValueKey('board-column-${id == 6 ? 'published' : id}'));
   final card = find.byKey(const ValueKey('board-card-1'));
 
   Future<void> revealPublishStages(WidgetTester tester) async {
-    await tester.tap(find.byKey(const ValueKey('stage-pill-6')));
+    await tester.tap(find.byKey(const ValueKey('stage-pill-published')));
     await tester.pumpAndSettle();
   }
 
@@ -335,9 +369,7 @@ void main() {
     );
   });
 
-  for (final (source, target, label) in [
-    (4, 5, 'جاهز للنشر'),
-  ]) {
+  for (final (source, target, label) in [(4, 5, 'جاهز للنشر')]) {
     testWidgets('the free run lifts $source -> $target and asks first', (
       tester,
     ) async {
@@ -345,7 +377,7 @@ void main() {
       await mount(tester, fixture);
       await revealPublishStages(tester);
       expect(
-        find.ancestor(of: card, matching: find.byType(Draggable<TaskRow>)),
+        find.ancestor(of: card, matching: find.byType(Draggable<BoardPost>)),
         findsOneWidget,
       );
       await tester.dragFrom(
@@ -375,7 +407,7 @@ void main() {
       if (source == 6) await revealPublishStages(tester);
       expect(card, findsOneWidget);
       expect(
-        find.ancestor(of: card, matching: find.byType(Draggable<TaskRow>)),
+        find.ancestor(of: card, matching: find.byType(Draggable<BoardPost>)),
         findsNothing,
       );
       final drag = await tester.startGesture(tester.getCenter(card));
@@ -392,11 +424,8 @@ void main() {
     });
   }
 
-  // 5 is the publishing row, and it is the final template row: the server's
-  // move_post refuses a card standing there from going anywhere (422, "A card
-  // only moves forward"), so nothing lifts out of it and a drag towards review
-  // must do nothing at all. This test is the authority on the direction - the
-  // handler's comment claims a free run both ways, and its code does not.
+  // 5 is the publishing row: forward only, so nothing lifts out of it and a
+  // drag towards review must do nothing at all.
   for (final (source, target) in [(4, 6), (5, 4), (5, 6)]) {
     testWidgets(
       'drag cannot go from $source to forbidden destination $target',
@@ -471,6 +500,56 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('board-expand-1')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('board-card-month-1')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'opens a post without a task row and shows live attachment and audit facts',
+    (tester) async {
+      final fixture = _Fixture(cardContent: 'Actual post content')
+        ..live = const PostLive(
+          files: [PostFile(fileId: '1', filename: 'evidence.pdf')],
+          cancelledAt: '2026-12-17T15:12:00Z',
+          cancelledBy: '7',
+          skippedStageNames: ['مرحلة قديمة'],
+        );
+      await mount(tester, fixture);
+      await tester.tap(find.byKey(const ValueKey('board-open-1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('board-post-detail')), findsOneWidget);
+      expect(find.text('Actual post content'), findsOneWidget);
+      expect(find.text('evidence.pdf'), findsOneWidget);
+      expect(find.textContaining('مرحلة قديمة'), findsOneWidget);
+      expect(find.textContaining('2026-12-17T15:12:00Z'), findsOneWidget);
+      fixture.removeCard();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('board-post-detail')), findsNothing);
+      expect(find.text('evidence.pdf'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a verified publish drop uses the post operation, not a stage Move',
+    (tester) async {
+      final fixture = _Fixture(taskStage: 5)..allowPublish = true;
+      await mount(tester, fixture);
+      await revealPublishStages(tester);
+      await tester.dragFrom(
+        tester.getCenter(card),
+        tester.getCenter(column(6)) - tester.getCenter(card),
+      );
+      await tester.pumpAndSettle();
+      expect(fixture.published, isFalse);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SimpleDialog),
+          matching: find.text('تم النشر'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(fixture.published, isTrue);
+      expect(fixture.moveCount, 0);
+      expect(find.descendant(of: column(6), matching: card), findsOneWidget);
     },
   );
 

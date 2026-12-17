@@ -1,132 +1,272 @@
-/// The board's data, read from the local mirror.
-///
-/// The board page takes a `BoardData` port and never touches the network or the
-/// database itself. This is the implementation behind that port: it answers
-/// from the copy the sync engine already keeps on this PC, so the board opens
-/// and renders with no line, exactly like the rest of the client.
-///
-/// What it can answer today, and what it cannot, because the difference matters
-/// to anyone reading a render of it:
-///
-/// **Answered from the mirror:** projects, plan months, stages (with their
-/// publish steps), cards for the selected project and month, and the card
-/// details the face draws - status, plan month, assignee.
-///
-/// **Not answered yet:** creating, assigning and moving. Those are server
-/// mutations with their own permission rules, and a board that pretended to
-/// them offline would show a card in a column it is not in. Every mutating
-/// method here refuses, and every `can*` returns false, so the page draws no
-/// action it cannot honour. When the mutations land they land here, once.
+/// Account-bound adapter for the Production Board. The sync mirror supplies
+/// posts, not tasks. The signed-in board read can supply additional facts but
+/// never grants access to another project or another account.
 library;
+
+import 'dart:async';
+import 'dart:convert';
 
 import 'package:gempire_sync/gempire_sync.dart';
 
 import 'app_state.dart';
+import 'board_posts.dart';
+import 'page_api.dart';
 import 'screens/board_data.dart';
+import 'shell/scoped_projects.dart';
 
 class MirrorBoardData extends BoardData {
-  MirrorBoardData(this._app) {
-    _reload();
+  MirrorBoardData(this._app, {required bool arabic})
+    : _arabic = arabic,
+      _store = _app.store,
+      _userId = _app.account?['user_id'],
+      _origin = _app.server,
+      _api = _app.pageApi {
+    _app.addListener(_appChanged);
+    _appChanged();
   }
 
   final AppState _app;
+  final LocalStore? _store;
+  final Object? _userId;
+  final String? _origin;
+  final PageApi? _api;
+  bool _arabic;
+  bool _disposed = false;
+  bool _invalidated = false;
+  bool _loaded = false;
+  DateTime? _lastSync;
+  String? _templateJson;
   int? _projectId;
   String? _monthId;
+  int _request = 0;
+  Map<String, dynamic>? _livePayload;
+  List<BoardProject> _remoteProjects = const [];
+  BoardViewState _viewState = BoardViewState.loading;
+  bool _authRejected = false;
+  bool _projectWithheld = false;
+
+  @override
+  BoardViewState get viewState =>
+      _sameAccount ? _viewState : BoardViewState.unavailable;
 
   List<BoardProject> _projects = const [];
   List<BoardMonth> _months = const [];
   List<BoardStage> _stages = const [];
-  List<TaskRow> _cards = const [];
+  List<BoardPost> _cards = const [];
   final Map<int, BoardCardDetails> _details = {};
 
-  @override
-  List<BoardProject> get projects => _projects;
+  bool get _sameAccount =>
+      !_disposed &&
+      !_invalidated &&
+      !_app.locked &&
+      _store != null &&
+      identical(_store, _app.store) &&
+      _userId != null &&
+      _userId == _app.account?['user_id'] &&
+      _origin == _app.server &&
+      identical(_api, _app.pageApi);
 
   @override
-  BoardProject? get activeProject {
-    if (_projects.isEmpty) return null;
-    final id = _projectId ?? _projects.first.id;
-    for (final project in _projects) {
-      if (project.id == id) return project;
-    }
-    return _projects.first;
-  }
-
+  List<BoardProject> get projects => _sameAccount ? _projects : const [];
   @override
-  void selectProject(int projectId) {
-    _projectId = projectId;
+  BoardProject? get activeProject =>
+      projects.where((p) => p.id == _projectId).firstOrNull;
+  @override
+  List<BoardMonth> get months => _sameAccount ? _months : const [];
+  @override
+  BoardMonth? get activeMonth =>
+      months.where((m) => m.id == _monthId).firstOrNull;
+  @override
+  List<BoardStage> get stages => _sameAccount ? _stages : const [];
+  @override
+  List<BoardPost> get cards => _sameAccount ? _cards : const [];
+  @override
+  BoardCardDetails? details(int postId) =>
+      _sameAccount ? _details[postId] : null;
+
+  void setArabic(bool value) {
+    if (!_sameAccount || value == _arabic) return;
+    _arabic = value;
     _reload();
     notifyListeners();
   }
 
   @override
-  List<BoardMonth> get months => _months;
-
-  @override
-  BoardMonth? get activeMonth {
-    if (_months.isEmpty) return null;
-    final id = _monthId ?? _months.first.id;
-    for (final month in _months) {
-      if (month.id == id) return month;
+  void selectProject(int projectId) {
+    if (!_sameAccount ||
+        _authRejected ||
+        _projectId == projectId ||
+        !projects.any((p) => p.id == projectId)) {
+      return;
     }
-    return _months.first;
+    _projectId = projectId;
+    _projectWithheld = false;
+    _viewState = BoardViewState.loading;
+    _monthId = null;
+    _livePayload = null;
+    _request++;
+    _reload();
+    notifyListeners();
+    unawaited(_refreshLive());
   }
 
   @override
   void selectMonth(String monthId) {
+    if (!_sameAccount ||
+        _authRejected ||
+        _monthId == monthId ||
+        !months.any((m) => m.id == monthId)) {
+      return;
+    }
     _monthId = monthId;
     _reload();
     notifyListeners();
   }
 
-  @override
-  List<BoardStage> get stages => _stages;
+  void _appChanged() {
+    if (!_sameAccount) {
+      if (_disposed || _invalidated) return;
+      _invalidated = true;
+      _clear();
+      notifyListeners();
+      return;
+    }
+    final templateJson = _store!.meta('stage_template');
+    final synced = !_loaded || _lastSync != _app.lastSync;
+    if (!synced && templateJson == _templateJson) return;
+    _loaded = true;
+    _lastSync = _app.lastSync;
+    _templateJson = templateJson;
+    _reload();
+    notifyListeners();
+    if (synced && !_authRejected) unawaited(_refreshLive());
+  }
+
+  Future<void> _refreshLive() async {
+    if (!_sameAccount || _authRejected) return;
+    final api = _api;
+    var request = ++_request;
+    bool current() => _sameAccount && request == _request;
+    if (api == null) {
+      _viewState = BoardViewState.offline;
+      notifyListeners();
+      return;
+    }
+    try {
+      if (_projectId == null) {
+        final projects = await readScopedProjects(api);
+        if (!current()) return;
+        if (projects == null) {
+          _viewState = BoardViewState.unavailable;
+          notifyListeners();
+          return;
+        }
+        _remoteProjects = [
+          for (final project in projects)
+            BoardProject(project.id, project.label),
+        ];
+        _reload();
+        // _reload may select the first scoped project on initial mount.
+        request = _request;
+      }
+      final project = _projectId;
+      if (project == null) {
+        _viewState = BoardViewState.ready;
+        notifyListeners();
+        return;
+      }
+      final result = await api.get(
+        '/production-board',
+        query: {'project_id': '$project'},
+      );
+      if (!current() || _projectId != project) return;
+      final body = result.map;
+      if (result.ok &&
+          body != null &&
+          body['posts'] is List &&
+          body['plans'] is List &&
+          body['stages'] is List &&
+          body['template'] is List) {
+        _livePayload = body;
+        _projectWithheld = false;
+        _viewState = BoardViewState.ready;
+      } else {
+        _livePayload = null;
+        if (result.status == 403) {
+          _projectWithheld = true;
+          _viewState = BoardViewState.forbidden;
+        } else if (result.kind == ApiResultKind.notFound ||
+            result.kind == ApiResultKind.unauthorized ||
+            result.kind == ApiResultKind.locked) {
+          _projectWithheld = true;
+          _authRejected = result.kind == ApiResultKind.unauthorized;
+          _viewState = BoardViewState.unavailable;
+        } else {
+          _viewState = result.kind == ApiResultKind.offline
+              ? BoardViewState.offline
+              : BoardViewState.unavailable;
+        }
+      }
+      _reload();
+      notifyListeners();
+    } catch (_) {
+      if (!current()) return;
+      _livePayload = null;
+      _viewState = BoardViewState.unavailable;
+      _reload();
+      notifyListeners();
+    }
+  }
+
+  void _clear() {
+    _request++;
+    _livePayload = null;
+    _remoteProjects = const [];
+    _projects = const [];
+    _months = const [];
+    _stages = const [];
+    _cards = const [];
+    _details.clear();
+  }
 
   @override
-  List<TaskRow> get cards => _cards;
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _app.removeListener(_appChanged);
+    _clear();
+    super.dispose();
+  }
 
-  @override
-  BoardCardDetails? details(int taskId) => _details[taskId];
-
-  // Nothing here can be done from the mirror yet: a card that moved in a local
-  // list while the server still has it in the old column is a lie the person
-  // would act on. The page hides what these refuse.
-  @override
-  bool canCreate(int stageId) => false;
-
-  @override
-  bool canAssign(int taskId) => false;
-
-  @override
-  bool canMove(int taskId) => false;
-
-  @override
-  Future<List<BoardDestination>> assignmentStages(int taskId) async => const [];
-
-  @override
-  Future<List<BoardPerson>> departmentPeople(int taskId, int stageId) async => const [];
-
-  @override
-  Future<BoardAssignment> assign(int taskId, int stageId, int personId) async =>
-      throw UnsupportedError('assigning from the desktop board is not wired to the server yet');
-
-  @override
-  Future<List<BoardDestination>> moveStages(int taskId) async => const [];
-
-  @override
-  Future<void> move(int taskId, int stageId) async =>
-      throw UnsupportedError('moving a card from the desktop board is not wired to the server yet');
-
-  @override
-  Future<void> createContent(int stageId, String title) async =>
-      throw UnsupportedError('creating a card from the desktop board is not wired to the server yet');
-
-  /// Rebuilds everything from the mirror. Called on construction and whenever
-  /// the selection changes; the page listens to the AppState for new syncs.
   void _reload() {
-    final store = _app.store;
-    if (store == null) {
-      _projects = const [];
+    if (!_sameAccount) return;
+    final store = _store!;
+    var template = const <StageTemplateEntry>[];
+    try {
+      if (_templateJson != null) {
+        template = stageTemplateFrom(jsonDecode(_templateJson!));
+      }
+    } on FormatException {
+      // No local template: posts with unmatched pointers have no column.
+    }
+    _projects = _remoteProjects.isNotEmpty
+        ? _remoteProjects
+        : [
+            for (final row in store.entitiesOfType('project'))
+              if (_id(row['project_id']) case final id?)
+                if (row['is_archived'] != true && row['archived_at'] == null)
+                  BoardProject(id, '${row['name'] ?? row['title'] ?? ''}'),
+          ];
+    if (!_projects.any((p) => p.id == _projectId)) {
+      _projectId = _projects.firstOrNull?.id;
+      _monthId = null;
+      _livePayload = null;
+      _request++;
+    }
+    final project = _projectId;
+    final live = _livePayload;
+    if (live != null) template = stageTemplateFrom(live['template']);
+    if (_projectWithheld || project == null) {
       _months = const [];
       _stages = const [];
       _cards = const [];
@@ -134,134 +274,164 @@ class MirrorBoardData extends BoardData {
       return;
     }
 
-    final employees = <int, String>{};
-    for (final person in store.entitiesOfType('employee')) {
-      final id = person['user_id'];
-      final name = person['name'];
-      if (id is int && name is String) employees[id] = name;
+    final planRows = live == null
+        ? store.entitiesOfType('monthly_plan')
+        : _rows(live['plans']);
+    final plans = <int, ({String label, int period})>{};
+    for (final row in planRows) {
+      if (_id(row['project_id']) != project || row['is_archived'] == true) {
+        continue;
+      }
+      final id = _id(row['plan_id']) ?? _id(row['monthly_plan_id']);
+      if (id == null) continue;
+      final year = _id(row['period_year']);
+      final month = _id(row['period_month']);
+      final label = _monthLabel(row);
+      if (label.isNotEmpty) {
+        plans[id] = (label: label, period: (year ?? 0) * 12 + (month ?? 0));
+      }
     }
-
-    _projects = [
-      for (final project in store.entitiesOfType('project'))
-        if (project['project_id'] is int)
-          BoardProject(project['project_id'] as int, '${project['title'] ?? project['name'] ?? ''}'),
-    ];
-
+    final sortedPlans = plans.entries.toList()
+      ..sort((a, b) => b.value.period.compareTo(a.value.period));
     _months = [
-      for (final plan in store.entitiesOfType('monthly_plan'))
-        if (plan['monthly_plan_id'] is int)
-          BoardMonth('${plan['monthly_plan_id']}', _monthLabel(plan)),
+      for (final entry in sortedPlans)
+        BoardMonth('${entry.key}', entry.value.label),
     ];
+    if (!_months.any((m) => m.id == _monthId)) {
+      _monthId = _months.firstOrNull?.id;
+    }
+    final month = int.tryParse(_monthId ?? '');
+    final liveRows = _rows(live?['posts']);
+    final purged = {
+      for (final row in liveRows)
+        if (row['is_purged'] == true || row['is_purged'] == 1)
+          _id(row['workflow_instance_id']),
+    };
+    final mirror = postsFromMirror(store.posts())
+        .where(
+          (post) =>
+              post.projectId == project &&
+              !purged.contains(post.postId) &&
+              (month == null || post.monthlyPlanId == month),
+        )
+        .toList();
+    _cards = live == null
+        ? mirror
+        : mergeLive(
+            mirror,
+            {
+              ...live,
+              'posts': [
+                for (final row in liveRows)
+                  if (_id(row['project_id']) == project &&
+                      !purged.contains(_id(row['workflow_instance_id'])))
+                    row,
+              ],
+            },
+            template: template,
+            projectId: project,
+            monthlyPlanId: month,
+          );
 
+    final actualColumns = {
+      for (final post in _cards) post.postId: post.columnStageId,
+    };
+    final instances = <int, Set<int>>{};
+    final stageRows = live == null
+        ? store.entitiesOfType('stage')
+        : _rows(live['stages']);
+    for (final stage in stageRows) {
+      final postId = _id(stage['workflow_instance_id']);
+      final instance = _id(stage['stage_instance_id']);
+      if (instance == null || actualColumns[postId] != instance) continue;
+      var templateId = _id(stage['template_stage_id']);
+      if (templateId == null && live != null) {
+        // Temporary: the server has no stage-instance → template FK yet.
+        // Only use the number from the same live board snapshot, never from a
+        // separately cached template. If the labels contradict the numbered
+        // relation or the number is not unique, show no column instead.
+        final matches = template
+            .where((row) => row.number == _id(stage['stage_number']))
+            .toList();
+        if (matches.length == 1 &&
+            (stage['stage_name'] == matches.single.name ||
+                (matches.single.nameEn.isNotEmpty &&
+                    stage['stage_name'] == matches.single.nameEn))) {
+          templateId = matches.single.templateStageId;
+        }
+      }
+      if (templateId != null) {
+        instances.putIfAbsent(templateId, () => {}).add(instance);
+      }
+    }
+    final publishSteps = live == null
+        ? _app.publishSteps
+        : publishStepsFromRoles(template);
     _stages = [
-      for (final stage in _app.stages)
+      for (final row in template)
         BoardStage(
-          id: stage.stageId,
-          label: stage.name,
-          isContent: stage.number == 1,
-          publishStep: _app.publishSteps[stage.stageId],
+          id: row.templateStageId,
+          label: !_arabic && row.nameEn.isNotEmpty ? row.nameEn : row.name,
+          // Content is the named entry, not whichever stage happens to come first.
+          isContent: row.name == 'كونتنت' || row.nameEn == 'Content',
+          publishStep: publishSteps[row.templateStageId],
+          stageInstanceIds: instances[row.templateStageId] ?? const {},
         ),
     ];
-
-    final project = activeProject;
-    final month = activeMonth;
-    final stageIds = {for (final stage in _stages) stage.id};
-    _cards = [];
     _details.clear();
-    for (final task in _app.tasks) {
-      final data = store.taskData(task.taskId);
-      final taskProject = data?['project_id'];
-      final taskMonth = data?['monthly_plan_id'];
-      if (project != null && taskProject is int && taskProject != project.id) continue;
-      if (month != null && taskMonth != null && '$taskMonth' != month.id) continue;
-      // A card whose stage the mirror does not have still has to be somewhere:
-      // it goes in the "no stage" bucket the page already draws.
-      if (task.stageId != null && !stageIds.contains(task.stageId)) {
-        // kept: the page groups by stageId and puts unknown ids in its own bucket
-      }
-      _cards.add(task);
-
-      final performer = data?['performer_user_id'];
-      final performerName = performer is int ? employees[performer] : null;
-      final stage = _stages.where((s) => s.id == task.stageId).firstOrNull;
-      _details[task.taskId] = BoardCardDetails(
-        statusLabel: task.status,
-        monthLabel: month?.label,
-        assignment: performerName == null ? null : BoardAssignment(performerName, stageLabel: stage?.label),
-        signal: _signalFor(task.status),
+    for (final post in _cards) {
+      _details[post.postId] = BoardCardDetails(
+        projectLabel: activeProject?.name,
+        monthLabel: plans[post.monthlyPlanId]?.label,
       );
     }
   }
 
-  static BoardCardSignal? _signalFor(String? status) {
-    switch (status) {
-      case 'In Progress':
-        return BoardCardSignal.active;
-      case 'Task Under Review':
-        return BoardCardSignal.warning;
-      case 'Ready for Publishing Station':
-      case 'At Publishing Station':
-        return BoardCardSignal.approved;
-      case 'Closed & Published':
-        return BoardCardSignal.finished;
-      default:
-        return null;
-    }
-  }
+  static List<Map<String, dynamic>> _rows(Object? raw) => raw is List
+      ? [
+          for (final row in raw)
+            if (row is Map<String, dynamic>) row,
+        ]
+      : const [];
 
-  /// The plan's month as the board shows it, from whichever field the server
-  /// fills. No fallback to a due date: a card with no plan month shows none.
+  static int? _id(Object? value) => switch (value) {
+    int n => n,
+    String s => int.tryParse(s),
+    _ => null,
+  };
+
   static String _monthLabel(Map<String, dynamic> plan) {
     final label = plan['label'] ?? plan['name'] ?? plan['title'];
-    if (label is String && label.isNotEmpty) return label;
-    final year = plan['year'];
-    final month = plan['month'];
-    if (year is int && month is int) return '$year-$month';
-    return '';
+    if (label is String && label.trim().isNotEmpty) return label;
+    final year = _id(plan['period_year']) ?? _id(plan['year']);
+    final month = _id(plan['period_month']) ?? _id(plan['month']);
+    return year != null && month != null
+        ? '$year-${month.toString().padLeft(2, '0')}'
+        : '';
   }
-}
 
-extension _FirstOrNull<T> on Iterable<T> {
-  T? get firstOrNull => isEmpty ? null : first;
-}
-
-/// Kept for the page's own tests: a board with no data at all.
-class EmptyBoardData extends BoardData {
-  @override
-  List<BoardProject> get projects => const [];
-  @override
-  BoardProject? get activeProject => null;
-  @override
-  void selectProject(int projectId) {}
-  @override
-  List<BoardMonth> get months => const [];
-  @override
-  BoardMonth? get activeMonth => null;
-  @override
-  void selectMonth(String monthId) {}
-  @override
-  List<BoardStage> get stages => const [];
-  @override
-  List<TaskRow> get cards => const [];
-  @override
-  BoardCardDetails? details(int taskId) => null;
+  // No mutation is wired to this read-only adapter. In particular, generic
+  // Move permission cannot prove a drag's exact source and target atomically.
   @override
   bool canCreate(int stageId) => false;
   @override
-  bool canAssign(int taskId) => false;
+  bool canAssign(int postId) => false;
   @override
-  bool canMove(int taskId) => false;
+  bool canMove(int postId) => false;
   @override
-  Future<List<BoardDestination>> assignmentStages(int taskId) async => const [];
+  Future<List<BoardDestination>> assignmentStages(int postId) async => const [];
   @override
-  Future<List<BoardPerson>> departmentPeople(int taskId, int stageId) async => const [];
+  Future<List<BoardPerson>> departmentPeople(int postId, int stageId) async =>
+      const [];
   @override
-  Future<BoardAssignment> assign(int taskId, int stageId, int personId) async =>
-      throw UnsupportedError('no data');
+  Future<BoardAssignment> assign(int postId, int stageId, int personId) async =>
+      throw UnsupportedError('Board assignment unavailable');
   @override
-  Future<List<BoardDestination>> moveStages(int taskId) async => const [];
+  Future<List<BoardDestination>> moveStages(int postId) async => const [];
   @override
-  Future<void> move(int taskId, int stageId) async => throw UnsupportedError('no data');
+  Future<void> move(int postId, int stageId) async =>
+      throw UnsupportedError('Board move unavailable');
   @override
-  Future<void> createContent(int stageId, String title) async => throw UnsupportedError('no data');
+  Future<void> createContent(int stageId, String title) async =>
+      throw UnsupportedError('Board creation unavailable');
 }

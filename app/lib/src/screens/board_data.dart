@@ -1,6 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
+import '../board_posts.dart';
+
+enum BoardViewState { ready, loading, forbidden, offline, unavailable }
+
 /// Project- and account-scoped data. Implemented by the mirror/sync owner, not
 /// by the page. Projects are limited to the signed-in person's authorized
 /// scope. Cards, card details, and stages are limited to the selected project
@@ -9,6 +13,7 @@ import 'package:gempire_sync/gempire_sync.dart';
 /// The page does not substitute a status edit for a stage mutation. Each
 /// mutating method must enforce permission again.
 abstract class BoardData extends ChangeNotifier {
+  BoardViewState get viewState => BoardViewState.ready;
   List<BoardProject> get projects;
   BoardProject? get activeProject;
   void selectProject(int projectId);
@@ -16,23 +21,29 @@ abstract class BoardData extends ChangeNotifier {
   BoardMonth? get activeMonth;
   void selectMonth(String monthId);
   List<BoardStage> get stages;
-  List<TaskRow> get cards;
-  BoardCardDetails? details(int taskId);
+  List<BoardPost> get cards;
+
+  /// Missing unless the server can verify both this source and this exact
+  /// target atomically. The gesture alone does not authorize an operation.
+  BoardDropTarget? dragTarget(BoardPost post) => null;
+  Future<void> drop(BoardPost snapshot, BoardDropTarget target) async =>
+      throw UnsupportedError('No verified board drop');
+  BoardCardDetails? details(int postId);
   bool canCreate(int stageId);
-  bool canAssign(int taskId);
-  bool canMove(int taskId);
-  Future<List<BoardDestination>> assignmentStages(int taskId);
-  Future<List<BoardPerson>> departmentPeople(int taskId, int stageId);
+  bool canAssign(int postId);
+  bool canMove(int postId);
+  Future<List<BoardDestination>> assignmentStages(int postId);
+  Future<List<BoardPerson>> departmentPeople(int postId, int stageId);
 
   /// Return the confirmed assignment, or throw. This must not move the card
   /// or replace the current stage's executor. Refresh [details] from the same
   /// source of truth before returning.
-  Future<BoardAssignment> assign(int taskId, int stageId, int personId);
-  Future<List<BoardDestination>> moveStages(int taskId);
+  Future<BoardAssignment> assign(int postId, int stageId, int personId);
+  Future<List<BoardDestination>> moveStages(int postId);
 
   /// Use the server's Move rules, including review/stage exceptions. Return
   /// after the new position is reflected in the mirror, or throw.
-  Future<void> move(int taskId, int stageId);
+  Future<void> move(int postId, int stageId);
   Future<void> createContent(int stageId, String title);
 }
 
@@ -59,12 +70,18 @@ class BoardStage {
     required this.label,
     this.isContent = false,
     this.publishStep,
+    this.stageInstanceIds = const {},
   });
   final int id;
   final String label;
   final bool isContent;
   final BoardPublishStep? publishStep;
+  final Set<int> stageInstanceIds;
 }
+
+enum BoardDropKind { stage, publish }
+
+typedef BoardDropTarget = ({BoardDropKind kind, int? stageId});
 
 class BoardDestination {
   const BoardDestination(this.id, this.label, {this.peopleCount});

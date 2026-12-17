@@ -2,15 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
 import '../app_state.dart';
+import '../board_posts.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../widgets/status_banner.dart';
 import '../widgets/leave_request.dart';
 import 'board_card.dart';
 import 'board_data.dart';
-import 'task_card.dart';
-
-const Set<String> boardHiddenStatuses = {'cancelled', 'canceled', 'completed'};
 
 class BoardScreen extends StatefulWidget {
   const BoardScreen({
@@ -49,16 +47,11 @@ class _BoardScreenState extends State<BoardScreen> {
     super.dispose();
   }
 
-  bool _visible(TaskRow task) =>
-      !task.hidden &&
-      !boardHiddenStatuses.contains(task.status?.trim().toLowerCase());
   bool _stillHere(int id, (int?, String?) scope, BoardData? gateway) =>
       mounted &&
       identical(data, gateway) &&
-      (data?.activeProject?.id, data?.activeMonth?.id) == scope &&
-      (data?.cards ?? app.tasks).any(
-        (task) => task.taskId == id && _visible(task),
-      );
+      (gateway?.activeProject?.id, gateway?.activeMonth?.id) == scope &&
+      (gateway?.cards.any((post) => post.postId == id) ?? false);
 
   String get _failed => ar
       ? 'ما تمّش الحفظ. جرّب تاني بعد ما تتأكد من الاتصال.'
@@ -92,17 +85,17 @@ class _BoardScreenState extends State<BoardScreen> {
     );
   }
 
-  Future<void> _assign(TaskRow task) async {
+  Future<void> _assign(BoardPost task) async {
     final gateway = data;
     if (gateway == null ||
-        !gateway.canAssign(task.taskId) ||
-        !_busy.add(task.taskId)) {
+        !gateway.canAssign(task.postId) ||
+        !_busy.add(task.postId)) {
       return;
     }
     final scope = (gateway.activeProject?.id, gateway.activeMonth?.id);
     try {
-      final stages = await gateway.assignmentStages(task.taskId);
-      if (!_stillHere(task.taskId, scope, gateway)) return;
+      final stages = await gateway.assignmentStages(task.postId);
+      if (!_stillHere(task.postId, scope, gateway)) return;
       final stage = await _choose(
         ar
             ? 'إسناد إلى مرحلة: اختار المرحلة'
@@ -114,9 +107,9 @@ class _BoardScreenState extends State<BoardScreen> {
             ? '${stage.label} (${stage.peopleCount} شغالين في المرحلة دي)'
             : '${stage.label} (${stage.peopleCount} people in this stage)',
       );
-      if (stage == null || !_stillHere(task.taskId, scope, gateway)) return;
-      final people = await gateway.departmentPeople(task.taskId, stage.id);
-      if (!_stillHere(task.taskId, scope, gateway)) return;
+      if (stage == null || !_stillHere(task.postId, scope, gateway)) return;
+      final people = await gateway.departmentPeople(task.postId, stage.id);
+      if (!_stillHere(task.postId, scope, gateway)) return;
       final person = await _choose(
         ar
             ? '${stage.label}: مين هيشتغلها؟'
@@ -125,111 +118,96 @@ class _BoardScreenState extends State<BoardScreen> {
         (person) => person.name,
       );
       if (person == null ||
-          !_stillHere(task.taskId, scope, gateway) ||
-          !gateway.canAssign(task.taskId)) {
+          !_stillHere(task.postId, scope, gateway) ||
+          !gateway.canAssign(task.postId)) {
         return;
       }
-      final confirmed = await gateway.assign(task.taskId, stage.id, person.id);
-      if (!_stillHere(task.taskId, scope, gateway)) return;
+      final confirmed = await gateway.assign(task.postId, stage.id, person.id);
+      if (!_stillHere(task.postId, scope, gateway)) return;
       _tell(
         ar
             ? 'تم الإسناد لقسم ${confirmed.stageLabel ?? stage.label} للموظف ${confirmed.name}. الكارت فضل مكانه.'
             : 'Assigned to ${confirmed.name} in ${confirmed.stageLabel ?? stage.label}. The card stayed in place.',
       );
     } catch (_) {
-      if (_stillHere(task.taskId, scope, gateway)) _tell(_failed);
+      if (_stillHere(task.postId, scope, gateway)) _tell(_failed);
     } finally {
-      _busy.remove(task.taskId);
+      _busy.remove(task.postId);
     }
   }
 
-  /// The step a drag may move a card to, from the step it sits in now.
-  ///
-  /// Forward only, and only from review to publishing: a card in the review
-  /// row may be dragged on to the publishing row, and a card anywhere else does
-  /// not lift. The publishing row answers null - a card there is waiting to be
-  /// published, not to be sent back - so there is no reverse drag to wire up by
-  /// accident. Every other move is the card's own Move action, which asks the
-  /// server which destinations exist.
-  ///
-  /// **Do not rebuild a reverse edge from the server's own comment.** The
-  /// handler (`move_post` in app/api/routes/production_board.py) says the last
-  /// two columns are a free run in both directions, and the code it runs does
-  /// not: `free_lane` refuses when the card stands in the final row, and with
-  /// five template rows جاهز للنشر is the final row. A card there answers 422
-  /// "A card only moves forward. Use Return to work to send it back." The test
-  /// beside this file is the authority on the direction, not the comment.
-  BoardPublishStep? _dragSuccessor(BoardPublishStep? from) => switch (from) {
-    BoardPublishStep.review => BoardPublishStep.readyToPublish,
-    _ => null,
-  };
-
-  int? _dragDestination(TaskRow task) {
+  BoardDropTarget? _dragDestination(BoardPost post) {
+    if (!kBoardDragEnabled || _busy.contains(post.postId)) return null;
     final gateway = data;
-    if (!kBoardDragEnabled) return null;
-    if (gateway == null ||
-        !_visible(task) ||
-        !gateway.canMove(task.taskId) ||
-        _busy.contains(task.taskId))
-      return null;
-    return _dragDestinationWhileMoving(task, gateway);
+    if (gateway == null) return null;
+    return gateway.dragTarget(post);
   }
 
-  int? _dragDestinationWhileMoving(TaskRow task, BoardData gateway) {
-    final current = gateway.cards
-        .where((row) => row.taskId == task.taskId && _visible(row))
-        .firstOrNull;
-    if (current == null || current.stageId != task.stageId) return null;
-    final stages = gateway.stages;
-    final from = stages
-        .where((stage) => stage.id == current.stageId)
-        .firstOrNull;
-    final step = _dragSuccessor(from?.publishStep);
-    if (step == null) return null;
-    final destinations = stages
-        .where((stage) => stage.publishStep == step)
-        .toList();
-    // No inferred destination if a workflow is incomplete or ambiguous.
-    return destinations.length == 1 ? destinations.single.id : null;
-  }
-
-  /// Moves a card, either from the card's own Move action (which asks the
-  /// server which destinations exist, so the list is the server's answer and
-  /// not the client's guess) or from a drop, which can only happen when drag is
-  /// on. Offline the gateway refuses, and that refusal is the backstop.
-  Future<void> _move(TaskRow task, [int? droppedStage]) async {
+  Future<void> _drop(BoardPost post, BoardDropTarget target) async {
     final gateway = data;
     if (gateway == null ||
-        !gateway.canMove(task.taskId) ||
-        (droppedStage != null && _dragDestination(task) != droppedStage) ||
-        !_busy.add(task.taskId)) {
+        _dragDestination(post) != target ||
+        !_busy.add(post.postId)) {
       return;
     }
     final scope = (gateway.activeProject?.id, gateway.activeMonth?.id);
     try {
-      final choices = (await gateway.moveStages(
-        task.taskId,
-      )).where((s) => s.id != task.stageId).toList();
-      if (!_stillHere(task.taskId, scope, gateway)) return;
-      final stage = await _choose(
-        ar ? 'نقل إلى مرحلة' : 'Move to stage',
-        droppedStage == null
-            ? choices
-            : choices.where((s) => s.id == droppedStage).toList(),
-        (s) => s.label,
+      final publishing = target.kind == BoardDropKind.publish;
+      final label = publishing
+          ? (ar ? 'تم النشر' : 'Published')
+          : gateway.stages
+                .where((stage) => stage.id == target.stageId)
+                .firstOrNull
+                ?.label;
+      if (label == null) return;
+      final confirmed = await _choose(
+        publishing
+            ? (ar ? 'نشر الكارت؟' : 'Publish post?')
+            : (ar ? 'نقل إلى مرحلة' : 'Move to stage'),
+        [label],
+        (choice) => choice,
       );
-      if (stage == null ||
-          !_stillHere(task.taskId, scope, gateway) ||
-          !gateway.canMove(task.taskId) ||
-          (droppedStage != null &&
-              _dragDestinationWhileMoving(task, gateway) != droppedStage)) {
+      if (confirmed == null ||
+          !_stillHere(post.postId, scope, gateway) ||
+          gateway.dragTarget(post) != target) {
         return;
       }
-      await gateway.move(task.taskId, stage.id);
+      // The immutable post snapshot carries the starting stage and status.
+      // The gateway must recheck the exact operation on the server atomically.
+      await gateway.drop(post, target);
     } catch (_) {
-      if (_stillHere(task.taskId, scope, gateway)) _tell(_failed);
+      if (_stillHere(post.postId, scope, gateway)) _tell(_failed);
     } finally {
-      _busy.remove(task.taskId);
+      _busy.remove(post.postId);
+    }
+  }
+
+  Future<void> _move(BoardPost post) async {
+    final gateway = data;
+    if (gateway == null ||
+        !gateway.canMove(post.postId) ||
+        !_busy.add(post.postId)) {
+      return;
+    }
+    final scope = (gateway.activeProject?.id, gateway.activeMonth?.id);
+    try {
+      final choices = await gateway.moveStages(post.postId);
+      if (!_stillHere(post.postId, scope, gateway)) return;
+      final stage = await _choose(
+        ar ? 'نقل إلى مرحلة' : 'Move to stage',
+        choices,
+        (value) => value.label,
+      );
+      if (stage == null ||
+          !_stillHere(post.postId, scope, gateway) ||
+          !gateway.canMove(post.postId)) {
+        return;
+      }
+      await gateway.move(post.postId, stage.id);
+    } catch (_) {
+      if (_stillHere(post.postId, scope, gateway)) _tell(_failed);
+    } finally {
+      _busy.remove(post.postId);
     }
   }
 
@@ -277,16 +255,84 @@ class _BoardScreenState extends State<BoardScreen> {
     }
   }
 
-  void _open(TaskRow task) {
-    final scope = (data?.activeProject?.id, data?.activeMonth?.id);
-    if (!_stillHere(task.taskId, scope, data) ||
-        app.tasks.every((row) => row.taskId != task.taskId || !_visible(row))) {
-      return;
-    }
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => TaskCardScreen(app: app, task: task),
-      ),
+  ({BoardData gateway, (int?, String?) scope, int postId})? _openedPost;
+
+  void _open(BoardPost post) {
+    final gateway = data;
+    final scope = (gateway?.activeProject?.id, gateway?.activeMonth?.id);
+    if (gateway == null || !_stillHere(post.postId, scope, gateway)) return;
+    setState(
+      () => _openedPost = (gateway: gateway, scope: scope, postId: post.postId),
+    );
+  }
+
+  Widget _bodyWithPostDetails() {
+    final opened = _openedPost;
+    final current =
+        opened != null &&
+            _stillHere(opened.postId, opened.scope, opened.gateway)
+        ? opened.gateway.cards
+              .where((row) => row.postId == opened.postId)
+              .firstOrNull
+        : null;
+    if (current == null) return _boardBody();
+    final live = current.live;
+    // Keep private post details inside the account-bound board. A global
+    // Navigator dialog can survive replacing the workspace with the PIN gate.
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        _boardBody(),
+        Positioned.fill(
+          child: ModalBarrier(
+            color: Colors.black54,
+            dismissible: true,
+            onDismiss: () => setState(() => _openedPost = null),
+          ),
+        ),
+        AlertDialog(
+          key: const ValueKey('board-post-detail'),
+          title: Text(current.title),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (current.content?.isNotEmpty == true)
+                    SelectableText(current.content!),
+                  if (live != null) ...[
+                    if (live.files.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(ar ? 'المرفقات' : 'Attachments'),
+                      for (final file in live.files) Text(file.filename),
+                    ],
+                    if (live.cancelledAt != null)
+                      Text(
+                        '${ar ? 'اتلغى في' : 'Cancelled at'}: ${live.cancelledAt}',
+                      ),
+                    if (live.cancelledBy != null)
+                      Text(
+                        '${ar ? 'معرّف اللي ألغى' : 'Cancelled by ID'}: ${live.cancelledBy}',
+                      ),
+                    if (live.skippedStageNames.isNotEmpty)
+                      Text(
+                        '${ar ? 'المراحل اللي اتخطّت' : 'Skipped stages'}: ${live.skippedStageNames.join('، ')}',
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => setState(() => _openedPost = null),
+              child: Text(ar ? Ar.close : 'Close'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -298,18 +344,6 @@ class _BoardScreenState extends State<BoardScreen> {
       curve: Curves.easeOut,
     );
   }
-
-  List<BoardStage> _cachedStages() => [
-    for (final stage in app.stages)
-      BoardStage(
-        id: stage.stageId,
-        label: stage.name,
-        isContent: const {
-          'content',
-          'كونتنت',
-        }.contains(stage.name.trim().toLowerCase()),
-      ),
-  ];
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -396,25 +430,45 @@ class _BoardScreenState extends State<BoardScreen> {
               ],
             )
           : null,
-      body: _boardBody(),
+      body: _bodyWithPostDetails(),
     ),
   );
 
+  String get _emptyMessage => switch (data?.viewState) {
+    BoardViewState.forbidden =>
+      ar
+          ? 'مالَكش صلاحية تفتح لوحة المشروع ده'
+          : 'You cannot open this project board',
+    BoardViewState.loading =>
+      ar ? 'بنحمّل لوحة الإنتاج' : 'Loading Production Board',
+    BoardViewState.offline =>
+      ar
+          ? 'مفيش اتصال لتحميل لوحة الإنتاج'
+          : 'Offline. Production Board could not load.',
+    BoardViewState.unavailable ||
+    null => ar ? 'لوحة الإنتاج مش متاحة' : 'Production Board unavailable',
+    BoardViewState.ready => ar ? Ar.nothingOnBoard : 'No posts on this board',
+  };
+
   Widget _boardBody() {
-    final stages = data?.stages ?? _cachedStages();
+    final stages = data?.stages ?? const <BoardStage>[];
     final known = {for (final stage in stages) stage.id};
-    final byStage = <int?, List<TaskRow>>{};
-    for (final task in data?.cards ?? app.tasks) {
-      if (_visible(task)) {
-        byStage
-            .putIfAbsent(
-              known.contains(task.stageId) ? task.stageId : null,
-              () => [],
-            )
-            .add(task);
+    final byStage = <int?, List<BoardPost>>{};
+    final published = <BoardPost>[];
+    for (final post in data?.cards ?? const <BoardPost>[]) {
+      if (post.status == 'Completed' || post.status == 'Published') {
+        published.add(post);
+        continue;
       }
+      final column = stages
+          .where((s) => s.stageInstanceIds.contains(post.columnStageId))
+          .toList();
+      byStage
+          .putIfAbsent(column.length == 1 ? column.single.id : null, () => [])
+          .add(post);
     }
     final orphans = byStage[null] ?? const [];
+    final showPublished = stages.isNotEmpty || published.isNotEmpty;
     final active =
         (known.contains(_activeStage) ? _activeStage : null) ??
         (stages.where((stage) => stage.isContent).firstOrNull?.id ??
@@ -520,13 +574,27 @@ class _BoardScreenState extends State<BoardScreen> {
                         _jump(index * (_columnWidth + _gap));
                       },
                     ),
+                  if (showPublished)
+                    BoardPill(
+                      key: const ValueKey('stage-pill-published'),
+                      text: ar ? 'تم النشر' : 'Published',
+                      onTap: () {
+                        if (_scroll.hasClients &&
+                            _scroll.position.hasContentDimensions) {
+                          _jump(_scroll.position.maxScrollExtent);
+                        }
+                      },
+                    ),
                 ],
               ),
             ),
             const SizedBox(height: 10),
             LayoutBuilder(
               builder: (context, constraints) {
-                final count = stages.length + (orphans.isEmpty ? 0 : 1);
+                final count =
+                    stages.length +
+                    (orphans.isEmpty ? 0 : 1) +
+                    (showPublished ? 1 : 0);
                 final boardWidth =
                     expandedMonthWidth +
                     _monthGap +
@@ -594,12 +662,12 @@ class _BoardScreenState extends State<BoardScreen> {
               },
             ),
             const SizedBox(height: 10),
-            if (stages.isEmpty && orphans.isEmpty)
-              const Expanded(
+            if (stages.isEmpty && orphans.isEmpty && published.isEmpty)
+              Expanded(
                 child: Center(
                   child: Text(
-                    Ar.nothingOnBoard,
-                    style: TextStyle(color: ErpTheme.dim),
+                    _emptyMessage,
+                    style: const TextStyle(color: ErpTheme.dim),
                   ),
                 ),
               )
@@ -676,6 +744,8 @@ class _BoardScreenState extends State<BoardScreen> {
                           for (final stage in stages)
                             _column(stage, byStage[stage.id] ?? const []),
                           if (orphans.isNotEmpty) _column(null, orphans),
+                          if (showPublished)
+                            _column(null, published, published: true),
                         ],
                       ),
                     ),
@@ -688,10 +758,14 @@ class _BoardScreenState extends State<BoardScreen> {
     );
   }
 
-  Widget _column(BoardStage? stage, List<TaskRow> tasks) {
+  Widget _column(
+    BoardStage? stage,
+    List<BoardPost> tasks, {
+    bool published = false,
+  }) {
     final content = stage?.isContent ?? false;
     final column = Container(
-      key: ValueKey('board-column-${stage?.id}'),
+      key: ValueKey('board-column-${published ? 'published' : stage?.id}'),
       width: _columnWidth,
       margin: const EdgeInsetsDirectional.only(end: _gap),
       decoration: BoxDecoration(
@@ -710,7 +784,9 @@ class _BoardScreenState extends State<BoardScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      stage?.label ?? (ar ? Ar.noStage : 'No stage'),
+                      published
+                          ? (ar ? 'تم النشر' : 'Published')
+                          : (stage?.label ?? (ar ? Ar.noStage : 'No stage')),
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 15,
@@ -751,16 +827,16 @@ class _BoardScreenState extends State<BoardScreen> {
                   itemCount: tasks.length,
                   itemBuilder: (_, index) {
                     final task = tasks[index];
-                    final canMove = data?.canMove(task.taskId) ?? false;
+                    final canMove = data?.canMove(task.postId) ?? false;
                     final card = ProductionBoardCard(
-                      key: ValueKey('board-card-${task.taskId}'),
+                      key: ValueKey('board-card-${task.postId}'),
                       task: task,
-                      details: data?.details(task.taskId),
+                      details: data?.details(task.postId),
                       projectLabel: data?.activeProject?.name,
                       ar: ar,
                       isContent: content,
                       onOpen: () => _open(task),
-                      onAssign: data?.canAssign(task.taskId) == true
+                      onAssign: data?.canAssign(task.postId) == true
                           ? () => _assign(task)
                           : null,
                       onMove: canMove ? () => _move(task) : null,
@@ -768,7 +844,7 @@ class _BoardScreenState extends State<BoardScreen> {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: _dragDestination(task) != null
-                          ? Draggable<TaskRow>(
+                          ? Draggable<BoardPost>(
                               data: task,
                               affinity: Axis.horizontal,
                               maxSimultaneousDrags: 1,
@@ -783,7 +859,7 @@ class _BoardScreenState extends State<BoardScreen> {
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(
-                                    task.title ?? '',
+                                    task.title,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -804,19 +880,16 @@ class _BoardScreenState extends State<BoardScreen> {
         ),
       ),
     );
-    // The two ends of the free run accept a drop, in either direction: the
-    // server allows review -> publishing and publishing -> review, and nothing
-    // else lifts in the first place. A work column is never a destination, so
-    // it is not a target and shows no highlight.
-    if (data == null ||
-        stage == null ||
-        (stage.publishStep != BoardPublishStep.review &&
-            stage.publishStep != BoardPublishStep.readyToPublish))
+    // The gateway, not a label or a stage position, owns eligible targets.
+    if (!kBoardDragEnabled || data == null || (!published && stage == null)) {
       return column;
-    return DragTarget<TaskRow>(
-      onWillAcceptWithDetails: (drag) =>
-          _dragDestination(drag.data) == stage.id,
-      onAcceptWithDetails: (drag) => _move(drag.data, stage.id),
+    }
+    final BoardDropTarget target = published
+        ? (kind: BoardDropKind.publish, stageId: null)
+        : (kind: BoardDropKind.stage, stageId: stage!.id);
+    return DragTarget<BoardPost>(
+      onWillAcceptWithDetails: (drag) => _dragDestination(drag.data) == target,
+      onAcceptWithDetails: (drag) => _drop(drag.data, target),
       builder: (context, candidates, _) => DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(

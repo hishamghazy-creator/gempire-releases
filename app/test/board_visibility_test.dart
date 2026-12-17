@@ -52,7 +52,7 @@ void main() {
   });
 
   group('what the board draws', () {
-    testWidgets('a cancelled or completed task is not a card', (tester) async {
+    testWidgets('a task never becomes a production post when there is no adapter', (tester) async {
       tester.view.physicalSize = const Size(1280, 720);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -68,7 +68,8 @@ void main() {
       await tester.pumpWidget(_shell(BoardScreen(app: app)));
       await tester.pumpAndSettle();
 
-      expect(find.text('شغل ماشي'), findsOneWidget);
+      expect(find.text('شغل ماشي'), findsNothing);
+      expect(find.text('لوحة الإنتاج مش متاحة'), findsOneWidget);
       expect(find.text('اتلغى خلاص'), findsNothing, reason: 'cancelled is not on the board');
       expect(find.text('خلص خلاص'), findsNothing, reason: 'completed is not either');
       // Still in the file: another screen may open them by id.
