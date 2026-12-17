@@ -23,7 +23,8 @@ TaskRow _card(int id, String title, int stage, {bool hidden = false}) =>
     );
 
 class _Fixture extends BoardData {
-  _Fixture({this.ar = true});
+  _Fixture({this.ar = true, this.taskStage = 1});
+  int taskStage;
   final bool ar;
   var assigned = const BoardAssignment('مهاب');
   var assignCount = 0;
@@ -49,14 +50,25 @@ class _Fixture extends BoardData {
     BoardStage(id: 1, label: ar ? 'كونتنت' : 'Content', isContent: true),
     BoardStage(id: 2, label: ar ? 'ميديا برودكشن' : 'Media Production'),
     BoardStage(id: 3, label: ar ? 'تصميم' : 'Design'),
-    BoardStage(id: 4, label: ar ? 'مراجعة' : 'Review'),
-    BoardStage(id: 5, label: ar ? 'جاهز للنشر' : 'Ready to Publish'),
-    BoardStage(id: 6, label: ar ? 'تم النشر' : 'Published'),
+    BoardStage(
+      id: 4,
+      label: ar ? 'مراجعة' : 'Review',
+      publishStep: BoardPublishStep.review,
+    ),
+    BoardStage(
+      id: 5,
+      label: ar ? 'جاهز للنشر' : 'Ready to Publish',
+      publishStep: BoardPublishStep.readyToPublish,
+    ),
+    BoardStage(
+      id: 6,
+      label: ar ? 'تم النشر' : 'Published',
+      publishStep: BoardPublishStep.published,
+    ),
   ];
   @override
   List<TaskRow> get cards => [
-    if (!_removed)
-      _card(1, ar ? 'اختبار إسناد' : 'Assign test', moveCount == 0 ? 1 : 2),
+    if (!_removed) _card(1, ar ? 'اختبار إسناد' : 'Assign test', taskStage),
     _card(2, ar ? 'فيديو' : 'Video', 2),
     _card(3, ar ? 'تصميم البوست' : 'Post design', 3),
     _card(4, 'Morning post', 3),
@@ -103,12 +115,16 @@ class _Fixture extends BoardData {
 
   @override
   Future<List<BoardDestination>> moveStages(int taskId) async => [
-    BoardDestination(2, stages[1].label),
+    // Offer every other stage by button in the fixture, to prove the drag
+    // restriction is a separate rule rather than hidden in CanMove.
+    for (final stage in stages.where((s) => s.id != taskStage))
+      BoardDestination(stage.id, stage.label),
   ];
   @override
   Future<void> move(int taskId, int stageId) async {
-    if (taskId != 1 || stageId != 2) throw StateError('not accepted');
+    if (taskId != 1 || stageId == taskStage) throw StateError('not accepted');
     moveCount++;
+    taskStage = stageId;
     notifyListeners();
   }
 
@@ -266,29 +282,94 @@ void main() {
     },
   );
 
-  testWidgets('drag to Media confirms a distinct Move and never assigns', (
-    tester,
-  ) async {
-    final fixture = _Fixture();
-    await mount(tester, fixture);
-    final card = find.byKey(const ValueKey('board-card-1'));
-    final target = find.byKey(const ValueKey('board-column-2'));
-    await tester.dragFrom(
-      tester.getCenter(card),
-      tester.getCenter(target) - tester.getCenter(card),
-    );
+  Finder column(int id) => find.byKey(ValueKey('board-column-$id'));
+  final card = find.byKey(const ValueKey('board-card-1'));
+
+  Future<void> revealPublishStages(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('stage-pill-6')));
     await tester.pumpAndSettle();
-    expect(fixture.moveCount, 0, reason: 'dropping alone does not commit');
-    final dialog = find.byType(SimpleDialog);
-    expect(find.text('نقل إلى مرحلة'), findsOneWidget);
-    await tester.tap(
-      find.descendant(of: dialog, matching: find.text('ميديا برودكشن')),
+  }
+
+  for (final (source, target, label) in [
+    (4, 5, 'جاهز للنشر'),
+    (5, 6, 'تم النشر'),
+  ]) {
+    testWidgets('only the specified publish pair $source → $target drags', (
+      tester,
+    ) async {
+      final fixture = _Fixture(taskStage: source);
+      await mount(tester, fixture);
+      await revealPublishStages(tester);
+      expect(
+        find.ancestor(of: card, matching: find.byType(Draggable<TaskRow>)),
+        findsOneWidget,
+      );
+      await tester.dragFrom(
+        tester.getCenter(card),
+        tester.getCenter(column(target)) - tester.getCenter(card),
+      );
+      await tester.pumpAndSettle();
+      expect(fixture.moveCount, 0);
+      final dialog = find.byType(SimpleDialog);
+      expect(find.text('نقل إلى مرحلة'), findsOneWidget);
+      await tester.tap(find.descendant(of: dialog, matching: find.text(label)));
+      await tester.pumpAndSettle();
+      expect(fixture.assignCount, 0);
+      expect(fixture.moveCount, 1);
+      expect(
+        find.descendant(of: column(target), matching: card),
+        findsOneWidget,
+      );
+    });
+  }
+
+  for (final source in [1, 2, 3, 6]) {
+    testWidgets('stage $source never lifts, even with Move permission', (
+      tester,
+    ) async {
+      final fixture = _Fixture(taskStage: source);
+      await mount(tester, fixture);
+      if (source == 6) await revealPublishStages(tester);
+      expect(card, findsOneWidget);
+      expect(
+        find.ancestor(of: card, matching: find.byType(Draggable<TaskRow>)),
+        findsNothing,
+      );
+      final drag = await tester.startGesture(tester.getCenter(card));
+      await drag.moveBy(const Offset(28, 0));
+      await tester.pump();
+      expect(
+        find.text('اختبار إسناد'),
+        findsOneWidget,
+        reason: 'no lift feedback',
+      );
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(fixture.moveCount, 0);
+    });
+  }
+
+  for (final (source, target) in [(5, 4), (4, 6)]) {
+    testWidgets(
+      'drag cannot go from $source to forbidden destination $target',
+      (tester) async {
+        final fixture = _Fixture(taskStage: source);
+        await mount(tester, fixture);
+        await revealPublishStages(tester);
+        await tester.dragFrom(
+          tester.getCenter(card),
+          tester.getCenter(column(target)) - tester.getCenter(card),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(SimpleDialog), findsNothing);
+        expect(fixture.moveCount, 0);
+        expect(
+          find.descendant(of: column(source), matching: card),
+          findsOneWidget,
+        );
+      },
     );
-    await tester.pumpAndSettle();
-    expect(fixture.assignCount, 0);
-    expect(fixture.moveCount, 1);
-    expect(find.descendant(of: target, matching: card), findsOneWidget);
-  });
+  }
 
   testWidgets('card removed while picker is open cannot be assigned', (
     tester,

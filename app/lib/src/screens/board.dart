@@ -142,10 +142,45 @@ class _BoardScreenState extends State<BoardScreen> {
     }
   }
 
+  BoardPublishStep? _dragSuccessor(BoardPublishStep? from) => switch (from) {
+    BoardPublishStep.review => BoardPublishStep.readyToPublish,
+    BoardPublishStep.readyToPublish => BoardPublishStep.published,
+    _ => null,
+  };
+
+  int? _dragDestination(TaskRow task) {
+    final gateway = data;
+    if (gateway == null ||
+        !_visible(task) ||
+        !gateway.canMove(task.taskId) ||
+        _busy.contains(task.taskId))
+      return null;
+    return _dragDestinationWhileMoving(task, gateway);
+  }
+
+  int? _dragDestinationWhileMoving(TaskRow task, BoardData gateway) {
+    final current = gateway.cards
+        .where((row) => row.taskId == task.taskId && _visible(row))
+        .firstOrNull;
+    if (current == null || current.stageId != task.stageId) return null;
+    final stages = gateway.stages;
+    final from = stages
+        .where((stage) => stage.id == current.stageId)
+        .firstOrNull;
+    final step = _dragSuccessor(from?.publishStep);
+    if (step == null) return null;
+    final destinations = stages
+        .where((stage) => stage.publishStep == step)
+        .toList();
+    // No inferred destination if a workflow is incomplete or ambiguous.
+    return destinations.length == 1 ? destinations.single.id : null;
+  }
+
   Future<void> _move(TaskRow task, [int? droppedStage]) async {
     final gateway = data;
     if (gateway == null ||
         !gateway.canMove(task.taskId) ||
+        (droppedStage != null && _dragDestination(task) != droppedStage) ||
         !_busy.add(task.taskId)) {
       return;
     }
@@ -164,7 +199,9 @@ class _BoardScreenState extends State<BoardScreen> {
       );
       if (stage == null ||
           !_stillHere(task.taskId, scope, gateway) ||
-          !gateway.canMove(task.taskId)) {
+          !gateway.canMove(task.taskId) ||
+          (droppedStage != null &&
+              _dragDestinationWhileMoving(task, gateway) != droppedStage)) {
         return;
       }
       await gateway.move(task.taskId, stage.id);
@@ -706,7 +743,7 @@ class _BoardScreenState extends State<BoardScreen> {
                     );
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: canMove
+                      child: _dragDestination(task) != null
                           ? Draggable<TaskRow>(
                               data: task,
                               affinity: Axis.horizontal,
@@ -743,11 +780,14 @@ class _BoardScreenState extends State<BoardScreen> {
         ),
       ),
     );
-    if (stage == null || data == null) return column;
+    if (data == null ||
+        stage == null ||
+        (stage.publishStep != BoardPublishStep.readyToPublish &&
+            stage.publishStep != BoardPublishStep.published))
+      return column;
     return DragTarget<TaskRow>(
       onWillAcceptWithDetails: (drag) =>
-          drag.data.stageId != stage.id &&
-          (data?.canMove(drag.data.taskId) ?? false),
+          _dragDestination(drag.data) == stage.id,
       onAcceptWithDetails: (drag) => _move(drag.data, stage.id),
       builder: (context, candidates, _) => DecoratedBox(
         position: DecorationPosition.foreground,

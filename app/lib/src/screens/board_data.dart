@@ -44,15 +44,21 @@ class BoardMonth {
   final String label;
 }
 
+/// Canonical publish-pipeline roles from the board data source. A custom
+/// column with the same display label must not acquire drag and drop.
+enum BoardPublishStep { review, readyToPublish, published }
+
 class BoardStage {
   const BoardStage({
     required this.id,
     required this.label,
     this.isContent = false,
+    this.publishStep,
   });
   final int id;
   final String label;
   final bool isContent;
+  final BoardPublishStep? publishStep;
 }
 
 class BoardDestination {
