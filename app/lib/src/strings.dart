@@ -295,7 +295,11 @@ class Ar {
   };
 
   // leave
-  static const requestLeaveTitle = 'إجازة';
+  // Not the rail's word for the leave page, deliberately. The rail's row is
+  // الإجازات - a page that lists leave - and this is a dialog that asks for one,
+  // opened from the board, with no page behind it. A dialog titled with the
+  // list's plural would name a page the person never sees.
+  static const requestLeaveTitle = 'طلب إجازة';
   static const from = 'من (سنة-شهر-يوم)';
   static const to = 'إلى (سنة-شهر-يوم)';
   static const reason = 'السبب';
