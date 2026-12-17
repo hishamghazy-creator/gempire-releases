@@ -78,7 +78,8 @@ jobs:
             --build-name="$GEMPIRE_VERSION_NAME" --build-number="$GEMPIRE_BUILD_NUMBER" \
             --dart-define=GEMPIRE_API_URL=https://gempire-api.fastapicloud.dev \
             --dart-define=GEMPIRE_BUILD="$GEMPIRE_BUILD_NUMBER" \
-            --dart-define=GEMPIRE_VERSION="$GEMPIRE_VERSION_NAME"
+            --dart-define=GEMPIRE_VERSION="$GEMPIRE_VERSION_NAME" \
+            --dart-define=GEMPIRE_SELF_UPDATE=false
 
       - name: Record what was built
         run: |
