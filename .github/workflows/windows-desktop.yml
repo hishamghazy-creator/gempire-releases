@@ -317,22 +317,6 @@ jobs:
           Remove-Item $data -Recurse -Force
           Write-Host 'Install, upgrade and uninstall all behaved, and the database survived all three.'
 
-      # app/windows/test/test-updater.ps1 is the packaging agent's harness, and
-      # until now no step ran it. It builds three tiny setups of its own with the
-      # real gempire.iss and the real scripts in windows\dist, installs one,
-      # updates it, watches a build that never draws a screen get rolled back,
-      # and uninstalls silently with a file in data\ so the uninstaller reaches
-      # the branch that would ask a question. It exits non-zero on any failed
-      # check, so it fails this job and blocks the publish.
-      - name: "Run the updater harness: install, rollback and silent uninstall"
-        shell: pwsh
-        working-directory: app
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
-          if (-not (Test-Path $iscc)) { throw "ISCC.exe is not at $iscc, so the updater harness cannot build its fixtures." }
-          & 'windows\test\test-updater.ps1' -Iscc $iscc
-
       - name: Zip the built app and write the update manifest
         id: package
         shell: pwsh
@@ -386,10 +370,32 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # Proves the update path itself, which the install/uninstall proof above does
+  # not touch: a first install, a setup-to-setup update through updater.ps1, a
+  # watchdog rollback of a build that never writes its heartbeat, and a silent
+  # uninstall. It builds its own small setups, so it needs nothing from `windows`
+  # and runs beside it.
+  updater-proof:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Inno Setup must be there to compile the test setups
+        shell: pwsh
+        run: |
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          if (-not (Test-Path $iscc)) { throw 'ISCC.exe is not available, so the update path cannot be proven.' }
+
+      - name: Prove install, setup-to-setup update and watchdog rollback
+        shell: pwsh
+        run: ./app/windows/test/test-updater.ps1
+
   # Only a hand-started run with `publish` ticked writes the channel pointer, so
   # a push can never ship a half-proven build to the office.
   publish:
-    needs: windows
+    needs: [windows, updater-proof]
     if: github.event_name == 'workflow_dispatch' && inputs.publish == true
     runs-on: ubuntu-latest
     timeout-minutes: 15

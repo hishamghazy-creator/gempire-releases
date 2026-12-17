@@ -237,7 +237,28 @@ try {
   Check 'the rollback reason is written down' (Test-Path (Join-Path $state 'last-rollback.txt'))
   Check 'the app was started again' (@(Get-Process -Name 'gempire_desktop' -ErrorAction SilentlyContinue).Count -gt 0)
 
-  Step '4. There is one state folder, and it is not the program folder'
+  Step '4. A silent uninstall finishes and keeps the database'
+  # The uninstaller asks about the database in a form. Inno calls the same code
+  # during a silent uninstall, so a form there hangs an unattended uninstall for
+  # ever. With a file in data\ the branch is really taken: this is the first
+  # check that has ever exercised it.
+  Stop-Stub
+  $dataDir = Join-Path $state 'data'
+  New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+  $dataFile = Join-Path $dataDir 'client-1.db'
+  Set-Content -Path $dataFile -Value 'pretend database' -Encoding ASCII
+  $uninstaller = @(Get-ChildItem $appDir -Filter 'unins*.exe' -ErrorAction SilentlyContinue) | Select-Object -First 1
+  Check 'the uninstaller is there' ($null -ne $uninstaller)
+  if ($uninstaller) {
+    $u = Start-Process -FilePath $uninstaller.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru
+    $finished = $u.WaitForExit(90000)
+    if (-not $finished) { try { $u.Kill() } catch { } }
+    Check 'a silent uninstall finished without waiting for an answer' $finished
+    Check 'the database survived the uninstall' (Test-Path $dataFile)
+    Check 'the program folder is gone' (-not (Test-Path $exe))
+  }
+
+  Step '5. There is one state folder, and it is not the program folder'
   Check 'nothing was written beside the program folder' (-not (Test-Path (Join-Path $programs 'started.txt')))
   Check 'the update log is in the state folder' (Test-Path $log)
   Check 'the state folder is %LOCALAPPDATA%\G-Empire\ERP' ($state -eq (Join-Path $env:LOCALAPPDATA 'G-Empire\ERP'))
