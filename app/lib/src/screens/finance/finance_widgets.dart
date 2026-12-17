@@ -16,6 +16,7 @@ class FinancePageBody extends StatefulWidget {
     required this.children,
     this.refreshLabel,
     this.onRefresh,
+    this.headingAction,
     this.descriptionLines = 1,
   });
 
@@ -24,6 +25,7 @@ class FinancePageBody extends StatefulWidget {
   final String description;
   final String? refreshLabel;
   final VoidCallback? onRefresh;
+  final Widget? headingAction;
   final int descriptionLines;
   final List<Widget> children;
 
@@ -72,8 +74,12 @@ class _FinancePageBodyState extends State<FinancePageBody> {
                       ),
                     ),
                   ),
-                  if (widget.refreshLabel != null) ...[
+                  if (widget.headingAction != null) ...[
                     const SizedBox(width: 24),
+                    widget.headingAction!,
+                  ],
+                  if (widget.refreshLabel != null) ...[
+                    SizedBox(width: widget.headingAction == null ? 24 : 12),
                     FinanceButton(
                       label: widget.refreshLabel!,
                       onPressed: widget.onRefresh,
@@ -260,11 +266,13 @@ class FinanceField extends StatelessWidget {
     required this.label,
     required this.controller,
     this.number = false,
+    this.enabled = true,
   });
 
   final String label;
   final TextEditingController controller;
   final bool number;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -284,6 +292,7 @@ class FinanceField extends StatelessWidget {
             height: 49,
             child: TextField(
               controller: controller,
+              enabled: enabled,
               keyboardType: number ? TextInputType.number : TextInputType.text,
               style: _style(context, 15),
               decoration: InputDecoration(
@@ -413,5 +422,61 @@ TextStyle _style(
     color: muted
         ? theme.colorScheme.onSurfaceVariant
         : theme.colorScheme.onSurface,
+  );
+}
+
+/// Centered empty state in the current finance read-only pages. Null or
+/// malformed data must not invoke this widget.
+class FinanceEmptyState extends StatelessWidget {
+  const FinanceEmptyState({
+    super.key,
+    required this.eyebrow,
+    required this.title,
+    required this.description,
+  });
+  final String eyebrow, title, description;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 16, bottom: 34),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(child: FinanceEyebrow(eyebrow)),
+        const SizedBox(height: 20),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: _style(context, 24, bold: true),
+        ),
+        const SizedBox(height: 28),
+        Text(
+          description,
+          textAlign: TextAlign.center,
+          style: _style(context, 15, muted: true),
+        ),
+      ],
+    ),
+  );
+}
+
+class FinanceSurface extends StatelessWidget {
+  const FinanceSurface({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(DesktopTokens.space32),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
+      border: Border.all(color: DesktopTokens.topEdge),
+      gradient: const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [DesktopTokens.raised, DesktopTokens.column],
+        stops: [0, .55],
+      ),
+    ),
+    child: child,
   );
 }

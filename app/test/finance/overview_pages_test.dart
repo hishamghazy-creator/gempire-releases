@@ -1,20 +1,15 @@
 // Keep Material aligned with the application dependency.
 // ignore_for_file: deprecated_member_use
 
-import 'dart:io';
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gempire_desktop/src/design/desktop_theme.dart';
 import 'package:gempire_desktop/src/page_api.dart';
 import 'package:gempire_desktop/src/screens/finance/finance_overview_page.dart';
 import 'package:gempire_desktop/src/screens/performance/performance_overview_page.dart';
 import 'package:gempire_desktop/src/screens/performance/team_kpi_body.dart';
 import 'package:gempire_sync/gempire_sync.dart';
+
+import 'finance_widget_test_support.dart';
 
 class _OverviewApi extends PageApi {
   _OverviewApi(this.byPath) : super.fake(const ApiResult.notFound());
@@ -37,38 +32,9 @@ const _zero = ApiResult.ok({
   'page_size': 1,
   'total': 0,
 });
-Widget _app(Widget body, GlobalKey key) => RepaintBoundary(
-  key: key,
-  child: MaterialApp(
-    debugShowCheckedModeBanner: false,
-    locale: const Locale('ar'),
-    supportedLocales: const [Locale('ar'), Locale('en')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    theme: DesktopTheme.dark(arabic: true),
-    home: Scaffold(body: body),
-  ),
-);
-
-Future<void> _capture(WidgetTester tester, GlobalKey key, String env) async {
-  final path = Platform.environment[env];
-  if (path == null) return;
-  final boundary =
-      key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-  await tester.runAsync(() async {
-    final image = await boundary.toImage();
-    final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
-    await File(path).writeAsBytes(bytes.buffer.asUint8List());
-    image.dispose();
-  });
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(() async {
-    final cairo = FontLoader('Cairo')
-      ..addFont(rootBundle.load('assets/fonts/cairo-variable.ttf'));
-    await cairo.load();
-  });
+  setUpAll(loadFinanceFixtureFont);
 
   testWidgets(
     'finance lists show envelope totals, period counts need a summary',
@@ -83,7 +49,7 @@ void main() {
         '/expenses': _zero,
       });
       await tester.pumpWidget(
-        _app(FinanceOverviewPage(api: api, onOpen: opened.add), key),
+        financeTestApp(FinanceOverviewPage(api: api, onOpen: opened.add), key),
       );
       await tester.pumpAndSettle();
       expect(find.text('0 فواتير'), findsOneWidget);
@@ -100,7 +66,7 @@ void main() {
       );
       expect(api.seen.keys, isNot(contains('/payroll-periods')));
       expect(api.seen['/invoices'], {'page_size': '1'});
-      await _capture(tester, key, 'FINANCE_OVERVIEW_PREVIEW');
+      await captureFinanceFixture(tester, key, 'FINANCE_OVERVIEW_PREVIEW');
       await tester.tap(find.text('الفواتير'));
       expect(opened, ['/finance/invoices']);
     },
@@ -119,7 +85,10 @@ void main() {
         '/sla-definitions': _zero,
       });
       await tester.pumpWidget(
-        _app(PerformanceOverviewPage(api: api, onOpen: opened.add), key),
+        financeTestApp(
+          PerformanceOverviewPage(api: api, onOpen: opened.add),
+          key,
+        ),
       );
       await tester.pumpAndSettle();
       expect(find.text('0 KPIs defined'), findsOneWidget);
@@ -127,7 +96,7 @@ void main() {
       expect(find.text('0 definitions'), findsOneWidget);
       expect(find.text('SLA'), findsOneWidget);
       expect(find.text('SLAs'), findsNothing);
-      await _capture(tester, key, 'PERFORMANCE_OVERVIEW_PREVIEW');
+      await captureFinanceFixture(tester, key, 'PERFORMANCE_OVERVIEW_PREVIEW');
       await tester.tap(find.text('مؤشرات الأداء'));
       await tester.tap(find.text('التقارير'));
       expect(opened, ['/performance']);
@@ -160,7 +129,7 @@ void main() {
           ),
       ];
       await tester.pumpWidget(
-        _app(TeamKpiBody(rows: rows, onRefresh: () {}), key),
+        financeTestApp(TeamKpiBody(rows: rows, onRefresh: () {}), key),
       );
       await tester.pumpAndSettle();
       final table = tester.widget<Table>(find.byType(Table));
@@ -191,7 +160,7 @@ void main() {
         ),
       );
       expect(tester.takeException(), isNull);
-      await _capture(tester, key, 'TEAM_KPI_PREVIEW');
+      await captureFinanceFixture(tester, key, 'TEAM_KPI_PREVIEW');
     },
   );
 }

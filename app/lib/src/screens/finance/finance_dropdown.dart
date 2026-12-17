@@ -14,11 +14,13 @@ class FinanceDropdown<T extends Object> extends StatefulWidget {
     required this.options,
     required this.value,
     required this.onSelected,
+    this.enabled = true,
   });
   final String label;
   final Map<T, String> options;
   final T? value;
   final ValueChanged<T> onSelected;
+  final bool enabled;
 
   @override
   State<FinanceDropdown<T>> createState() => _FinanceDropdownState<T>();
@@ -114,7 +116,7 @@ class _FinanceDropdownState<T extends Object>
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  onPressed: widget.options.isEmpty
+                  onPressed: !widget.enabled || widget.options.isEmpty
                       ? null
                       : () {
                           if (controller.isOpen) {
