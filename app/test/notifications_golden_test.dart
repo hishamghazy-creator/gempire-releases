@@ -9,6 +9,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/src/app_state.dart';
+import 'package:gempire_desktop/src/strings.dart';
 import 'package:gempire_desktop/src/screens/notifications.dart';
 import 'package:gempire_desktop/src/theme.dart';
 import 'package:gempire_sync/gempire_sync.dart';
@@ -41,6 +42,45 @@ void main() {
     await _loadFont('NotoKufiArabic', '/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf');
     await _loadFont('MaterialIcons',
         '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+  });
+
+  testWidgets('the title comes from the rail, and falls back to its own word', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final app = AppState();
+    app.seed(userName: 'Nour', online: true, lastSync: DateTime(2026, 12, 17, 9, 42));
+    addTearDown(app.dispose);
+
+    await tester.pumpWidget(_shell(NotificationsScreen(app: app)));
+    await tester.pumpAndSettle();
+    expect(find.text(Ar.notifications), findsOneWidget);
+
+    // The rail's own row for this page, at its own route. A screen that reads
+    // it cannot disagree with the menu item that opened it.
+    app.navRail = NavRail.fromJson([
+      {
+        'link_id': 'nav.comm.notifications',
+        'group_code': 'communication',
+        'group_order': 8,
+        'order': 2,
+        'route': '/communications/notifications',
+        'label_ar': 'إشعارات التواصل من السيرفر',
+        'label_en': 'Communication notifications',
+        'icon': 'bell',
+        'group_icon': 'message',
+        'group_label_ar': 'التواصل',
+        'group_label_en': 'Communication',
+        'section_codes': <String>[],
+        'section_code': null,
+        'permission_scoped': false,
+      },
+    ]);
+    await tester.pumpWidget(_shell(NotificationsScreen(app: app)));
+    await tester.pumpAndSettle();
+    expect(find.text('إشعارات التواصل من السيرفر'), findsOneWidget);
+    expect(find.text(Ar.notifications), findsNothing);
   });
 
   testWidgets('notifications, unread and read', (tester) async {

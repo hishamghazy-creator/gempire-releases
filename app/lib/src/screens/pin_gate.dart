@@ -82,6 +82,7 @@ class _PinGateScreenState extends State<PinGateScreen> {
     if (blocked is SchemaTooNewException ||
         blocked is SchemaMismatchException ||
         blocked is StoreKeyException ||
+        blocked is WrongAccountFileException ||
         blocked is LegacyPinRecordException) {
       return _FileBlockedPanel(app: widget.app, failure: blocked!, screen: widget);
     }
@@ -161,7 +162,11 @@ class _FileBlockedPanel extends StatelessWidget {
     // construction a wrong PIN never gets this far, and the file cannot say
     // whether it belongs to another account or is damaged, so the copy says
     // both and claims neither.
-    final keyMismatch = failure is StoreKeyException;
+    // A file that belongs to another account on this PC is the same shape of
+    // problem as a key that will not open it: the data is intact, this login
+    // is not the one that owns it, and the way out is to sign in as that
+    // person or start fresh here.
+    final keyMismatch = failure is StoreKeyException || failure is WrongAccountFileException;
     // An earlier build's PIN record is still on this PC: the data is there and
     // this build cannot open it.
     final legacy = failure is LegacyPinRecordException;

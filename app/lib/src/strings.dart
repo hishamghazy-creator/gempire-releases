@@ -59,7 +59,12 @@ class Ar {
   static const fileKeyBody =
       'الرقم السري اتقبل، بس الملف اللي على الجهاز ده مش هو اللي بيفتحه. يمكن يكون ملف حساب تاني على نفس الجهاز، '
       'ويمكن يكون الملف نفسه فيه مشكلة.';
-  static const fileKeyAdvice = 'بياناتك اللي على السيرفر زي ما هي، وتقدر تبدأ من جديد على الجهاز ده وتنزّلها من الأول.';
+  // The way out depends on which of the two it is, and the app cannot tell:
+  // if the file belongs to someone else on this PC, signing in as them is the
+  // whole fix, and starting fresh throws their queue away for nothing.
+  static const fileKeyAdvice =
+      'بياناتك اللي على السيرفر زي ما هي. لو الملف ده بتاع حساب تاني على الجهاز، سجّل دخول بالحساب ده. '
+      'ولو مش عارف، ابدأ من جديد على الجهاز ده وهينزّل شغلك من السيرفر من الأول.';
   // The fourth cause: this PC still carries the PIN record an earlier build
   // wrote. The data is untouched and this build cannot open it, so the only
   // honest choices are a fresh start or the administrator.
@@ -176,7 +181,7 @@ class Ar {
   static const noLongerShared = 'هذا السجل لم يعد مشتركاً معك';
   static const serverHas = 'السيرفر عنده';
   static const reasonHint = 'اكتب السبب هنا';
-  static const notifications = 'الإشعارات';
+  static const notifications = 'إشعارات التواصل';
   static const noNotifications = 'مفيش إشعارات';
   static const markAllRead = 'تعليم الكل كمقروء';
   static const unread = 'غير مقروء';
@@ -220,7 +225,7 @@ class Ar {
 
   // Attendance. The sentence about the office network is the whole reason the
   // offline story is honest, so it is written once and shown prominently.
-  static const attendance = 'الحضور';
+  static const attendance = 'بصمة الحضور';
   static const punchNeedsOffice =
       'البصمة لازم تكون من شبكة المكتب، فمش ممكن تتسجل من غير اتصال. لو النت كان قاطع، ابعت طلب تصحيح تحت وحد من المسؤولين يراجعه.';
   static const punchIn = 'تسجيل حضور';
@@ -290,7 +295,40 @@ class Ar {
   };
 
   // leave
+  // Not the rail's word for the leave page, deliberately. The rail's row is
+  // الإجازات - a page that lists leave - and this is a dialog that asks for one,
+  // opened from the board, with no page behind it. A dialog titled with the
+  // list's plural would name a page the person never sees.
   static const requestLeaveTitle = 'طلب إجازة';
+
+  // The leave page. His words, read off the live page at full resolution: do
+  // not paraphrase a single one of them.
+  static const leavePage = 'إجازة';
+  static const leaveBalanceLabel = 'المتبقي من الإجازة السنوية';
+  static const leaveEarnedLabel = 'أيام الإجازة المكتسبة';
+  static const leaveTrialChip = 'تحت الاختبار لحد';
+  static const leaveTrialRule = 'في فترة التجربة: يوم إجازة واحد في الشهر. لو أكتر لازم تكتب سبب قوي.';
+  static const leaveEarnedRule = 'أيام إجازة إضافية مقابل الشغل يوم الجمعة أو في إجازة رسمية.';
+  static const leaveAsk = 'اطلب إجازة';
+  static const sendLeaveRequest = 'ابعت الطلب';
+  static const leaveMyRequests = 'طلباتي';
+  static const leaveNone = 'مفيش طلبات إجازة';
+  static const refresh = 'تحديث';
+
+  /// When the number on the page came from. Not آخر مزامنة: sync and this read
+  /// are two different facts, and a marker that claims the balance is fresher
+  /// than it is would be believed.
+  static const leaveAsOf = 'آخر تحديث';
+
+  /// The read failed and there is nothing saved from before.
+  static const leaveBalanceNeverRead = 'مش قادرين نقرأ رصيد الإجازات دلوقتي.';
+
+  /// The read failed and the card is showing what was saved last time.
+  static const leaveBalanceSaved = 'مش قادرين نقرأ رصيد الإجازات دلوقتي. الرقم اللي فوق محفوظ من آخر قراءة.';
+
+  /// One of the two reads landed and the other did not: say so rather than show
+  /// a zero that looks like a real answer.
+  static const leaveEarnedUnknown = 'مش قادرين نقرأ أيام الإجازة المكتسبة دلوقتي.';
   static const from = 'من (سنة-شهر-يوم)';
   static const to = 'إلى (سنة-شهر-يوم)';
   static const reason = 'السبب';

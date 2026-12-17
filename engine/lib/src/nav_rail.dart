@@ -153,6 +153,25 @@ class NavRail {
 
   static const empty = NavRail(groups: [], standalone: []);
 
+  /// The row a route opens, or null when this rail does not carry that route.
+  ///
+  /// A screen reads its title through this rather than keeping its own copy of
+  /// the words, so a menu item and the page it opens cannot drift apart. Null
+  /// is part of the contract: a PC that has not fetched the rail yet, or a
+  /// route the server does not send, lets the caller keep its own word instead
+  /// of drawing a blank header.
+  NavRow? rowFor(String route) {
+    for (final row in standalone) {
+      if (row.route == route) return row;
+    }
+    for (final group in groups) {
+      for (final row in group.rows) {
+        if (row.route == route) return row;
+      }
+    }
+    return null;
+  }
+
   /// Builds the rail from the endpoint's flat list. Rows keep the server's
   /// order; nothing is sorted here, so the rail cannot disagree with the web
   /// about which item comes first.
