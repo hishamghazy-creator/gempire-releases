@@ -151,6 +151,14 @@ class _BoardScreenState extends State<BoardScreen> {
   /// published, not to be sent back - so there is no reverse drag to wire up by
   /// accident. Every other move is the card's own Move action, which asks the
   /// server which destinations exist.
+  ///
+  /// **Do not rebuild a reverse edge from the server's own comment.** The
+  /// handler (`move_post` in app/api/routes/production_board.py) says the last
+  /// two columns are a free run in both directions, and the code it runs does
+  /// not: `free_lane` refuses when the card stands in the final row, and with
+  /// five template rows جاهز للنشر is the final row. A card there answers 422
+  /// "A card only moves forward. Use Return to work to send it back." The test
+  /// beside this file is the authority on the direction, not the comment.
   BoardPublishStep? _dragSuccessor(BoardPublishStep? from) => switch (from) {
     BoardPublishStep.review => BoardPublishStep.readyToPublish,
     _ => null,

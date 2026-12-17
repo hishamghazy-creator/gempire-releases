@@ -392,8 +392,11 @@ void main() {
     });
   }
 
-  // 5 is the publishing row: forward only, so nothing lifts out of it and a
-  // drag towards review must do nothing at all.
+  // 5 is the publishing row, and it is the final template row: the server's
+  // move_post refuses a card standing there from going anywhere (422, "A card
+  // only moves forward"), so nothing lifts out of it and a drag towards review
+  // must do nothing at all. This test is the authority on the direction - the
+  // handler's comment claims a free run both ways, and its code does not.
   for (final (source, target) in [(4, 6), (5, 4), (5, 6)]) {
     testWidgets(
       'drag cannot go from $source to forbidden destination $target',
