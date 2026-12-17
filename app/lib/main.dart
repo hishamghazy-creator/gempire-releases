@@ -16,8 +16,11 @@ import 'src/screens/notifications.dart';
 import 'src/screens/pin_gate.dart';
 import 'src/screens/sign_in.dart';
 import 'src/screens/work_station.dart';
+import 'src/strings.dart';
+import 'src/startup_diagnostics.dart';
 import 'src/theme.dart';
 import 'src/updater.dart';
+import 'src/widgets/file_blocked_frame.dart';
 import 'src/widgets/update_banner.dart';
 
 /// The engine talks to SQLite through `package:sqlite3`, which loads the
@@ -76,8 +79,11 @@ void main() {
 }
 
 class GempireDesktopApp extends StatefulWidget {
-  const GempireDesktopApp({super.key, this.app});
+  const GempireDesktopApp({super.key, this.app, this.startupHeartbeat});
   final AppState? app;
+
+  @visibleForTesting
+  final Future<void> Function()? startupHeartbeat;
 
   @override
   State<GempireDesktopApp> createState() => _GempireDesktopAppState();
@@ -86,6 +92,8 @@ class GempireDesktopApp extends StatefulWidget {
 class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindingObserver {
   late final AppState _app = widget.app ?? AppState();
   bool _loaded = false;
+  bool _startupStorageFailed = false;
+  final _startupDiagnostics = StartupDiagnostics.forWindows();
   Timer? _updateTimer;
 
   @override
@@ -100,15 +108,33 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
     _app.updater = Updater(
       currentVersion: const String.fromEnvironment('GEMPIRE_VERSION', defaultValue: '0.0.0'),
     );
-    _app.load().then((_) {
-      if (!mounted) return;
-      setState(() => _loaded = true);
-      unawaited(_app.checkForUpdates());
-      _updateTimer = Timer.periodic(AppState.updateCheckInterval, (_) => unawaited(_app.checkForUpdates()));
-      // The next frame is the first real screen, not the spinner. That is the
-      // moment the updater is waiting for.
-      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_markStartedOk()));
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      await _app.load();
+    } catch (_) {
+      // No exception details: secure-storage failures can contain private data.
+      unawaited(_startupDiagnostics.record(StartupIssue.storageReadFailed));
+      if (mounted) setState(() => _startupStorageFailed = true);
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _loaded = true);
+    unawaited(_app.checkForUpdates());
+    _updateTimer = Timer.periodic(AppState.updateCheckInterval, (_) => unawaited(_app.checkForUpdates()));
+    // The recovery panel is not a usable app screen. Schedule only after
+    // a successful load, and only if this app is still mounted at the frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited((widget.startupHeartbeat ?? _markStartedOk)());
     });
+  }
+
+  void _retryStartup() {
+    if (!_startupStorageFailed) return;
+    setState(() => _startupStorageFailed = false);
+    unawaited(_load());
   }
 
   bool _onKey(KeyEvent event) {
@@ -188,7 +214,28 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
         GlobalCupertinoLocalizations.delegate,
       ],
       home: !_loaded
-          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          ? _startupStorageFailed
+              ? FileBlockedFrame(
+                  title: Ar.fileBlockedTitle,
+                  children: [
+                    const SizedBox(height: 14),
+                    const Text(Ar.startupStorageBody,
+                        style: TextStyle(color: ErpTheme.text, fontSize: 13.5, height: 1.6)),
+                    const SizedBox(height: 16),
+                    const Text(Ar.startupStorageAdvice,
+                        style: TextStyle(color: ErpTheme.dim, fontSize: 12.5, height: 1.6)),
+                    const SizedBox(height: 18),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: ElevatedButton(
+                        key: const ValueKey('startup-storage-retry'),
+                        onPressed: _retryStartup,
+                        child: const Text(Ar.startupStorageRetry),
+                      ),
+                    ),
+                  ],
+                )
+              : const Scaffold(body: Center(child: CircularProgressIndicator()))
           : AnimatedBuilder(
               animation: _app,
               builder: (context, _) {

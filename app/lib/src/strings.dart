@@ -9,6 +9,8 @@ library;
 
 import 'dart:convert';
 
+import 'startup_diagnostics.dart';
+
 class Ar {
   // shell
   static const appName = 'جي إمباير';
@@ -38,6 +40,9 @@ class Ar {
   // A file this build cannot open at all. It is a gate, never a loss: the
   // sentence about the data being untouched comes first and is never softened.
   static const fileBlockedTitle = 'النسخة دي مش قادرة تفتح بياناتك';
+  static const startupStorageBody = 'البرنامج مش قادر يقرأ بيانات تسجيل الدخول المحفوظة على الجهاز ده.';
+  static const startupStorageAdvice = 'جرّب تاني. لو المشكلة استمرت، كلّم المسؤول وقوله رمز $startupStorageReadCode.';
+  static const startupStorageRetry = 'جرّب تاني';
   static const fileNothingChanged = 'بياناتك زي ما هي، ما اتغيّرش فيها حاجة.';
   static const fileNewerBody =
       'الجهاز ده اتفتح عليه نسخة أحدث من البرنامج، وغيّرت شكل البيانات المحفوظة هنا بطريقة النسخة دي ما تعرفهاش.';

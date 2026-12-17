@@ -138,17 +138,28 @@ jobs:
       - name: Dependencies
         run: flutter pub get
 
-      # The lock in this tree was cut in a different checkout and does not match
-      # this pubspec (it still points gempire_sync at ../../dart/gempire_sync and
-      # carries packages nothing here depends on), so pub get rewrites it. The
-      # build still runs so the first attempt is not wasted, but nothing is
-      # published from a lock that moved.
+      # The build still runs when the lock moved, so the first attempt is not
+      # wasted, but nothing is published from a lock that moved: a different
+      # resolution means the next build is not the same build.
+      #
+      # The check compares content, not `git status`. On this runner
+      # core.autocrlf rewrites app/pubspec.lock with CRLF on checkout, so
+      # `git status --porcelain` called the file modified while `git diff`
+      # printed no difference at all, and two sound releases were refused on
+      # 17 December 2026. Reading the committed lock with `git show` and the
+      # working copy with Get-Content compares the text itself, so line endings
+      # cannot decide it, and a lock that genuinely moved is still caught.
       - name: Did the committed lock match?
         id: lock
         shell: pwsh
         working-directory: .
         run: |
-          if ((git status --porcelain -- app/pubspec.lock) -ne '') {
+          $committed = ((git show HEAD:app/pubspec.lock) -join "`n")
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($committed)) {
+            throw 'Could not read app/pubspec.lock as committed, so the lock check cannot run.'
+          }
+          $working = ((Get-Content -Path app/pubspec.lock) -join "`n")
+          if ($committed -ne $working) {
             "changed=true" >> $env:GITHUB_OUTPUT
             Write-Host '::warning::app/pubspec.lock does not match app/pubspec.yaml, so pub get rewrote it. Regenerate it on a machine with the SDK and commit it; until then no two builds are the same build. A release will not be published from this run.'
             git --no-pager diff -- app/pubspec.lock | Select-Object -First 120 | Out-String | Write-Host

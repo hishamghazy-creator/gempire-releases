@@ -1,0 +1,6 @@
+# The Windows desktop workflow refuses to publish when app/pubspec.lock is not
+# the lock the pubspec resolves to. On the Windows runner core.autocrlf rewrites
+# the lock with CRLF on checkout, which is what made the old `git status` check
+# report a change that was not there. Pinning the file to LF keeps the working
+# copy byte for byte the file that was committed, on every machine.
+app/pubspec.lock text eol=lf
