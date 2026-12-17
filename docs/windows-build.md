@@ -112,6 +112,37 @@ The tests are not part of the runner job: the engine's tests need a SQLite
 library the test process can load, and on Windows the only copy is inside the
 built app. They run on a development machine.
 
+## The lock check, and the false failure it used to report
+
+A build is only the same build twice if `app/pubspec.lock` is the lock the
+pubspec actually resolves to. The `Did the committed lock match?` step runs
+`flutter pub get` and then asks whether the lock moved. When it moved, the
+publish job refuses with
+`app/pubspec.lock does not match app/pubspec.yaml. Regenerate and commit it, then publish.`
+
+That refusal fired twice on 17 December 2026 for a lock that had not moved.
+This is what it looked like, so nobody has to work it out again:
+
+> I reproduced the signature on the real lock: take the committed lock, write
+> the same bytes back with CRLF line endings, then run the workflow's two
+> commands. With core.autocrlf=true (what GitHub's Windows runner uses)
+> git status --porcelain says " M app/pubspec.lock" and git diff prints nothing,
+> exactly the pair in both runs. With autocrlf=false the same file shows 542
+> insertions and 542 deletions, all of them line endings. So the lock did not
+> move; the check was reading a line-ending artifact. Committed blob sha256
+> b904de8c1dedb8960e2c6068ed4e34591050222df83ded15456cd7ac392a41df, and
+> normalising the working copy reproduces that same hash.
+
+Two things changed because of it:
+
+* The step compares the text of the committed lock, read with
+  `git show HEAD:app/pubspec.lock`, against the text of the working copy, line
+  by line, instead of asking `git status` whether the file is dirty. Line
+  endings cannot decide it, and a lock whose dependency set really moved still
+  differs and still blocks the publish.
+* `.gitattributes` pins `app/pubspec.lock` to `eol=lf`, so a Windows checkout
+  writes the same bytes the commit holds and the question does not come back.
+
 ## The read-through: what could still fail, and what was done about it
 
 Ordered by what would cost the most if it bit.
