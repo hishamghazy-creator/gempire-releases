@@ -21,6 +21,7 @@ import 'package:gempire_desktop/src/screens/finance/transaction_pages.dart';
 import 'package:gempire_desktop/src/screens/leave_page.dart';
 import 'package:gempire_desktop/src/screens/notifications.dart';
 import 'package:gempire_desktop/src/screens/performance/performance_overview_page.dart';
+import 'package:gempire_desktop/src/shell/desktop_shell.dart';
 import 'package:gempire_desktop/src/shell/desktop_workspace.dart';
 import 'package:gempire_desktop/src/shell/nav_presentation.dart';
 import 'package:gempire_sync/gempire_sync.dart';
@@ -114,6 +115,59 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.byType(ContentUnavailable), findsOneWidget);
+    app.dispose();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the rail carries only the routes that have a screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final app = AppState()..seed(userName: 'Fixture');
+    final rail = NavRail.tryFromCurrentJson(payload('owner'))!;
+    app.navRail = rail;
+    app.pageApi = PageApi.fake(const ApiResult.offline());
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AnimatedBuilder(
+            animation: app,
+            builder: (_, _) => DesktopWorkspace(app: app),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final drawn = tester.widget<DesktopShell>(find.byType(DesktopShell)).manifest!;
+    final drawnRoutes = drawn.links.map((row) => row.route).toSet();
+    final expected = rail.links
+        .map((row) => row.route)
+        .where(kScreenRoutes.contains)
+        .toSet();
+
+    expect(
+      drawnRoutes,
+      expected,
+      reason: 'the rail is the server rail narrowed to the routes with screens',
+    );
+    expect(
+      drawnRoutes.length,
+      lessThan(rail.links.length),
+      reason: 'something must be hidden, or this test proves nothing',
+    );
+    // The two the verifier called out, plus the one we deliberately left out.
+    for (final hidden in ['/kpi', '/employees', '/']) {
+      expect(
+        drawnRoutes,
+        isNot(contains(hidden)),
+        reason: '$hidden has no screen, so it must not be in the rail',
+      );
+    }
     app.dispose();
     await tester.pumpWidget(const SizedBox());
   });

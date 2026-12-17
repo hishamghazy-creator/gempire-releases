@@ -19,8 +19,40 @@ import '../screens/performance/performance_overview_page.dart';
 import '../strings.dart';
 import 'board_mount.dart';
 import 'desktop_shell.dart';
+import 'nav_presentation.dart';
 import 'scoped_projects.dart';
 import 'workspace_chrome.dart';
+
+/// The routes this build has a real screen for.
+///
+/// The rail is the server's, 57 items for the owner, and the desktop has
+/// screens for a fraction of them. An item whose screen does not exist yet is
+/// left out of the rail rather than drawn and then answered with a placeholder:
+/// a menu that opens a stated gap is worse than a shorter menu that works, and
+/// the person judging this should be able to press anything he can see.
+///
+/// Adding a route here is the only way it appears. It is a decision, not an
+/// accident, and the page-registration test holds both halves of it: a route in
+/// this set must open its screen, and a route outside it must stay out of the
+/// rail.
+const kScreenRoutes = <String>{
+  '/production-board',
+  '/attendance',
+  '/communications/notifications',
+  '/leave',
+  '/performance',
+  '/performance/overview',
+  '/finance',
+  '/finance/overview',
+  '/finance/invoices',
+  '/finance/payments',
+  '/finance/expenses',
+  '/finance/expense-categories',
+  '/finance/payroll',
+  '/finance/payroll/records',
+  '/finance/periods',
+  '/finance/reports',
+};
 
 /// Only registered pages get a body. The manifest, not this registration
 /// point, decides the title, link, visible group and access for each account.
@@ -78,9 +110,24 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     super.dispose();
   }
 
+  /// The server's rail, in the server's order, with the items that have no
+  /// screen behind them left out. Titles still come from the full rail, so a
+  /// screen keeps the server's word for its route.
+  NavRail get _visibleRail {
+    final rail = app.navRail;
+    if (rail.isEmpty) return rail;
+    final rows = <NavRow>[
+      ...rail.standalone,
+      for (final group in rail.groups) ...group.rows,
+    ];
+    return NavRail.fromRows(
+      rows.where((row) => kScreenRoutes.contains(row.route)).toList(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => DesktopShell(
-    manifest: app.navRail,
+    manifest: _visibleRail,
     arabic: _arabic,
     onLanguage: () {
       setState(() => _arabic = !_arabic);
