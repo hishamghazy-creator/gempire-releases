@@ -10,6 +10,12 @@ name: Desktop screenshots
 
 on:
   workflow_dispatch:
+  # A manual dispatch needs the file on the default branch before GitHub will
+  # offer the button. This branch trigger is how it runs from a desktop branch
+  # until then: push the head to desktop/screenshots-run and it fires.
+  push:
+    branches:
+      - 'desktop/screenshots-run'
 
 permissions:
   contents: read
