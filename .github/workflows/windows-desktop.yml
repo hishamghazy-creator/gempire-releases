@@ -223,6 +223,89 @@ jobs:
             Write-Host "::warning::The bundle needs the Microsoft Visual C++ 2015-2022 redistributable ($($needsRedist -join ', ')). Most Windows PCs already have it; a clean one does not. See docs/windows-build.md."
           }
 
+      # The updater the app launches has to sit beside the exe, so it goes into
+      # the folder the installer packs.
+      - name: Copy the update scripts beside the app
+        shell: pwsh
+        run: Copy-Item -Path 'windows\dist\*' -Destination 'build\windows\x64\runner\Release' -Force
+
+      # One file a person double-clicks. Per-user, no UAC prompt, desktop icon,
+      # Start menu entry and an Add or Remove Programs entry that uninstalls.
+      - name: Build the setup
+        id: setup
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) {
+            throw "ISCC.exe is not at $iscc. Without it there is no setup, and a setup is the only thing the office installs."
+          }
+          & $iscc "/DAppVersion=${{ steps.version.outputs.full }}" 'windows\installer\gempire.iss'
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+          $built = Get-ChildItem 'build\installer' -Filter 'G-Empire-ERP-Setup-*.exe' | Select-Object -First 1
+          if (-not $built) { throw 'ISCC reported success but produced no setup exe.' }
+          $hash = (Get-FileHash $built.FullName -Algorithm SHA256).Hash.ToLower()
+          "path=$($built.FullName)" >> $env:GITHUB_OUTPUT
+          "name=$($built.Name)" >> $env:GITHUB_OUTPUT
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
+          "size=$($built.Length)" >> $env:GITHUB_OUTPUT
+          Write-Host "setup:  $($built.Name)"
+          Write-Host "sha256: $hash"
+
+      # The proof a person would actually run: install it, install it again on
+      # top, then uninstall it, and check the database is still there at the
+      # end. A silent uninstall must keep the data, so the uninstaller's
+      # question is skipped when nobody is watching.
+      - name: Prove install, upgrade and uninstall keep the data
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = '${{ steps.setup.outputs.path }}'
+          $programs = Join-Path $env:LOCALAPPDATA 'Programs\G-Empire ERP'
+          $exe = Join-Path $programs 'gempire_desktop.exe'
+          $data = Join-Path $env:LOCALAPPDATA 'G-Empire\ERP\data'
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8B1F0E52-3C4A-4E7B-9F2D-6A1C5E8D4B37}_is1'
+
+          function Run-Setup($path) {
+            $p = Start-Process -FilePath $path -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS' -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "setup exited with $($p.ExitCode)" }
+          }
+
+          Run-Setup $setup
+          if (-not (Test-Path $exe)) { throw 'the program is not where the setup put it' }
+          foreach ($f in @('sqlite3.dll', 'data\flutter_assets', 'updater.vbs', 'updater.ps1')) {
+            if (-not (Test-Path (Join-Path $programs $f))) { throw "$f is missing from the installed program" }
+          }
+          $desktop = [Environment]::GetFolderPath('Desktop')
+          if (-not (Test-Path (Join-Path $desktop 'G-Empire ERP.lnk'))) { throw 'there is no desktop icon' }
+          if (-not (Test-Path $key)) { throw 'there is no Add or Remove Programs entry' }
+          $first = (Get-ItemProperty $key).DisplayVersion
+          Write-Host "installed version reported to Windows: $first"
+
+          # Pretend the person has been working: a database where the app keeps it.
+          New-Item -ItemType Directory -Force -Path $data | Out-Null
+          Set-Content -Path (Join-Path $data 'client-1.db') -Value 'pretend database'
+
+          Run-Setup $setup
+          $entries = @(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' |
+            Where-Object { $_.PSChildName -like '*8B1F0E52*' })
+          if ($entries.Count -ne 1) {
+            throw "an upgrade should leave one entry in Add or Remove Programs, found $($entries.Count)"
+          }
+          if ((Get-ItemProperty $key).DisplayVersion -ne $first) {
+            throw 'the version shown in Add or Remove Programs did not follow the upgrade'
+          }
+          if (-not (Test-Path (Join-Path $data 'client-1.db'))) { throw 'the upgrade took the database with it' }
+
+          $uninstaller = Join-Path $programs 'unins000.exe'
+          if (-not (Test-Path $uninstaller)) { throw 'there is no uninstaller' }
+          $p = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the uninstaller exited with $($p.ExitCode)" }
+          if (Test-Path $exe) { throw 'the program is still there after uninstalling' }
+          if (-not (Test-Path (Join-Path $data 'client-1.db'))) { throw 'uninstalling took the database with it' }
+          Remove-Item $data -Recurse -Force
+          Write-Host 'Install, upgrade and uninstall all behaved, and the database survived all three.'
+
       - name: Zip the built app and write the update manifest
         id: package
         shell: pwsh
@@ -231,15 +314,19 @@ jobs:
           $name = "gempire-desktop-${{ steps.version.outputs.semver }}-${{ steps.version.outputs.build }}-windows-x64.zip"
           Compress-Archive -Path (Join-Path $release '*') -DestinationPath $name -Force
           $hash = (Get-FileHash $name -Algorithm SHA256).Hash.ToLower()
+          # The pointer carries the setup, not the zip: the updater downloads one
+          # file and runs it. The zip stays in the release for anyone who needs
+          # to look inside a build, but nothing installs from it.
+          $setupName = '${{ steps.setup.outputs.name }}'
           $manifest = [ordered]@{
             channel       = 'windows-desktop'
             version       = '${{ steps.version.outputs.semver }}'
             build         = [int]'${{ steps.version.outputs.build }}'
             display       = '${{ steps.version.outputs.display }}'
-            file          = $name
-            url           = "https://github.com/${{ github.repository }}/releases/download/desktop-v${{ steps.version.outputs.semver }}/$name"
-            sha256        = $hash
-            size          = (Get-Item $name).Length
+            file          = $setupName
+            url           = "https://github.com/${{ github.repository }}/releases/download/desktop-v${{ steps.version.outputs.semver }}/$setupName"
+            sha256        = '${{ steps.setup.outputs.sha256 }}'
+            size          = [int64]'${{ steps.setup.outputs.size }}'
             min_supported = '1.0.0'
             revoked       = @()
             published_at  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
@@ -268,7 +355,7 @@ jobs:
           path: |
             app/${{ steps.package.outputs.zip }}
             app/latest.json
-            app/gempire-desktop-install-scripts.zip
+            app/build/installer/G-Empire-ERP-Setup-*.exe
           if-no-files-found: error
           retention-days: 30
 
@@ -303,7 +390,9 @@ jobs:
             exit 1
           fi
           ZIP=$(ls gempire-desktop-*-windows-x64.zip | head -1)
-          SCRIPTS=gempire-desktop-install-scripts.zip
+          SETUP=$(find . -name 'G-Empire-ERP-Setup-*.exe' -type f | head -1)
+          if [ -z "$SETUP" ]; then echo "::error::the setup exe did not reach the artifact"; exit 1; fi
+          echo "setup: $SETUP"
           TAG="desktop-v$SEMVER"
           # The zip goes up first. The pointer that clients read is written last,
           # so nobody can read a version whose file is not there yet.
@@ -318,12 +407,14 @@ jobs:
               --title "G-EMPIRE ERP desktop $FULL" \
               --notes "Windows desktop client $FULL (built from $SHA)."
           fi
-          gh release upload "$TAG" "$ZIP" --repo "$REPO" --clobber
+          gh release upload "$TAG" "$ZIP" "$SETUP" --repo "$REPO" --clobber
           if ! gh release view desktop-latest --repo "$REPO" >/dev/null 2>&1; then
             gh release create desktop-latest --repo "$REPO" \
               --latest=false \
               --title "Desktop update channel" \
               --notes "Holds latest.json, the pointer the desktop client reads to find a new version, and the install scripts. Do not delete this release."
           fi
-          gh release upload desktop-latest latest.json "$SCRIPTS" --repo "$REPO" --clobber
+          # Only the pointer lives here. The setup belongs to its own version tag,
+          # so a person can always reinstall the exact build they were told about.
+          gh release upload desktop-latest latest.json --repo "$REPO" --clobber
           echo "Published $FULL"

@@ -97,6 +97,18 @@ if (-not (Wait-ForAppToClose 120)) {
 }
 
 if ($Mode -eq 'rollback') {
+  # The version being replaced is kept as its own setup file, so going back is
+  # installing that setup - the same path an install takes, not a folder swap
+  # that could leave a mixture of two builds behind.
+  $previousSetup = Join-Path $previous 'previous-setup.exe'
+  if (Test-Path $previousSetup) {
+    Write-Log "rolling back by installing $previousSetup"
+    $rb = Start-Process -FilePath $previousSetup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS' -Wait -PassThru
+    if ($rb.ExitCode -ne 0) { throw "the previous setup exited with $($rb.ExitCode)" }
+    Write-Log 'rolled back to the previous version'
+    Start-App | Out-Null
+    return
+  }
   if (-not (Test-Path (Join-Path $previous $exeName))) {
     Write-Log "no previous version in $previous"
     throw "There is no previous version to go back to (looked in $previous)."
@@ -107,25 +119,42 @@ if ($Mode -eq 'rollback') {
   return
 }
 
-if (-not $Zip -or -not (Test-Path $Zip)) { throw "The package to install is not there: '$Zip'" }
+if (-not $Zip -or -not (Test-Path $Zip)) { throw "The setup to install is not there: '$Zip'" }
 
-if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
-Expand-Archive -Path $Zip -DestinationPath $stage -Force
-if (-not (Test-Path (Join-Path $stage $exeName))) {
-  throw 'The package does not contain the app. Nothing was changed.'
-}
-Get-ChildItem $stage -Recurse -Include *.exe, *.dll | Unblock-File -ErrorAction SilentlyContinue
-
-# Keep exactly one previous version, so a rollback is always possible.
+# The package is the setup itself. Inno replaces the installed program in place
+# and writes its own uninstall record, which is what "installed like any other
+# program" means; there is no folder for us to swap.
+#
+# Keep the setup of the version being replaced first, so a rollback is always
+# possible even though this run is about to overwrite the program.
 if (Test-Path (Join-Path $app $exeName)) {
   if (Test-Path $previous) { Remove-Item $previous -Recurse -Force }
-  Copy-Tree $app $previous
-  Write-Log "kept the current version in $previous"
+  New-Item -ItemType Directory -Force -Path $previous | Out-Null
+  $current = Get-ChildItem $root -Filter 'setup-*.exe' -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if ($current) {
+    Copy-Item $current.FullName (Join-Path $previous 'previous-setup.exe') -Force
+    Write-Log "kept the setup that installed the running version: $($current.Name)"
+  } else {
+    Write-Log 'no earlier setup was found to keep; a rollback would have to reinstall by hand'
+  }
 }
 
-Copy-Tree $stage $app
-Remove-Item $stage -Recurse -Force
-Write-Log 'files replaced'
+Get-ChildItem $Zip -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
+
+$setupLog = Join-Path $root 'setup.log'
+Write-Log "running the setup: $Zip"
+$installed = Start-Process -FilePath $Zip `
+  -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', "/LOG=$setupLog" `
+  -Wait -PassThru
+if ($installed.ExitCode -ne 0) {
+  Write-Log "the setup exited with $($installed.ExitCode); see $setupLog"
+  throw "The setup failed with code $($installed.ExitCode). The version that was running is untouched."
+}
+Write-Log "setup finished with code 0"
+
+# Keep the setup that just ran, so the next update can roll back to this build.
+Copy-Item $Zip (Join-Path $root 'setup-last.exe') -Force
 
 if (-not $Version) {
   try { $Version = (Get-Item (Join-Path $app $exeName)).VersionInfo.FileVersion } catch { $Version = 'unknown' }

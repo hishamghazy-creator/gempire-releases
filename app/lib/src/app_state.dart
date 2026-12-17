@@ -3,10 +3,11 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:gempire_sync/gempire_sync.dart';
+import 'package:path_provider/path_provider.dart';
 
+import 'data_location.dart';
 import 'idle_lock.dart';
 import 'reconcile.dart';
-import 'package:path_provider/path_provider.dart';
 
 import 'secure_store.dart';
 import 'strings.dart';
@@ -120,13 +121,28 @@ class AppState extends ChangeNotifier {
   bool get ready => _engine != null;
   String get userName => (account?['name'] as String?) ?? '';
 
+  /// Where this PC keeps the local database. On Windows that is
+  /// `%LOCALAPPDATA%\G-Empire\ERP\data`, not the program folder and not
+  /// Roaming - see data_location.dart for why. The legacy location is migrated
+  /// once, by copy, before anything opens a database.
+  static Future<Directory> _dataDirectory() async {
+    final dir = await erpDataDirectory();
+    if (Platform.isWindows) {
+      await migrateLegacyDatabase(
+        legacy: await getApplicationSupportDirectory(),
+        target: dir,
+      );
+    }
+    return dir;
+  }
+
   static Future<String> _defaultAccountPath(int userId) async {
-    final dir = await getApplicationSupportDirectory();
+    final dir = await _dataDirectory();
     return LocalStore.accountPath(dir.path, userId);
   }
 
   static Future<LocalStore> _defaultStoreOpener(int userId, String? key) async {
-    final dir = await getApplicationSupportDirectory();
+    final dir = await _dataDirectory();
     return LocalStore.openForAccount(directory: dir.path, userId: userId, key: key);
   }
 
@@ -194,6 +210,22 @@ class AppState extends ChangeNotifier {
     _engine = SyncEngine(store: store, transport: _makeTransport(server, token));
     locked = false;
     _refreshFromStore();
+    // If this run moved the database out of the old folder, say what actually
+    // came across - after it is open, counted, not before. One line in
+    // %LOCALAPPDATA%\G-Empire\ERP\migration.log, so a missing row is visible
+    // the day it happens instead of a week later.
+    final moved = DataLocationReport.last;
+    if (moved != null && moved.moved) {
+      unawaited(() async {
+        final dir = await _dataDirectory();
+        await DataLocationReport.writeLine(
+          dir,
+          'moved ${moved.copied} database file(s) from ${moved.keptAt}; '
+          'after opening: ${tasks.length} tasks, ${stages.length} stages, '
+          '${refused.length} refused writes, ${queued} queued',
+        );
+      }());
+    }
     unawaited(syncNow());
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(syncNow()));
@@ -753,8 +785,8 @@ class AppState extends ChangeNotifier {
       await updater.install(package, manifest);
       notice = Ar.updateInstalling;
       notifyListeners();
-      // The updater waits for this process to end before it swaps the folder,
-      // so the app has to go. Long enough for the sentence to be read.
+      // The updater waits for this process to end before it runs the setup, so
+      // the app has to go. Long enough for the sentence to be read.
       await Future<void>.delayed(const Duration(milliseconds: 1200));
       (exitApp ?? exit)(0);
     } on UpdateVerificationException {
