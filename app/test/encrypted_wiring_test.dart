@@ -127,6 +127,37 @@ void main() {
     reopened.close();
   }, skip: unavailable != null);
 
+  testWidgets('a four-character PIN sets, survives a restart, and opens the file', (tester) async {
+    // His rule, and the whole point of the test: the floor is four and what he
+    // types is his choice. This walks the exact path he will: choose a PIN,
+    // close the app, open it again, type the PIN, and the database opens.
+    final app = buildApp();
+    await app.load();
+    app.account = {'user_id': 7, 'name': 'Local Test Worker', 'email': 'w@example.local'};
+    secure.bindAccount(7);
+
+    expect(await app.choosePin('1234'), isTrue);
+    expect(app.ready, isTrue);
+    await app.addComment(1, 'typed with a four-character PIN');
+    expect(app.queued, 1);
+    expect(looksPlaintext(filePath(7)), isFalse, reason: 'a four-character PIN still encrypts');
+
+    // Closing the app: the same thing the lock and the exit do.
+    app.lockNow();
+    expect(app.ready, isFalse);
+    expect(app.locked, isTrue);
+
+    // Opening it again with the same four characters.
+    expect(await app.unlock('1234'), isTrue);
+    expect(app.ready, isTrue);
+    expect(app.queued, 1, reason: 'the queue is still there behind the PIN');
+
+    // And a wrong one is still wrong.
+    app.lockNow();
+    expect(await app.unlock('1235'), isFalse);
+    expect(app.ready, isFalse);
+  }, skip: unavailable != null);
+
   testWidgets('an earlier build record blocks the open, and start fresh ends with the person working',
       (tester) async {
     // What an old PC looks like: the old keys, and a file encrypted with a key

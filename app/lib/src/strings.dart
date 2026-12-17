@@ -27,11 +27,11 @@ class Ar {
   static const edit = 'تعديل';
   /// The shortest PIN this build accepts. One place: the rule, the sentence
   /// and the test all read it, so raising it to six changes nothing else.
-  /// Six digits, not four: the security slice's finding. Four is 10,000
-  /// guesses; six is 1,000,000. Records made by an older build with four
-  /// digits still open, because this is only enforced when a PIN is set.
-  static const minPinDigits = 6;
-  static const pinTooShort = 'الرقم السري قصير. لازم يكون $minPinDigits أرقام على الأقل.';
+  /// The floor, not a rule about what a PIN should be: four characters and
+  /// anything he types is accepted, because the choice of PIN is his. The
+  /// limiter, not the length, is what makes guessing slow.
+  static const minPinDigits = 4;
+  static const pinTooShort = 'الرقم السري قصير. لازم يكون $minPinDigits خانات على الأقل.';
   static const pinMismatch = 'الرقمين مش زي بعض. اكتبه تاني.';
   static const signedInChoosePin = 'تم تسجيل الدخول. اختار الرقم السري بتاع الجهاز ده.';
 

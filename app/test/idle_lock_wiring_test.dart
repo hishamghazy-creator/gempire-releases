@@ -95,14 +95,14 @@ void main() {
     expect(app.locked, isFalse);
   });
 
-  testWidgets('four digits is refused at the point it is set', (tester) async {
+  testWidgets('fewer than four is refused at the point it is set', (tester) async {
     final app = buildApp();
     await app.load();
     app.account = {'user_id': 7, 'name': 'Local Test Worker', 'email': 'w@example.local'};
     app.secure.bindAccount(7);
 
-    expect(await app.choosePin('12345'), isFalse, reason: 'one digit short of the minimum');
-    expect(app.error, contains('6'));
+    expect(await app.choosePin('123'), isFalse, reason: 'one short of the floor');
+    expect(app.error, contains('4'));
     expect(app.ready, isFalse);
   });
 }
