@@ -167,12 +167,14 @@ class FinancePanel extends StatelessWidget {
     required this.title,
     required this.child,
     this.trailing,
+    this.headingGap = 49,
   });
 
   final String eyebrow;
   final String title;
   final Widget child;
   final Widget? trailing;
+  final double headingGap;
 
   @override
   Widget build(BuildContext context) {
@@ -207,7 +209,7 @@ class FinancePanel extends StatelessWidget {
               if (trailing != null) trailing!,
             ],
           ),
-          const SizedBox(height: 49),
+          SizedBox(height: headingGap),
           child,
         ],
       ),

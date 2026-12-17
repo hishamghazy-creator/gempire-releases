@@ -42,6 +42,8 @@ class ServerAmount {
     );
   }
 
+  bool get isZero => _units == '0' && !_fraction.contains(RegExp(r'[1-9]'));
+
   /// Web finance's fixed two-decimal display with Latin digits. Rounding
   /// affects display only; the server remains authoritative for the amount.
   String displayTwoDecimals() {

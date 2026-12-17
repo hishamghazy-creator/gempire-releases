@@ -73,7 +73,98 @@ void main() {
   );
 
   testWidgets(
-    'performance hub renders only server-supplied counts and no invented destination',
+    'owner period counts use the restored-copy response, not a fallback',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1040, 672));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final key = GlobalKey();
+      final api = _OverviewApi({
+        '/invoices': _zero,
+        '/payments': _zero,
+        '/expenses': _zero,
+        '/financial-reports/hub-summary': const ApiResult.ok({
+          'payroll_period_count': 0,
+          'financial_period_count': 0,
+        }),
+      });
+      await tester.pumpWidget(
+        financeTestApp(
+          Stack(
+            children: [
+              Positioned.fill(
+                child: FinanceOverviewPage(api: api, onOpen: (_) {}),
+              ),
+              const Positioned(
+                left: 38,
+                right: 38,
+                bottom: 16,
+                child: Text(
+                  'Desktop replay · 17 Dec 2026 restored database · Both period tables were empty at this snapshot',
+                  textDirection: TextDirection.ltr,
+                ),
+              ),
+            ],
+          ),
+          key,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('0 فترات'), findsNWidgets(2));
+      expect(find.text('العدد غير متاح'), findsNothing);
+      await captureFinanceFixture(
+        tester,
+        key,
+        'FINANCE_OVERVIEW_RESTORED_PREVIEW',
+      );
+    },
+  );
+
+  testWidgets(
+    'null payroll scope is unavailable; summary 403 suppresses the finance body',
+    (tester) async {
+      final key = GlobalKey();
+      _OverviewApi response(ApiResult summary) => _OverviewApi({
+        '/invoices': _zero,
+        '/payments': _zero,
+        '/expenses': _zero,
+        '/financial-reports/hub-summary': summary,
+      });
+      await tester.pumpWidget(
+        financeTestApp(
+          FinanceOverviewPage(
+            api: response(
+              const ApiResult.ok({
+                'payroll_period_count': null,
+                'financial_period_count': 31,
+              }),
+            ),
+            onOpen: (_) {},
+          ),
+          key,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('31 فترات'), findsOneWidget);
+      expect(find.text('العدد غير متاح'), findsOneWidget);
+      expect(find.text('0 فترات'), findsNothing);
+      await tester.pumpWidget(
+        financeTestApp(
+          FinanceOverviewPage(
+            api: response(const ApiResult.failed(403)),
+            onOpen: (_) {},
+          ),
+          key,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('المالية'), findsNothing);
+      expect(find.text('31 فترات'), findsNothing);
+      expect(find.byType(FinanceOverviewPage), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'performance hub uses supplied counts and the three verified hrefs',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1040, 672));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -99,7 +190,8 @@ void main() {
       await captureFinanceFixture(tester, key, 'PERFORMANCE_OVERVIEW_PREVIEW');
       await tester.tap(find.text('مؤشرات الأداء'));
       await tester.tap(find.text('التقارير'));
-      expect(opened, ['/performance']);
+      await tester.tap(find.text('SLA'));
+      expect(opened, ['/performance', '/reports', '/sla']);
     },
   );
 

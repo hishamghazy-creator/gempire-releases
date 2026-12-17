@@ -77,6 +77,10 @@ class _FinanceOverviewPageState extends State<FinanceOverviewPage> {
           true) {
         return const SizedBox.shrink();
       }
+      // The summary is workspace-wide for permitted callers. Denying
+      // view_finance denies this whole body; a null payroll field only makes
+      // its own count unavailable (view_payroll is a separate permission).
+      if (result?[3].status == 403) return const SizedBox.shrink();
       final rtl = Directionality.of(context) == TextDirection.rtl;
       String t(String ar, String en) => rtl ? ar : en;
       int? count(int index, [String key = 'total']) {

@@ -112,6 +112,7 @@ class _PerformanceOverviewPageState extends State<PerformanceOverviewPage> {
                   'Generated operational and financial reports.',
                 ),
                 footer: total(1, 'reports', 'report'),
+                onPressed: () => widget.onOpen('/reports'),
               ),
               OverviewCard(
                 title: 'SLA',
@@ -120,6 +121,7 @@ class _PerformanceOverviewPageState extends State<PerformanceOverviewPage> {
                   'Service-level definitions and the task clocks tracking them.',
                 ),
                 footer: total(2, 'definitions', 'definition'),
+                onPressed: () => widget.onOpen('/sla'),
               ),
             ],
           ),
