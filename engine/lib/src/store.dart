@@ -1091,6 +1091,52 @@ class LocalStore {
       .toList();
 
   /// The person's own requests as the server last described them.
+  /// Every mirrored row of one entity type, as the server last sent it.
+  ///
+  /// The sync feed carries more than tasks and notifications - projects,
+  /// employees, monthly plans, stages - and a page that needs a project list or
+  /// a person's name has to read the same local copy the sync wrote, not ask the
+  /// server again and get a second answer.
+  List<Map<String, dynamic>> entitiesOfType(String entityType) {
+    final rows = _db.select(
+      'SELECT data FROM entity WHERE entity_type = ? AND hidden = 0',
+      [entityType],
+    );
+    final out = <Map<String, dynamic>>[];
+    for (final row in rows) {
+      final raw = row['data'];
+      if (raw is! String || raw.isEmpty) continue;
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) out.add(decoded);
+      } on FormatException {
+        // A row written by a build that could not encode it is not a reason to
+        // fail a page: the next sync replaces it.
+        continue;
+      }
+    }
+    return out;
+  }
+
+  /// The raw task row the server sent, which is where the fields the board
+  /// needs live - the project, the plan month, the performer - that the typed
+  /// [TaskRow] does not carry.
+  Map<String, dynamic>? taskData(int taskId) {
+    final rows = _db.select(
+      'SELECT data FROM entity WHERE entity_type = ? AND entity_id = ?',
+      ['task', '$taskId'],
+    );
+    if (rows.isEmpty) return null;
+    final raw = rows.first['data'];
+    if (raw is! String || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   List<Map<String, dynamic>> serverCorrections() {
     final rows = _db.select(
       "SELECT data FROM entity WHERE entity_type = 'attendance_correction' AND data IS NOT NULL",

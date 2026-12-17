@@ -130,6 +130,10 @@ class AppState extends ChangeNotifier {
   /// falls through to the ordinary error path instead of a confident sentence.
   Exception? fileBlocked;
 
+  /// The local file, for a page that reads the mirror directly (the board's
+  /// data port). Null while locked: the key is out of the process then.
+  LocalStore? get store => _store;
+
   bool get signedIn => account != null;
   bool get ready => _engine != null;
   String get userName => (account?['name'] as String?) ?? '';

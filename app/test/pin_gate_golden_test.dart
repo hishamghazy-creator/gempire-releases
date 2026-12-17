@@ -239,6 +239,33 @@ void main() {
     await expectLater(find.byType(PinGateScreen), matchesGoldenFile('goldens/pin_gate_key_mismatch.png'));
   });
 
+  testWidgets('a file that belongs to another account on this PC: sign in as them, or start fresh',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final app = AppState(secure: FakeSecureStore());
+    addTearDown(app.dispose);
+    app.seed(userName: 'نور', locked: true);
+    app.fileBlocked = WrongAccountFileException(fileAccount: 'هشام', signedInAccount: 7);
+
+    await tester.pumpWidget(_shell(PinGateScreen(app: app)));
+    await tester.pumpAndSettle();
+
+    // The panel, not the generic error path: the file is intact and the login
+    // is simply not the one that owns it, so the person gets the way out.
+    expect(find.text(Ar.fileBlockedTitle), findsOneWidget);
+    expect(find.text(Ar.fileNothingChanged), findsOneWidget);
+    expect(find.text(Ar.fileKeyAdvice), findsOneWidget);
+    expect(find.textContaining('سجّل دخول بالحساب ده'), findsOneWidget);
+    // Updating the program is not a way out of this one, so it is not offered.
+    expect(find.text(Ar.updateProgram), findsNothing);
+    expect(find.text(Ar.tellAdmin), findsOneWidget);
+
+    await expectLater(find.byType(PinGateScreen), matchesGoldenFile('goldens/pin_gate_wrong_account.png'));
+  });
+
   testWidgets('start fresh that could not delete the file: the panel says why', (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;

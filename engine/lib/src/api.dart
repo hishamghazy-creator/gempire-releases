@@ -128,6 +128,7 @@ class HttpApiTransport implements ApiTransport {
   HttpApiTransport({
     required this.baseUrl,
     this.sessionToken,
+    this.clientVersion,
     http.Client? client,
     this.timeout = const Duration(seconds: 20),
   }) : _client = client ?? http.Client();
@@ -138,12 +139,18 @@ class HttpApiTransport implements ApiTransport {
   /// holds the credentials; this class only sends it.
   String? sessionToken;
 
+  /// Which build is talking, as `desktop-<version>`. The server stores it and
+  /// never refuses a call for it, so it is a courtesy that buys a fact: which
+  /// builds are still out there.
+  final String? clientVersion;
+
   final Duration timeout;
   final http.Client _client;
 
   Map<String, String> get _headers => {
         'accept': 'application/json',
         if (sessionToken != null) 'cookie': 'internal_session=$sessionToken',
+        if (clientVersion != null && clientVersion!.isNotEmpty) 'x-client-version': clientVersion!,
       };
 
   @override
