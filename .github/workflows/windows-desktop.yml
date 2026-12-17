@@ -100,20 +100,40 @@ jobs:
         shell: pwsh
         working-directory: .
         run: |
-          $roots = @('C:\Program Files\OpenSSL-Win64', 'C:\Program Files\OpenSSL') |
-            Where-Object { Test-Path (Join-Path $_ 'include\openssl\ssl.h') }
-          if (-not $roots) {
+          # A pipeline that matches one item unrolls to a bare string, so never
+          # index the result: walk the candidates instead, and fail loudly rather
+          # than hand CMake an empty or wrong OPENSSL_ROOT_DIR.
+          function Find-OpenSslRoot {
+            $candidates = @()
+            if ($env:OPENSSL_ROOT_DIR) { $candidates += $env:OPENSSL_ROOT_DIR }
+            $candidates += @(
+              'C:\Program Files\OpenSSL-Win64',
+              'C:\Program Files\OpenSSL',
+              'C:\OpenSSL-Win64'
+            )
+            foreach ($candidate in $candidates) {
+              if ($candidate -and (Test-Path (Join-Path $candidate 'include\openssl\ssl.h'))) { return $candidate }
+            }
+            return $null
+          }
+
+          $root = Find-OpenSslRoot
+          if (-not $root) {
             Write-Host 'No OpenSSL headers found on the image; installing with Chocolatey.'
             choco install openssl --no-progress -y
-            $roots = @('C:\Program Files\OpenSSL-Win64') |
-              Where-Object { Test-Path (Join-Path $_ 'include\openssl\ssl.h') }
+            $root = Find-OpenSslRoot
           }
-          if (-not $roots) { throw 'OpenSSL headers are nowhere on this runner, so the SQLCipher build cannot configure.' }
-          $root = $roots[0]
+          if (-not $root) {
+            throw 'OpenSSL is not installed on this runner, so the SQLCipher build cannot configure. Looked for include\openssl\ssl.h under OPENSSL_ROOT_DIR, C:\Program Files\OpenSSL-Win64, C:\Program Files\OpenSSL and C:\OpenSSL-Win64, including after a Chocolatey install.'
+          }
+          # Headers alone are not enough: CMake has to link OpenSSL::Crypto.
+          $libs = @(Get-ChildItem -Path $root -Recurse -Filter 'libcrypto*.lib' -ErrorAction SilentlyContinue)
+          if ($libs.Count -eq 0) {
+            throw "OpenSSL headers are in $root but there is no libcrypto*.lib under it, so SQLCipher cannot link. Install a build that ships libraries, for example choco install openssl."
+          }
           "OPENSSL_ROOT_DIR=$root" >> $env:GITHUB_ENV
           Write-Host "OPENSSL_ROOT_DIR=$root"
-          Get-ChildItem -Path $root -Recurse -Filter 'libcrypto*' -ErrorAction SilentlyContinue |
-            Select-Object -First 20 -ExpandProperty FullName | ForEach-Object { Write-Host "  $_" }
+          $libs | Select-Object -First 20 -ExpandProperty FullName | ForEach-Object { Write-Host "  $_" }
 
       - name: Dependencies
         run: flutter pub get
