@@ -15,6 +15,9 @@
 
   What it checks:
 
+    0. installer paths    every Source path in gempire.iss resolves from the
+                          folder the .iss lives in, so a build cannot ship a
+                          setup with its files missing
     1. first install      the setup records where it put the program and keeps
                           itself as setup-last.exe, so the first update has
                           something to roll back to
@@ -23,9 +26,14 @@
     3. watchdog rollback  a build that never writes its heartbeat is closed and
                           the previous setup is installed again, and the version
                           is recorded so it is not offered automatically
-    4. one state folder   everything the updater reads and writes is under
+    4. silent uninstall   an uninstall with a database present finishes without
+                          asking anything, and leaves the database alone
+    5. one state folder   everything the updater reads and writes is under
                           %LOCALAPPDATA%\G-Empire\ERP, and nothing is written
                           under %LOCALAPPDATA%\Programs
+    6. two halves agree   the folder the app names and the folder the updater
+                          builds are the same one, read out of both files, and
+                          the old derivation from the program folder is refused
 
   Exit code 0 means every check passed. Any failure prints the update log and
   exits 1.
@@ -105,10 +113,26 @@ public static class Stub
 function New-Stub([string]$Into) {
   New-Item -ItemType Directory -Force -Path $Into | Out-Null
   $out = Join-Path $Into 'gempire_desktop.exe'
-  # A console build on purpose: the updater only looks at the process name, the
-  # exit code and the heartbeat, and a console stub compiles the same way on
-  # Windows PowerShell and on PowerShell 7.
-  Add-Type -TypeDefinition $stubSource -OutputAssembly $out -OutputType ConsoleApplication
+  $cs = Join-Path $Into 'stub.cs'
+  Set-Content -Path $cs -Value $stubSource -Encoding ASCII
+
+  # Compiled with the C# compiler that ships with the .NET Framework, which is in
+  # the same place on every Windows and behaves the same under both shells.
+  # Add-Type -OutputType ConsoleApplication/WindowsApplication works in Windows
+  # PowerShell and was removed in PowerShell 7, so it is the fallback, not the
+  # way: a harness that only runs under one shell fails, on someone else's
+  # machine, with a message that reads like a bug in the harness.
+  $csc = @(
+    (Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'),
+    (Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe')
+  ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+
+  if ($csc) {
+    & $csc /nologo /target:winexe "/out:$out" $cs | Out-Null
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { throw "csc.exe could not build the stub exe (exit $LASTEXITCODE)" }
+  } else {
+    Add-Type -TypeDefinition $stubSource -OutputAssembly $out -OutputType ConsoleApplication
+  }
   return $out
 }
 
@@ -188,6 +212,10 @@ try {
   Check 'the installer script has source lines' ($sourceLines.Count -ge 2) "found $($sourceLines.Count)"
   foreach ($line in $sourceLines) {
     $rel = ([regex]::Match($line, '^Source:\s*"([^"]+)"')).Groups[1].Value
+    # The path ends in \* because it is a wildcard for Inno to copy a folder,
+    # and GetFullPath rejects * as an illegal path character. Strip it first, or
+    # this check throws before it can compare anything.
+    $rel = $rel.TrimEnd('\', '*')
     $abs = [IO.Path]::GetFullPath((Join-Path $issDir $rel))
     $dir = Split-Path -Parent $abs
     # The program files line is the one that recurses; the other is the scripts.
@@ -262,7 +290,33 @@ try {
   Check 'nothing was written beside the program folder' (-not (Test-Path (Join-Path $programs 'started.txt')))
   Check 'the update log is in the state folder' (Test-Path $log)
   Check 'the state folder is %LOCALAPPDATA%\G-Empire\ERP' ($state -eq (Join-Path $env:LOCALAPPDATA 'G-Empire\ERP'))
+  Step '6. The app and the updater agree on one state folder'
+  # The failure this catches: two halves of one mechanism pointing at two
+  # different folders, so the updater waits for a file the app writes somewhere
+  # else. It is invisible in either file read on its own, and it is the bug that
+  # cost a night. Both sides are read from source here, not from memory, and the
+  # old expression is forbidden outright.
+  $dartFile = Join-Path $repoRoot 'app\lib\src\data_location.dart'
+  Check 'the app says where its folder is' (Test-Path $dartFile) $dartFile
+  if (Test-Path $dartFile) {
+    $dart = Get-Content $dartFile -Raw
+    $appFolder = ([regex]::Match($dart, "kDataFolderName\s*=\s*'([^']+)'")).Groups[1].Value
+    $subFolder = ([regex]::Match($dart, "kAppFolderName\s*=\s*'([^']+)'")).Groups[1].Value
+    Check 'the app names both folder levels' ($appFolder -and $subFolder) "got '$appFolder' and '$subFolder'"
+    if ($appFolder -and $subFolder) {
+      $dartState = Join-Path $env:LOCALAPPDATA (Join-Path $appFolder $subFolder)
+      Check "the app's state folder is the one this test uses" ($dartState -eq $state) "app says $dartState, test uses $state"
+    }
+  }
+
+  $scriptText = Get-Content (Join-Path $Dist 'updater.ps1') -Raw
+  $rootPattern = 'Join-Path\s+\$env:LOCALAPPDATA\s+''G-Empire\\ERP'''
+  $hasFixedRoot = $scriptText -match $rootPattern
+  $hasOldRoot = $scriptText -match 'Split-Path\s+\$app\s+-Parent'
+  Check 'the updater builds its state folder from LOCALAPPDATA' $hasFixedRoot 'updater.ps1 does not contain the fixed state root'
+  Check 'the updater does not derive it from the program folder' (-not $hasOldRoot) 'updater.ps1 still has $root = Split-Path $app -Parent, which puts the heartbeat in the wrong place on an Inno install'
 }
+
 finally {
   Stop-Stub
   Write-Host ''
