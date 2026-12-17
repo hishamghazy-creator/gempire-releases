@@ -9,8 +9,15 @@ import '../widgets/status_banner.dart';
 import '../widgets/task_editor.dart';
 
 class WorkStationScreen extends StatelessWidget {
-  const WorkStationScreen({super.key, required this.app});
+  const WorkStationScreen({super.key, required this.app, this.today});
+
   final AppState app;
+
+  /// The day the week is grouped around. Null means today, which is what the
+  /// app uses; a test passes a fixed day, because a golden taken against the
+  /// wall clock is a picture of the day the test happened to run and turns red
+  /// by itself the next morning.
+  final DateTime? today;
 
   @override
   Widget build(BuildContext context) {
@@ -96,7 +103,7 @@ class WorkStationScreen extends StatelessWidget {
                       child: Text(Ar.nothingAssigned, style: TextStyle(color: ErpTheme.dim)),
                     ),
                   ),
-                for (final group in _grouped(app.tasks)) ...[
+                for (final group in _grouped(app.tasks, today: today)) ...[
                   Padding(
                     padding: const EdgeInsets.only(top: 8, bottom: 8),
                     child: Text(group.key,
@@ -121,10 +128,10 @@ class WorkStationScreen extends StatelessWidget {
 }
 
 /// My Work: what is due first, grouped the way a person thinks about a week.
-List<MapEntry<String, List<TaskRow>>> _grouped(List<TaskRow> tasks) {
-  final today = DateTime.now();
+List<MapEntry<String, List<TaskRow>>> _grouped(List<TaskRow> tasks, {DateTime? today}) {
+  final now = today ?? DateTime.now();
   DateTime? day(DateTime? d) => d == null ? null : DateTime(d.year, d.month, d.day);
-  final startOfToday = DateTime(today.year, today.month, today.day);
+  final startOfToday = DateTime(now.year, now.month, now.day);
   final groups = <String, List<TaskRow>>{};
   String bucket(TaskRow t) {
     final due = day(DateTime.tryParse(t.dueDate ?? ''));

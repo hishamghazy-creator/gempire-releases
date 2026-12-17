@@ -102,7 +102,11 @@ void main() {
     );
     addTearDown(app.dispose);
 
-    await tester.pumpWidget(_shell(WorkStationScreen(app: app)));
+    // The day the seeded cards were written for. Without this the screen groups
+    // them by the day the test runs and the picture changes by itself.
+    await tester.pumpWidget(_shell(
+      WorkStationScreen(app: app, today: DateTime(2026, 12, 17, 9, 42)),
+    ));
     await tester.pumpAndSettle();
 
     await expectLater(
