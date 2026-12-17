@@ -23,7 +23,6 @@ import 'package:gempire_desktop/src/screens/notifications.dart';
 import 'package:gempire_desktop/src/screens/performance/performance_overview_page.dart';
 import 'package:gempire_desktop/src/shell/desktop_workspace.dart';
 import 'package:gempire_desktop/src/shell/nav_presentation.dart';
-import 'package:gempire_desktop/src/shell/workspace_chrome.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
 import 'nav_manifest_test.dart' show payload;
