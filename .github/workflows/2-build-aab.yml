@@ -1,0 +1,85 @@
+# Builds a Google Play upload bundle (AAB) for the G-Empire app.
+#
+# Dispatch only: it never runs on a push, publishes no release, and does not
+# touch the in-app update channel. Its single output is an artifact.
+#
+# The keystore is deliberately NOT here: the app repo's own workflow has it, but
+# that workflow's jobs do not start at all (every run since at least Dec 16 has a
+# job with zero steps and no log), so this builds the bundle and the signing
+# with the G-Empire key happens on the machine that holds the keystore. Play
+# accepts a JAR-signed bundle, and the signature is checked after signing.
+name: Build Play bundle
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "branch of the app repo to build (default: main)"
+        required: false
+        default: "main"
+
+permissions:
+  contents: read
+concurrency:
+  group: play-bundle
+  cancel-in-progress: false
+env:
+  APP_REPO: hishamghazy-creator/gempire-mobile
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the app repo
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.APP_REPO }}
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      # ONE source of truth: version.txt holds a line like "1.3.94+1553472".
+      - name: Read the version
+        run: |
+          VERSION="$(cut -d+ -f1 version.txt | tr -d '[:space:]')"
+          BUILD="$(cut -d+ -f2 version.txt | tr -d '[:space:]')"
+          if [ -z "$VERSION" ] || [ -z "$BUILD" ]; then
+            echo "version.txt must read <name>+<build>, got: $(cat version.txt)"
+            exit 1
+          fi
+          echo "GEMPIRE_VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
+          echo "GEMPIRE_BUILD_NUMBER=$BUILD" >> "$GITHUB_ENV"
+          echo "Building bundle $VERSION ($BUILD)"
+
+      - name: Build the bundle
+        run: |
+          flutter pub get
+          flutter build appbundle --release \
+            --build-name="$GEMPIRE_VERSION_NAME" --build-number="$GEMPIRE_BUILD_NUMBER" \
+            --dart-define=GEMPIRE_API_URL=https://gempire-api.fastapicloud.dev \
+            --dart-define=GEMPIRE_BUILD="$GEMPIRE_BUILD_NUMBER" \
+            --dart-define=GEMPIRE_VERSION="$GEMPIRE_VERSION_NAME"
+
+      - name: Record what was built
+        run: |
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          ls -la "$AAB"
+          sha256sum "$AAB"
+          echo "built $GEMPIRE_VERSION_NAME ($GEMPIRE_BUILD_NUMBER) from $(git rev-parse HEAD)"
+
+      - name: Upload the bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: gempire-play-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 30
