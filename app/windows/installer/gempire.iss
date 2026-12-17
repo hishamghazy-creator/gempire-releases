@@ -133,7 +133,7 @@ begin
       ExpandConstant('{app}\gempire_desktop.exe'), False) then
     Log('could not write app-path.txt in ' + StateDir);
 
-  if not FileCopy(ExpandConstant('{srcexe}'), StateDir + '\setup-last.exe', False) then
+  if not CopyFile(ExpandConstant('{srcexe}'), StateDir + '\setup-last.exe', False) then
     Log('could not keep this setup as setup-last.exe in ' + StateDir);
 end;
 
@@ -177,15 +177,16 @@ begin
   // A silent uninstall cannot answer a question, and a form here hangs any
   // scripted uninstall for ever. Keep the data: that is the answer that loses
   // nothing.
-  if UninstallSilent() then
+  if UninstallSilent then
     exit;
 
-  Form := CreateCustomForm();
+  // Four parameters since 6.6.0, and the width and height are scaled by the
+  // function itself: passing ScaleX here would double-scale, and the two
+  // properties are read-only once the form exists.
+  Form := CreateCustomForm(460, 190, True, True);
   try
-    Form.ClientWidth := ScaleX(460);
-    Form.ClientHeight := ScaleY(190);
     Form.Caption := 'G-Empire ERP';
-    Form.Position := poScreenCenter;
+    Form.CenterOnShow := True;
 
     Question := TNewStaticText.Create(Form);
     Question.Parent := Form;
