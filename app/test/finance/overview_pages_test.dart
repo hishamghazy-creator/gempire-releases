@@ -125,6 +125,8 @@ void main() {
       expect(find.text('0 KPIs defined'), findsOneWidget);
       expect(find.text('0 reports'), findsOneWidget);
       expect(find.text('0 definitions'), findsOneWidget);
+      expect(find.text('SLA'), findsOneWidget);
+      expect(find.text('SLAs'), findsNothing);
       await _capture(tester, key, 'PERFORMANCE_OVERVIEW_PREVIEW');
       await tester.tap(find.text('مؤشرات الأداء'));
       await tester.tap(find.text('التقارير'));
@@ -138,20 +140,23 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(1030, 672));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final key = GlobalKey();
+      const departments = ['العمليات', 'التصميم', 'الدعم'];
+      const percent = [91, 68, 100, 84, 42, 73, 97, 56, 88];
+      const overdue = [2, 8, 0, 3, 7, 1, 4, 5, 6];
       final rows = [
-        for (var i = 1; i <= 9; i++)
+        for (var i = 0; i < 9; i++)
           TeamKpiRow(
-            name: 'موظف تجريبي $i',
-            department: 'قسم تجريبي',
-            assigned: '4 مهام',
-            approved: 'مهمة واحدة',
-            onTime: 'مهمة واحدة',
-            overdueAndOpen: '3 مهام',
-            reviews: '0 مرات',
-            averageQuality: null,
-            onTimeRate: '100 %',
-            averageDelay: null,
-            activeTasks: '2 مهام',
+            name: 'تجريبي ${i + 1}',
+            department: departments[i % departments.length],
+            assigned: '${18 - i} مهام',
+            approved: '${i + 2} مهام',
+            onTime: '${i + 1} مهام',
+            overdueAndOpen: '${overdue[i]} مهام',
+            reviews: '${(i + 2) % 5} مرات',
+            averageQuality: i % 3 == 0 ? null : '${84 + i} %',
+            onTimeRate: '${percent[i]} %',
+            averageDelay: i % 4 == 0 ? null : '${i + 10} س',
+            activeTasks: '${i + 3} مهام',
           ),
       ];
       await tester.pumpWidget(
@@ -161,7 +166,24 @@ void main() {
       final table = tester.widget<Table>(find.byType(Table));
       expect(table.children.first.children, hasLength(11));
       expect(find.text('متأخر ومفتوح'), findsOneWidget);
-      expect(find.text('3 مهام'), findsNWidgets(9));
+      String? cell(int row, int col) => tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byKey(ValueKey('team-kpi-cell-$row-$col')),
+              matching: find.byType(Text),
+            ),
+          )
+          .data;
+      expect(
+        [for (var i = 0; i < 9; i++) cell(i, 5)],
+        [for (final n in overdue) '$n مهام'],
+      );
+      expect(
+        [for (var i = 0; i < 9; i++) cell(i, 8)],
+        [for (final n in percent) '$n %'],
+      );
+      expect(cell(0, 7), '-');
+      expect(cell(1, 7), '85 %');
       expect(
         tester.getRect(find.byKey(const ValueKey('team-kpi-header-0'))).left,
         greaterThan(
