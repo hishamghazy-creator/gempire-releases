@@ -48,6 +48,16 @@ jobs:
           channel: stable
           cache: true
 
+      # The committed gradle.properties is sized for his 8 GB laptop (768 MB
+      # heap). R8 runs over every class when it builds a bundle and died with
+      # java.lang.OutOfMemoryError at that size (run 50089497789), so CI uses the
+      # repo's own CI tuning and a heap big enough for the bundle step.
+      - name: Tune Gradle for CI
+        run: |
+          cp android/gradle-ci.properties android/gradle.properties
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError/' android/gradle.properties
+          grep jvmargs android/gradle.properties
+
       # ONE source of truth: version.txt holds a line like "1.3.94+1553472".
       - name: Read the version
         run: |
