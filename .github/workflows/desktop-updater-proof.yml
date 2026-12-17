@@ -1,0 +1,47 @@
+# The update path, proven on its own.
+#
+# The same harness the release build runs, on its own, so a fix to the updater
+# can be checked in two minutes instead of waiting behind a ten-minute build.
+# It proves install, setup-to-setup update, watchdog rollback, silent uninstall
+# and the one state folder, using the real gempire.iss and the real scripts.
+#
+# This workflow never publishes anything. Publishing stays in
+# windows-desktop.yml, gated on this proof.
+name: Desktop updater proof
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'desktop/**'
+    paths:
+      - 'app/windows/**'
+      - 'app/lib/src/data_location.dart'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-updater-proof-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  updater-proof:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Inno Setup must be there to compile the test setups
+        shell: pwsh
+        run: |
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          if (-not (Test-Path $iscc)) { throw 'ISCC.exe is not available, so the update path cannot be proven.' }
+
+      # Windows PowerShell 5.1 on purpose: the harness compiles its stub programs
+      # with csc.exe from the .NET Framework, and PowerShell 7 has no
+      # Add-Type -OutputType to fall back on.
+      - name: Prove install, setup-to-setup update and watchdog rollback
+        shell: powershell
+        run: ./app/windows/test/test-updater.ps1

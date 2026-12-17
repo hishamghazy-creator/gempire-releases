@@ -89,7 +89,13 @@ function Log-Has([string]$Needle) {
 
 # A program that either reports that it started, or does not, and then stays up
 # so the watchdog has something to watch.
-$stubSource = @'
+#
+# The two behaviours are compiled in, not switched by a marker file next to the
+# exe. The marker file was the first design and it made the test lie: an upgrade
+# installs over the previous version's folder, Inno leaves files it did not put
+# there, so the "bad" build found the previous build's marker and reported a
+# screen like a good one. The watchdog was right; the fixture was wrong.
+$stubHead = @'
 using System;
 using System.IO;
 using System.Threading;
@@ -98,22 +104,28 @@ public static class Stub
 {
     public static void Main()
     {
-        string dir = AppDomain.CurrentDomain.BaseDirectory;
         string state = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA"), "G-Empire", "ERP");
-        if (File.Exists(Path.Combine(dir, "write-heartbeat")))
-        {
-            Directory.CreateDirectory(state);
-            File.WriteAllText(Path.Combine(state, "started.txt"), "stub " + DateTime.UtcNow.ToString("o"));
-        }
+'@
+
+$stubReports = $stubHead + @'
+        Directory.CreateDirectory(state);
+        File.WriteAllText(Path.Combine(state, "started.txt"), "stub " + DateTime.UtcNow.ToString("o"));
         Thread.Sleep(120000);
     }
 }
 '@
 
-function New-Stub([string]$Into) {
+$stubSilent = $stubHead + @'
+        Thread.Sleep(120000);
+    }
+}
+'@
+
+function New-Stub([string]$Into, [bool]$ReportsStartup) {
   New-Item -ItemType Directory -Force -Path $Into | Out-Null
   $out = Join-Path $Into 'gempire_desktop.exe'
   $cs = Join-Path $Into 'stub.cs'
+  $stubSource = if ($ReportsStartup) { $stubReports } else { $stubSilent }
   Set-Content -Path $cs -Value $stubSource -Encoding ASCII
 
   # Compiled with the C# compiler that ships with the .NET Framework, which is in
@@ -139,8 +151,7 @@ function New-Stub([string]$Into) {
 function New-Setup([string]$Version, [bool]$ReportsStartup) {
   $src = Join-Path $Work "src-$Version"
   New-Item -ItemType Directory -Force -Path $src | Out-Null
-  New-Stub $src | Out-Null
-  if ($ReportsStartup) { New-Item -ItemType File -Path (Join-Path $src 'write-heartbeat') -Force | Out-Null }
+  New-Stub $src $ReportsStartup | Out-Null
 
   $out = Join-Path $Work "out-$Version"
   New-Item -ItemType Directory -Force -Path $out | Out-Null
@@ -217,7 +228,10 @@ try {
     # this check throws before it can compare anything.
     $rel = $rel.TrimEnd('\', '*')
     $abs = [IO.Path]::GetFullPath((Join-Path $issDir $rel))
-    $dir = Split-Path -Parent $abs
+    # $abs is the folder itself, because the wildcard was trimmed above. Taking
+    # its parent - which this used to do - compares <...>/runner against
+    # <...>/runner/Release and fails a correct installer.
+    $dir = $abs
     # The program files line is the one that recurses; the other is the scripts.
     $want = if ($line -match 'recursesubdirs') { 'app\build\windows\x64\runner\Release' } else { 'app\windows\dist' }
     $expectedDir = [IO.Path]::GetFullPath((Join-Path $repoRoot $want))
