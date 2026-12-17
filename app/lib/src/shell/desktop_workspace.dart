@@ -6,7 +6,16 @@ import '../app_state.dart';
 import '../board_mirror.dart';
 import '../screens/attendance.dart';
 import '../screens/board.dart';
+import '../screens/finance/expense_categories_page.dart';
+import '../screens/finance/finance_overview_page.dart';
+import '../screens/finance/financial_reports_page.dart';
+import '../screens/finance/invoices_page.dart';
+import '../screens/finance/periods_page.dart';
+import '../screens/finance/payroll_records_page.dart';
+import '../screens/finance/transaction_pages.dart';
+import '../screens/leave_page.dart';
 import '../screens/notifications.dart';
+import '../screens/performance/performance_overview_page.dart';
 import '../strings.dart';
 import 'board_mount.dart';
 import 'desktop_shell.dart';
@@ -16,9 +25,18 @@ import 'workspace_chrome.dart';
 /// Only registered pages get a body. The manifest, not this registration
 /// point, decides the title, link, visible group and access for each account.
 class DesktopWorkspace extends StatefulWidget {
-  const DesktopWorkspace({super.key, required this.app, this.boardDataFactory});
+  const DesktopWorkspace({
+    super.key,
+    required this.app,
+    this.boardDataFactory,
+    this.initialRoute = '/production-board',
+  });
   final AppState app;
   final BoardDataFactory? boardDataFactory;
+
+  /// The route the workspace opens on. The app opens on the work station; a
+  /// test opens straight onto the page it is checking.
+  final String initialRoute;
 
   @override
   State<DesktopWorkspace> createState() => _DesktopWorkspaceState();
@@ -75,7 +93,7 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     icons: workspaceIcon,
     brandMark: workspaceBrand(),
     body: _body,
-    initialRoute: '/production-board',
+    initialRoute: widget.initialRoute,
     accountName: app.userName,
     online: app.online,
     syncLabel: _syncLabel,
@@ -119,6 +137,7 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
   ) {
     final allowed =
         destination.linkId != null || destination.route == '/notifications';
+    final api = app.pageApi;
     if (allowed) {
       switch (destination.route) {
         case '/production-board':
@@ -130,7 +149,45 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
         case '/attendance':
           return AttendanceScreen(app: app, onBack: onBack);
         case '/notifications':
+        case '/communications/notifications':
           return NotificationsScreen(app: app, onBack: onBack);
+      }
+      // Everything below reads the server, so it needs a session. Without one
+      // the placeholder says so, instead of a page drawing its own error.
+      if (api != null) {
+        // A page that draws a tile which opens another page asks the shell for
+        // the route, so the rail's own selection moves with it and the back
+        // arrow returns here.
+        void open(String route) => ShellNavigator.maybeOf(context)?.open(route);
+        switch (destination.route) {
+          case '/leave':
+            return LeavePage(app: app, api: api);
+          case '/performance':
+          case '/performance/overview':
+            return PerformanceOverviewPage(api: api, onOpen: open);
+          case '/finance':
+          case '/finance/overview':
+            return FinanceOverviewPage(api: api, onOpen: open);
+          case '/finance/invoices':
+            return InvoicesPage(api: api);
+          case '/finance/payments':
+            return PaymentsPage(api: api);
+          case '/finance/expenses':
+            return ExpensesPage(api: api);
+          case '/finance/expense-categories':
+            return ExpenseCategoriesPage(api: api, onOpen: open);
+          case '/finance/payroll':
+            return PayrollPage(api: api);
+          case '/finance/payroll/records':
+            return PayrollRecordsPage(api: api);
+          case '/finance/periods':
+            return FinancialPeriodsPage(api: api);
+          case '/finance/reports':
+            return FinancialReportsPage(api: api);
+          // /kpi is deliberately not here. The performance bundle carries the
+          // table body but not the adapter that fills it, so a registered
+          // route would draw an empty table and call it a screen.
+        }
       }
     }
     final title = destination.label == null

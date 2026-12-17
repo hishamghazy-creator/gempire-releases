@@ -1,0 +1,121 @@
+/// Every rail route that has a screen behind it opens that screen.
+///
+/// This is the test that answers "is the menu real": it walks the routes the
+/// shell registers, opens each one, and asks for the page it is supposed to
+/// draw. A route that falls through to the placeholder fails here rather than
+/// in front of the person using the program.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gempire_desktop/src/app_state.dart';
+import 'package:gempire_desktop/src/page_api.dart';
+import 'package:gempire_desktop/src/screens/attendance.dart';
+import 'package:gempire_desktop/src/screens/finance/expense_categories_page.dart';
+import 'package:gempire_desktop/src/screens/finance/finance_overview_page.dart';
+import 'package:gempire_desktop/src/screens/finance/financial_reports_page.dart';
+import 'package:gempire_desktop/src/screens/finance/invoices_page.dart';
+import 'package:gempire_desktop/src/screens/finance/periods_page.dart';
+import 'package:gempire_desktop/src/screens/finance/payroll_records_page.dart';
+import 'package:gempire_desktop/src/screens/finance/transaction_pages.dart';
+import 'package:gempire_desktop/src/screens/leave_page.dart';
+import 'package:gempire_desktop/src/screens/notifications.dart';
+import 'package:gempire_desktop/src/screens/performance/performance_overview_page.dart';
+import 'package:gempire_desktop/src/shell/desktop_workspace.dart';
+import 'package:gempire_desktop/src/shell/nav_presentation.dart';
+import 'package:gempire_desktop/src/shell/workspace_chrome.dart';
+import 'package:gempire_sync/gempire_sync.dart';
+
+import 'nav_manifest_test.dart' show payload;
+
+/// The routes this build draws a real page for, and the page each one is.
+const routes = <String, Type>{
+  '/attendance': AttendanceScreen,
+  '/communications/notifications': NotificationsScreen,
+  '/leave': LeavePage,
+  '/performance/overview': PerformanceOverviewPage,
+  '/finance/overview': FinanceOverviewPage,
+  '/finance/invoices': InvoicesPage,
+  '/finance/payments': PaymentsPage,
+  '/finance/expenses': ExpensesPage,
+  '/finance/expense-categories': ExpenseCategoriesPage,
+  '/finance/payroll': PayrollPage,
+  '/finance/payroll/records': PayrollRecordsPage,
+  '/finance/periods': FinancialPeriodsPage,
+  '/finance/reports': FinancialReportsPage,
+};
+
+void main() {
+  testWidgets('every registered rail route opens its own page', (tester) async {
+    // The office PC this is judged on is a desktop window, not the 800x600 the
+    // test harness defaults to.
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    for (final entry in routes.entries) {
+      final app = AppState()..seed(userName: 'Fixture');
+      app.navRail = NavRail.tryFromCurrentJson(payload('owner'))!;
+      // Offline is a state every page has to draw anyway, and it keeps the
+      // test off the network.
+      app.pageApi = PageApi.fake(const ApiResult.offline());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AnimatedBuilder(
+              animation: app,
+              builder: (_, _) => DesktopWorkspace(
+                app: app,
+                initialRoute: entry.key,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        find.byType(entry.value),
+        findsOneWidget,
+        reason: '${entry.key} should draw ${entry.value}, not the placeholder',
+      );
+      expect(
+        find.byType(ContentUnavailable),
+        findsNothing,
+        reason: '${entry.key} fell through to the placeholder',
+      );
+      app.dispose();
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a route with no screen says so instead of pretending', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final app = AppState()..seed(userName: 'Fixture');
+    app.navRail = NavRail.tryFromCurrentJson(payload('owner'))!;
+    app.pageApi = PageApi.fake(const ApiResult.offline());
+
+    // /kpi is in the rail and its table body exists, but the adapter that
+    // fills it is not in this build, so it must stay a stated gap.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AnimatedBuilder(
+            animation: app,
+            builder: (_, _) =>
+                DesktopWorkspace(app: app, initialRoute: '/kpi'),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.byType(ContentUnavailable), findsOneWidget);
+    app.dispose();
+    await tester.pumpWidget(const SizedBox());
+  });
+}

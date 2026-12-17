@@ -21,6 +21,25 @@ typedef ShellColors = ({
 
 typedef ShellDestination = ({String route, String? linkId, NavLabel? label});
 
+/// Lets a page inside the shell ask for another route.
+///
+/// A page that draws a tile saying "Invoices" has to be able to open invoices,
+/// and the shell is the only thing that knows how a route is selected. Handing
+/// every page a callback would make each page's constructor carry a piece of
+/// the shell; this carries it through the tree instead, so a page that is
+/// tested on its own needs nothing from the shell.
+class ShellNavigator extends InheritedWidget {
+  const ShellNavigator({super.key, required this.open, required super.child});
+
+  final void Function(String route) open;
+
+  static ShellNavigator? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ShellNavigator>();
+
+  @override
+  bool updateShouldNotify(ShellNavigator oldWidget) => oldWidget.open != open;
+}
+
 /// The bodies are provided by their page owners. This shell knows which
 /// resolved route to display, not what to fetch or draw inside it.
 class DesktopShell extends StatefulWidget {
@@ -268,15 +287,18 @@ class _DesktopShellState extends State<DesktopShell> {
                     ),
                   ),
                 Expanded(
-                  child: widget.body(
-                    context,
-                    (
-                      route: route,
-                      linkId: active?.linkId,
-                      label: active?.title,
+                  child: ShellNavigator(
+                    open: (path) => _go(path, null),
+                    child: widget.body(
+                      context,
+                      (
+                        route: route,
+                        linkId: active?.linkId,
+                        label: active?.title,
+                      ),
+                      arabic,
+                      _goBack,
                     ),
-                    arabic,
-                    _goBack,
                   ),
                 ),
               ],
