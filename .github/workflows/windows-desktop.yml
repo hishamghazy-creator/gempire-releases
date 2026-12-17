@@ -223,10 +223,16 @@ jobs:
           $release = 'build\windows\x64\runner\Release'
           $exe = Join-Path $release 'gempire_desktop.exe'
 
-          $stamp = (Get-Item $exe).VersionInfo.FileVersion
-          Write-Host "exe FileVersion:      $stamp   (pubspec says $want, so $quad)"
-          if ($stamp -ne $quad) {
-            throw "the exe is stamped '$stamp' but this build is '$want'. The version never reached CMake, so the app will report the wrong number and offer an update it already has."
+          # Compare the four numbers, not the display string. Windows reports
+          # FileVersion as whatever the resource's string field says, and this
+          # build sets that to the pubspec's own "1.3.137+3" on purpose, so a
+          # string comparison against the quad fails on a build that is right.
+          # FileVersionRaw is the version itself: 1.3.137.3.
+          $stamp = (Get-Item $exe).VersionInfo.FileVersionRaw
+          $shown = (Get-Item $exe).VersionInfo.FileVersion
+          Write-Host "exe FileVersionRaw:   $stamp   (shown to a person as $shown; pubspec says $want, so $quad)"
+          if ($stamp -ne [version]$quad) {
+            throw "the exe is stamped '$stamp' but this build is '$want' ($quad). The version never reached CMake, so the app will report the wrong number and offer an update it already has."
           }
 
           # The Dart side: the compiled-in GEMPIRE_VERSION. Looked for anywhere
