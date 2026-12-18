@@ -78,6 +78,17 @@ void main() {
           hidden: false,
         ),
         TaskRow(
+          taskId: 5,
+          title: 'مراجعة تقرير حملة نوفمبر',
+          description: 'التقرير النهائي قبل تسليمه للعميل',
+          status: 'In Progress',
+          dueDate: '2026-12-15',
+          stageId: 5,
+          syncState: 'synced',
+          syncNote: null,
+          hidden: false,
+        ),
+        TaskRow(
           taskId: 4,
           title: 'مراجعة فيديو التعريف',
           description: 'تمت إضافة ملاحظة المالك على الوصف',

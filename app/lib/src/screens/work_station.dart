@@ -106,8 +106,18 @@ class WorkStationScreen extends StatelessWidget {
                 for (final group in _grouped(app.tasks, today: today)) ...[
                   Padding(
                     padding: const EdgeInsets.only(top: 8, bottom: 8),
+                    // Late is the one heading that has to be seen from across
+                    // the room: red like the other states that need attention,
+                    // not the dim grey of "today" and "this week", which are
+                    // only places on a calendar.
                     child: Text(group.key,
-                        style: const TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
+                        style: TextStyle(
+                          color: group.key == Ar.overdue ? ErpTheme.red : ErpTheme.dim,
+                          fontSize: 11.5,
+                          fontWeight: group.key == Ar.overdue
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                        )),
                   ),
                   for (final task in group.value) _TaskTile(app: app, task: task),
                 ],
