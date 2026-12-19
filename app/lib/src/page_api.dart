@@ -38,6 +38,21 @@ class PageApi {
   Future<ApiResult> post(String path, {Object? body, Map<String, String> query = const {}}) =>
       _send(ApiRequest.post(path, body: body, query: query));
 
+  /// A partial update - the verb the ERP's staff API uses to save an edit
+  /// (the web's PATCH /internal/clients/{id}). It is built from the public
+  /// [ApiRequest] constructor rather than a new factory in the engine, because
+  /// the engine's transport belongs to the offline owner and already sends any
+  /// method with its real body: this page only needs to ask for one.
+  Future<ApiResult> patch(String path, {Object? body, Map<String, String> query = const {}}) =>
+      _send(ApiRequest(method: 'PATCH', path: path, body: body, query: query));
+
+  /// A permanent delete - the web's DELETE. It is deliberately not queued by
+  /// the sync outbox: a delete replayed later can land against a record that
+  /// has changed since, so when there is no line the call is refused and the
+  /// screen says nothing was sent.
+  Future<ApiResult> delete(String path, {Map<String, String> query = const {}}) =>
+      _send(ApiRequest(method: 'DELETE', path: path, query: query));
+
   Future<ApiResult> _send(ApiRequest request) async {
     final app = _app;
     if (_isCurrent?.call() == false) return const ApiResult.locked();
