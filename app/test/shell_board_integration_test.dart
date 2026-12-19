@@ -160,7 +160,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('board-open-101')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('board-post-detail')), findsOneWidget);
-      expect(find.text(_content), findsOneWidget);
+      // Twice on purpose: the wide card is an editor, so the caption is in
+      // the field it is written in and in the preview of what is published.
+      expect(find.text(_content), findsWidgets);
       final keep = app.navRail.links
           .where((item) => item.route != '/production-board')
           .toList();

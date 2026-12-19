@@ -65,6 +65,61 @@ abstract class BoardData extends ChangeNotifier {
   bool get canCreatePlan => false;
   Future<void> createPlan(int year, int month) async =>
       throw UnsupportedError('No monthly plan creation');
+
+  // ---------------------------------------------------------------------
+  // The card's own verbs (2026-12-19)
+  //
+  // The web's card offers Save, Post finished, Stage finished, Send to
+  // review, Return to work and Delete, and each one is a different write on a
+  // different stage. They are asked for one at a time, and the answer decides
+  // whether the card draws the control at all: a button that answers with
+  // nothing is worse than a button that is not there.
+  //
+  // The gateway owns the rules, because it holds the template: which stage is
+  // Content, which one may send straight to Review, which one has no work of
+  // its own. The card does not name a stage to guess a verb.
+  // ---------------------------------------------------------------------
+
+  /// Save writes the post's own fields: title, caption, planned date, brief
+  /// and links. It does not move the card.
+  bool canSavePost(int postId) => false;
+  Future<void> savePost(int postId, BoardPostDraft draft) async =>
+      throw UnsupportedError('No post save');
+
+  /// "البوست خلص": the post's own writing is finished. Saves what is on the
+  /// card, then hands the content stage in.
+  bool canFinishPost(int postId) => false;
+  Future<void> finishPost(int postId, BoardPostDraft draft) async =>
+      throw UnsupportedError('No post finish');
+
+  /// "المرحلة خلصت": the stage the card stands on is handed in.
+  bool canFinishStage(int postId) => false;
+  Future<void> finishStage(int postId) async =>
+      throw UnsupportedError('No stage finish');
+
+  /// "ابعت للمراجعة": a media stage that is done goes to management without
+  /// design, so this is a move to Review that approves the current stage.
+  bool canSendToReview(int postId) => false;
+  Future<void> sendToReview(int postId) async =>
+      throw UnsupportedError('No review move');
+
+  /// "رجّع للتنفيذ": step back one stage, to the previous one only.
+  bool canReturnToWork(int postId) => false;
+  Future<void> returnToWork(int postId) async =>
+      throw UnsupportedError('No return to work');
+
+  /// "حذف": removed for good, keeping the log.
+  bool canDeletePost(int postId) => false;
+  Future<void> deletePost(int postId) async =>
+      throw UnsupportedError('No post delete');
+
+  /// The stage panel's "أرفق ملف". False while this build has no upload path:
+  /// the web posts the bytes and then attaches them to the stage row.
+  bool canAttachFile(int postId) => false;
+
+  /// The stage panel's "ضيف رابط". The link lands in the post's `content_links`
+  /// with the rest of them, which is where the web keeps it.
+  bool canAddLink(int postId) => false;
 }
 
 class BoardProject {
@@ -129,6 +184,31 @@ class BoardPerson {
   const BoardPerson(this.id, this.name);
   final int id;
   final String name;
+}
+
+/// The post's own fields, as the web's wide card edits them. The names are the
+/// wire's: `content_text`, `planned_date`, `expected_output` and
+/// `content_links` are the four keys the live wide-card save sends.
+class BoardPostDraft {
+  const BoardPostDraft({
+    required this.title,
+    required this.content,
+    this.plannedDate,
+    this.brief = '',
+    this.links = const [],
+  });
+
+  final String title;
+  final String content;
+
+  /// `planned_date`, `yyyy-mm-dd`, or null when the post has none.
+  final String? plannedDate;
+
+  /// `expected_output`, the field the web's البريف writes.
+  final String brief;
+
+  /// `content_links`, in order.
+  final List<String> links;
 }
 
 class BoardAssignment {
@@ -222,6 +302,27 @@ class BoardPostStage {
   /// شغالة, In progress = قيد التنفيذ, Working on it = شغال عليه - and which of
   /// them a stage's own state uses is a question for the owner, not a
   /// substitution to guess.
+  /// The stage panel's chip, in the web's four words plus the one it uses for
+  /// a stage somebody is working on (2026-12-19, read off the live board):
+  /// "✓ خلص", "جديد", "مستني الاعتماد", "محتاج تعديل". The table's "Working on
+  /// it" = شغال عليه is the word for a row that is actually being worked, and
+  /// an unknown state reads as جديد rather than as a fifth word.
+  String chipWord(bool ar) {
+    final value = (stageStatus ?? status ?? '').trim();
+    if (done) return ar ? '✓ خلص' : '✓ Done';
+    if (const {
+      'Modification Required',
+      'Returned',
+      'Rejected',
+      'Needs Changes',
+    }.contains(value)) {
+      return ar ? 'محتاج تعديل' : 'Needs changes';
+    }
+    if (waiting) return ar ? 'مستني الاعتماد' : 'Waiting for approval';
+    if (value == 'In Progress') return ar ? 'شغال عليه' : 'Working on it';
+    return ar ? 'جديد' : 'New';
+  }
+
   String stateWord(bool ar) => done
       ? (ar ? 'المرحلة خلصت' : 'Done')
       : waiting

@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../board_posts.dart';
-
 import '../strings.dart';
 import 'board_data.dart';
-import 'board_pipeline.dart';
+import 'board_stage_panel.dart';
 import 'post_files.dart';
 
 /// Board surface treatments sampled from the signed-in web reference. Kept
@@ -19,6 +18,10 @@ abstract final class BoardPaint {
   static const brightGold = Color(0xffd4af37); // --accent-strong
   static const text = Color(0xfff4f4f6); // --text-primary
   static const dim = Color(0xff7f838c); // --text-muted
+  static const secondary = Color(0xff8a8d93); // --text-secondary
+  static const overlay = Color(0xff2a2b30); // --surface-overlay
+  static const sunken = Color(0xff050506); // --surface-sunken
+  static const onGold = Color(0xff14110a); // --accent-text-on
   static const blue = Color(0xff6e8aa8); // --info (badge)
   static const red = Color(0xffe5484d); // web .pcard-lamp-work
   static const amber = Color(0xffe5a100); // web .pcard-lamp-wait / -unassigned
@@ -116,6 +119,15 @@ class ProductionBoardCard extends StatefulWidget {
     this.onOpen,
     this.onAssign,
     this.onMove,
+    this.columnLabel,
+    this.onSave,
+    this.onFinishPost,
+    this.onFinishStage,
+    this.onSendToReview,
+    this.onReturnToWork,
+    this.onDelete,
+    this.onAttachFile,
+    this.onAddLink,
   });
   final BoardPost task;
   final BoardCardDetails? details;
@@ -135,6 +147,25 @@ class ProductionBoardCard extends StatefulWidget {
   final VoidCallback? onOpen;
   final VoidCallback? onAssign;
   final VoidCallback? onMove;
+
+  /// The column the card stands in, named the way its header names it. The
+  /// web draws it as a chip in the card's meta, beside the status badge.
+  final String? columnLabel;
+
+  /// The card's own verbs. A null one is a control the card does not draw:
+  /// the gateway decides, because it is the side that knows the template and
+  /// the permissions.
+  final VoidCallback? onSave;
+  final VoidCallback? onFinishPost;
+  final VoidCallback? onFinishStage;
+  final VoidCallback? onSendToReview;
+  final VoidCallback? onReturnToWork;
+  final VoidCallback? onDelete;
+
+  /// The stage panel's "أرفق ملف" and "ضيف رابط", which belong to one stage
+  /// row rather than to the card.
+  final ValueChanged<BoardPostStage>? onAttachFile;
+  final void Function(BoardPostStage row, String link)? onAddLink;
 
   @override
   State<ProductionBoardCard> createState() => _ProductionBoardCardState();
@@ -176,6 +207,8 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
         ? null
         : '${widget.ar ? 'مُسند إلى' : 'Assigned to'} ${assigned.name}${stage == null || stage.isEmpty ? '' : ' · $stage'}';
     final title = task.title;
+    final column = widget.columnLabel?.trim() ?? '';
+    final planned = _plannedLabel();
 
     // The web's card: --surface-raised on a hairline, 18px corners (the
     // token's --radius-md; the card used to carry its own 13), one light line
@@ -240,7 +273,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                   ),
                 ),
                 IconButton(
-                  tooltip: widget.ar ? 'افتح الكارت' : 'Open card',
+                  tooltip: widget.ar ? 'افتح الكارت عريض' : 'Open the card wide',
                   key: ValueKey('board-open-${task.postId}'),
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
@@ -290,7 +323,6 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                 ),
               ),
             ),
-            const SizedBox(height: 8),
             Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 6,
@@ -318,6 +350,14 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                       ),
                     ),
                   ),
+                // The stage chip in the card's meta: the web's second
+                // .pcard-meta row, one chip naming the column the card
+                // stands in.
+                if (column.isNotEmpty)
+                  BoardChip(
+                    key: ValueKey('board-card-stage-${task.postId}'),
+                    text: column,
+                  ),
               ],
             ),
             if (assignmentLine != null)
@@ -341,69 +381,264 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                   ),
                 ),
               ),
-            if (_expanded) ...[
-              if (task.content?.isNotEmpty == true)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: SelectableText(
-                    task.content!,
-                    style: const TextStyle(color: BoardPaint.dim, fontSize: 12),
-                  ),
-                ),
-              if (month != null && month.trim().isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 5),
-                  child: Tooltip(
-                    message: month,
-                    child: Text(
-                      month,
-                      key: ValueKey('board-card-month-${task.postId}'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: BoardPaint.gold,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ),
-              BoardStageRows(
-                rows: widget.stages,
-                ar: widget.ar,
-                postId: task.postId,
-              ),
-              if (widget.files.isNotEmpty && widget.fileAccess != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: PostFilesStrip(
-                    files: widget.files,
-                    access: widget.fileAccess!,
-                    ar: widget.ar,
-                    title: widget.ar ? 'ملفات الشغل' : 'Work files',
-                  ),
-                ),
-              if (widget.onAssign != null || widget.onMove != null)
-                Wrap(
-                  spacing: 4,
-                  children: [
-                    if (widget.onAssign != null)
-                      TextButton(
-                        key: ValueKey('board-assign-${task.postId}'),
-                        onPressed: widget.onAssign,
-                        child: Text(widget.ar ? 'إسناد' : 'Assign'),
-                      ),
-                    if (widget.onMove != null)
-                      TextButton(
-                        key: ValueKey('board-move-${task.postId}'),
-                        onPressed: widget.onMove,
-                        child: Text(widget.ar ? 'نقل' : 'Move'),
-                      ),
-                  ],
-                ),
-            ],
+            if (_expanded) _body(context, task, month: month, planned: planned),
           ],
         ),
         ),
+      ),
+    );
+  }
+
+  /// The planned publish day, as the card prints it: the web's own date line
+  /// (`📅 ميعاد النشر المخطط: 2026-12-28`), in the reader's calendar.
+  String? _plannedLabel() {
+    final raw = widget.task.plannedDate?.trim();
+    if (raw == null || raw.isEmpty) return null;
+    return widget.ar ? arDate(raw) : raw;
+  }
+
+  /// The opened card's body, drawn as the web draws it: the caption under its
+  /// own label, the month and the planned publish day, the brief when there is
+  /// one, then one panel per stage the post actually carries, then the card's
+  /// own buttons.
+  Widget _body(
+    BuildContext context,
+    BoardPost task, {
+    required String? month,
+    required String? planned,
+  }) {
+    final ar = widget.ar;
+    final stageIds = {
+      for (final row in widget.stages) row.stageInstanceId,
+    };
+    // A file whose stage has no panel on this card still belongs on the card:
+    // an attachment the server placed on a stage the board does not draw must
+    // not vanish because its row is missing.
+    final looseFiles = [
+      for (final file in widget.files)
+        if (file.stageInstanceId == null ||
+            !stageIds.contains(file.stageInstanceId))
+          file,
+    ];
+    final content = task.content?.trim() ?? '';
+    final brief = task.live?.brief.trim() ?? '';
+    final actions = <Widget>[
+      if (widget.onSave != null)
+        BoardActionButton(
+          buttonKey: ValueKey('board-save-${task.postId}'),
+          label: ar ? BoardAr.save : BoardEn.save,
+          primary: true,
+          onPressed: widget.onSave,
+        ),
+      if (widget.onFinishPost != null)
+        BoardActionButton(
+          buttonKey: ValueKey('board-finish-post-${task.postId}'),
+          label: ar ? BoardAr.postFinished : BoardEn.postFinished,
+          onPressed: widget.onFinishPost,
+        ),
+      if (widget.onFinishStage != null)
+        BoardActionButton(
+          buttonKey: ValueKey('board-finish-stage-${task.postId}'),
+          label: ar ? BoardAr.stageFinished : BoardEn.stageFinished,
+          onPressed: widget.onFinishStage,
+        ),
+      if (widget.onSendToReview != null)
+        BoardActionButton(
+          buttonKey: ValueKey('board-send-review-${task.postId}'),
+          label: ar ? BoardAr.sendToReview : BoardEn.sendToReview,
+          onPressed: widget.onSendToReview,
+        ),
+      if (widget.onAssign != null)
+        BoardActionButton(
+          buttonKey: ValueKey('board-assign-${task.postId}'),
+          label: ar ? BoardAr.assign : BoardEn.assign,
+          onPressed: widget.onAssign,
+        ),
+      if (widget.onMove != null)
+        BoardActionButton(
+          buttonKey: ValueKey('board-move-${task.postId}'),
+          label: ar ? BoardAr.move : BoardEn.move,
+          onPressed: widget.onMove,
+        ),
+      if (widget.onReturnToWork != null)
+        BoardActionButton(
+          buttonKey: ValueKey('board-return-${task.postId}'),
+          label: ar ? BoardAr.returnToWork : BoardEn.returnToWork,
+          onPressed: widget.onReturnToWork,
+        ),
+      if (widget.onDelete != null)
+        BoardActionButton(
+          buttonKey: ValueKey('board-delete-${task.postId}'),
+          label: ar ? BoardAr.delete : BoardEn.delete,
+          danger: true,
+          onPressed: widget.onDelete,
+        ),
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Divider(height: 1, color: BoardPaint.border),
+          const SizedBox(height: 8),
+          Text(
+            ar ? BoardAr.content : BoardEn.content,
+            style: TextStyle(
+              fontSize: ar ? 13 : 12,
+              height: ar ? 1.5 : 1.35,
+              fontWeight: FontWeight.w800,
+              color: BoardPaint.dim,
+            ),
+          ),
+          if (content.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: SelectableText(
+                content,
+                key: ValueKey('board-card-content-${task.postId}'),
+                style: TextStyle(
+                  fontSize: ar ? 15 : 14,
+                  height: ar ? 1.7 : 1.55,
+                  color: BoardPaint.text,
+                ),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                ar ? BoardAr.noTextYet : BoardEn.noTextYet,
+                key: ValueKey('board-card-empty-${task.postId}'),
+                style: TextStyle(
+                  fontSize: ar ? 13 : 12,
+                  height: ar ? 1.5 : 1.35,
+                  color: BoardPaint.dim,
+                ),
+              ),
+            ),
+          if (month != null && month.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.calendar_today_outlined,
+                    size: 12,
+                    color: BoardPaint.dim,
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Tooltip(
+                      message: month,
+                      child: Text(
+                        month,
+                        key: ValueKey('board-card-month-${task.postId}'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: BoardPaint.gold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (planned != null)
+            BoardCardLine(
+              key: ValueKey('board-card-planned-${task.postId}'),
+              icon: Icons.event_outlined,
+              ar: ar,
+              text: '${ar ? BoardAr.plannedLine : BoardEn.plannedLine}: $planned',
+            ),
+          if (brief.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                ar ? BoardAr.brief : BoardEn.brief,
+                style: TextStyle(
+                  fontSize: ar ? 13 : 12,
+                  height: ar ? 1.5 : 1.35,
+                  fontWeight: FontWeight.w800,
+                  color: BoardPaint.dim,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: SelectableText(
+                brief,
+                key: ValueKey('board-card-brief-${task.postId}'),
+                style: TextStyle(
+                  fontSize: ar ? 13 : 12,
+                  height: ar ? 1.6 : 1.45,
+                  color: BoardPaint.secondary,
+                ),
+              ),
+            ),
+          ],
+          if (widget.isContent && widget.onOpen != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: BoardActionButton(
+                  buttonKey: ValueKey('board-write-wide-${task.postId}'),
+                  glyph: '⤢',
+                  label: ar ? BoardAr.writeWide : BoardEn.writeWide,
+                  onPressed: widget.onOpen,
+                ),
+              ),
+            ),
+          for (final row in widget.stages)
+            BoardStagePanel(
+              row: row,
+              ar: ar,
+              postId: task.postId,
+              files: [
+                for (final file in widget.files)
+                  if (file.stageInstanceId == row.stageInstanceId) file,
+              ],
+              fileAccess: widget.fileAccess,
+              // Adding work belongs to the stage the card stands on, as it
+              // does on the web: a stage that is finished is a record, not an
+              // inbox.
+              onAttach:
+                  widget.onAttachFile == null ||
+                      row.stageInstanceId != task.columnStageId
+                  ? null
+                  : () => widget.onAttachFile!(row),
+              onAddLink:
+                  widget.onAddLink == null ||
+                      row.stageInstanceId != task.columnStageId
+                  ? null
+                  : (link) => widget.onAddLink!(row, link),
+            ),
+          if (looseFiles.isNotEmpty && widget.fileAccess != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              ar ? BoardAr.attachments : BoardEn.attachments,
+              style: TextStyle(
+                fontSize: ar ? 13 : 12,
+                fontWeight: FontWeight.w800,
+                color: BoardPaint.dim,
+              ),
+            ),
+            const SizedBox(height: 6),
+            PostFilesStrip(
+              files: looseFiles,
+              access: widget.fileAccess!,
+              ar: ar,
+            ),
+          ],
+          if (actions.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(spacing: 6, runSpacing: 6, children: actions),
+            ),
+        ],
       ),
     );
   }

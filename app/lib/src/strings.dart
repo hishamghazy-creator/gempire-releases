@@ -354,6 +354,106 @@ class Ar {
   static const sessionExpired = 'انتهت الجلسة. سجّل الدخول من جديد؛ لم يُفقد أي شيء في الانتظار.';
 }
 
+/// The board card's own words, taken from the web's table verbatim.
+///
+/// Every Arabic sentence here was read out of the shipped web build at
+/// 1.3.148 (the wide card and the expanded card, captured signed-in on
+/// 2026-12-19), not written fresh: the desktop must say what the browser
+/// says, and a paraphrase is a second vocabulary for one screen.
+abstract final class BoardAr {
+  // the card body
+  static const content = 'المحتوى (الكابشن)';
+  static const noTextYet = 'لسه مفيش نص';
+  static const plannedLine = 'ميعاد النشر المخطط';
+  static const noPlannedDate = 'بلا تاريخ مخطط';
+  static const stagePreview = 'معاينة المرحلة';
+  static const attachFile = 'أرفق ملف';
+  static const addLinkHint = 'ضيف رابط';
+  static const add = 'إضافة';
+  static const attachments = 'المرفقات';
+  static const writeWide = 'اكتب في الكارت العريض';
+  static String charCount(int n) => '$n حرفًا';
+
+  // the card's actions
+  static const save = 'حفظ';
+  static const postFinished = 'البوست خلص';
+  static const stageFinished = 'المرحلة خلصت';
+  static const sendToReview = 'ابعت للمراجعة';
+  static const returnToWork = 'رجّع للتنفيذ';
+  static const delete = 'حذف';
+  static const assign = 'إسناد';
+  static const move = 'نقل';
+  static const deleteConfirm = 'متأكد؟ الكارت هيتشال خالص';
+  static const yes = 'نعم';
+  static const no = 'لا';
+
+  // the wide card
+  static const taskTitle = 'عنوان المهمة';
+  static const captionHint = 'اكتب الكابشن كما يجب أن يُنشر';
+  static const emoji = '😊 إيموجي';
+  static const dateField = 'تاريخ التخطيط/النشر';
+  static const brief = 'البريف';
+  static const asPublished = 'كما سيُنشر';
+  static const previewFoot = 'هذا هو الشكل الذي ترسله محطة النشر.';
+  static const links = 'اللينكات';
+  static const addLink = '+ إضافة لينك';
+  static const references = 'صور مرجعية';
+  static const referencesNote = 'للناس اللي بتنفذ مش للنشر';
+  static const addReference = '+ إضافة صورة مرجعية';
+  static const skip = 'تخطي بدون حفظ';
+  static const cancelledAt = 'اتلغى في';
+  static const cancelledBy = 'معرّف اللي ألغى';
+  static const skipped = 'المراحل اللي اتخطّت';
+  static const dateHint = 'سنة-شهر-يوم';
+  static const notAvailable = 'النسخة دي مش بتعمل الإجراء ده لسه.';
+}
+
+/// The same words in English, for the English shell.
+abstract final class BoardEn {
+  static const content = 'Content (caption)';
+  static const noTextYet = 'Nothing written yet';
+  static const plannedLine = 'Planned publish date';
+  static const noPlannedDate = 'No planned date';
+  static const stagePreview = 'Stage preview';
+  static const attachFile = 'Attach a file';
+  static const addLinkHint = 'Add a link';
+  static const add = 'Add';
+  static const attachments = 'Attachments';
+  static const writeWide = 'Write in the wide card';
+  static String charCount(int n) => n == 1 ? '1 character' : '$n characters';
+
+  static const save = 'Save';
+  static const postFinished = 'Post finished';
+  static const stageFinished = 'Stage finished';
+  static const sendToReview = 'Send to review';
+  static const returnToWork = 'Return to work';
+  static const delete = 'Delete';
+  static const assign = 'Assign';
+  static const move = 'Move';
+  static const deleteConfirm = 'Sure? The card will be removed for good.';
+  static const yes = 'Yes';
+  static const no = 'No';
+
+  static const taskTitle = 'Task title';
+  static const captionHint = 'Write the caption as it should be published';
+  static const emoji = '😊 Emoji';
+  static const dateField = 'Planned/publication date';
+  static const brief = 'Brief';
+  static const asPublished = 'As it will be published';
+  static const previewFoot = 'This is the shape the publishing station sends.';
+  static const links = 'Links';
+  static const addLink = '+ Add link';
+  static const references = 'Reference images';
+  static const referencesNote = 'For the people doing the work, not for publishing.';
+  static const addReference = '+ Add a reference image';
+  static const skip = 'Skip without saving';
+  static const cancelledAt = 'Cancelled at';
+  static const cancelledBy = 'Cancelled by ID';
+  static const skipped = 'Skipped stages';
+  static const dateHint = 'yyyy-mm-dd';
+  static const notAvailable = 'This build does not do that yet.';
+}
+
 /// Status values come from the server in English; the screen shows the same
 /// Arabic the web uses for them and keeps the raw value for the payload.
 const _statusAr = {

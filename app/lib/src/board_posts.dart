@@ -65,6 +65,8 @@ class PostLive {
     this.cancelledBy,
     this.skippedStageNames = const [],
     this.skippedTemplateStageIds = const [],
+    this.brief = '',
+    this.links = const [],
   });
 
   final List<PostFile> files;
@@ -84,6 +86,19 @@ class PostLive {
   /// `template_stage_id`s. Shorter than the names list when a name did not
   /// match, never padded with a guess.
   final List<int> skippedTemplateStageIds;
+
+  /// The post's brief, `expected_output` on the wire. The web's wide card
+  /// writes this field under the label البريف (observed on the live save at
+  /// 1.3.148: PATCH /api/workflows/{id} carries `expected_output`), so the
+  /// name here is the wire's, not a second idea of what a brief is.
+  final String brief;
+
+  /// `content_links`, the post's links as the board read sends them. Each
+  /// entry is kept as its address; the payload's own shape is an array that
+  /// was empty on every live post read, so an entry that is an object is read
+  /// by its `url`/`label` keys and anything else is kept as text rather than
+  /// dropped.
+  final List<String> links;
 }
 
 /// One card on the board.
@@ -96,6 +111,7 @@ class BoardPost {
     this.status,
     this.projectId,
     this.monthlyPlanId,
+    this.plannedDate,
     this.live,
   });
 
@@ -110,12 +126,19 @@ class BoardPost {
   final int? projectId;
   final int? monthlyPlanId;
 
+  /// `planned_date`, the post's planned publish day, as the server sends it
+  /// (`yyyy-mm-dd`). The mirror carries it, so the card can show ميعاد النشر
+  /// المخطط with no line at all; the live board sends the same field and the
+  /// merge prefers the mirror's copy when it has one.
+  final String? plannedDate;
+
   /// The three live-only facts, or null when there is no line. Null is a
   /// state the page draws; an empty [PostLive] would be a claim.
   final PostLive? live;
 
   BoardPost copyWith({
     int? columnStageId,
+    String? plannedDate,
     PostLive? live,
   }) => BoardPost(
     postId: postId,
@@ -125,6 +148,7 @@ class BoardPost {
     status: status,
     projectId: projectId,
     monthlyPlanId: monthlyPlanId,
+    plannedDate: plannedDate ?? this.plannedDate,
     live: live ?? this.live,
   );
 
@@ -136,6 +160,7 @@ class BoardPost {
     status: row.status,
     projectId: row.projectId,
     monthlyPlanId: row.monthlyPlanId,
+    plannedDate: row.plannedDate,
   );
 }
 
@@ -200,6 +225,7 @@ List<BoardPost> mergeLive(
     merged.add(
       post.copyWith(
         columnStageId: post.columnStageId ?? _int(raw['current_stage_instance_id']),
+        plannedDate: _text(raw['planned_date']),
         live: _liveFor(raw, byName),
       ),
     );
@@ -217,6 +243,7 @@ List<BoardPost> mergeLive(
         status: raw['status'] is String ? raw['status'] as String : null,
         projectId: _int(raw['project_id']),
         monthlyPlanId: _int(raw['monthly_plan_id']),
+        plannedDate: _text(raw['planned_date']),
         live: _liveFor(raw, byName),
       ),
     );
@@ -259,7 +286,35 @@ PostLive _liveFor(Map raw, Map<String, int> byName) {
       for (final name in names)
         if (byName[name] != null) byName[name]!,
     ],
+    brief: _text(raw['expected_output']) ?? '',
+    links: _links(raw['content_links']),
   );
+}
+
+/// `content_links`, kept as addresses. An object entry is read by its `url`,
+/// falling back to `label`; a bare string is its own address.
+List<String> _links(Object? raw) {
+  if (raw is! List) return const [];
+  final out = <String>[];
+  for (final entry in raw) {
+    if (entry is String && entry.trim().isNotEmpty) {
+      out.add(entry.trim());
+    } else if (entry is Map) {
+      final url = '${entry['url'] ?? entry['href'] ?? ''}'.trim();
+      final label = '${entry['label'] ?? entry['title'] ?? ''}'.trim();
+      if (url.isNotEmpty) {
+        out.add(url);
+      } else if (label.isNotEmpty) {
+        out.add(label);
+      }
+    }
+  }
+  return out;
+}
+
+String? _text(Object? value) {
+  if (value is String) return value.isEmpty ? null : value;
+  return null;
 }
 
 int? _int(Object? value) {

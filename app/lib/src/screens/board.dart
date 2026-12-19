@@ -9,6 +9,7 @@ import '../widgets/status_banner.dart';
 import '../widgets/leave_request.dart';
 import 'board_card.dart';
 import 'board_pipeline.dart';
+import 'board_wide_card.dart';
 import 'board_role_gate.dart';
 import 'post_files.dart';
 import 'board_data.dart';
@@ -325,10 +326,8 @@ class _BoardScreenState extends State<BoardScreen> {
               .where((row) => row.postId == opened.postId)
               .firstOrNull
         : null;
-    if (current == null) return _boardBody();
-    final live = current.live;
-    // Keep private post details inside the account-bound board. A global
-    // Navigator dialog can survive replacing the workspace with the PIN gate.
+    if (current == null || opened == null) return _boardBody();
+    final gateway = opened.gateway;
     return Stack(
       alignment: Alignment.center,
       children: [
@@ -340,50 +339,49 @@ class _BoardScreenState extends State<BoardScreen> {
             onDismiss: () => setState(() => _openedPost = null),
           ),
         ),
-        AlertDialog(
-          key: const ValueKey('board-post-detail'),
-          title: Text(current.title),
-          content: SizedBox(
-            width: 520,
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (current.content?.isNotEmpty == true)
-                    SelectableText(current.content!),
-                  if (live != null) ...[
-                    if (live.files.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Text(ar ? 'المرفقات' : 'Attachments'),
-                      for (final file in live.files) Text(file.filename),
-                    ],
-                    if (live.cancelledAt != null)
-                      Text(
-                        '${ar ? 'اتلغى في' : 'Cancelled at'}: ${live.cancelledAt}',
-                      ),
-                    if (live.cancelledBy != null)
-                      Text(
-                        '${ar ? 'معرّف اللي ألغى' : 'Cancelled by ID'}: ${live.cancelledBy}',
-                      ),
-                    if (live.skippedStageNames.isNotEmpty)
-                      Text(
-                        '${ar ? 'المراحل اللي اتخطّت' : 'Skipped stages'}: ${live.skippedStageNames.join('، ')}',
-                      ),
-                  ],
-                ],
+        Padding(
+          padding: const EdgeInsets.all(18),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height - 36,
+            ),
+            child: BoardWideCard(
+              // One panel per post: its fields are seeded once, so a panel
+              // reused for another card would show the last card's text.
+              key: ValueKey('board-wide-${current.postId}'),
+              post: current,
+              ar: ar,
+              projectLabel: gateway.activeProject?.name,
+              details: gateway.details(current.postId),
+              columnLabel: _columnLabelOf(current),
+              files: current.live?.files ?? const [],
+              fileAccess: PostFileAccess(
+                url: app.fileUrl,
+                headers: app.fileHeaders,
+                save: app.downloadFile,
               ),
+              onSave: gateway.canSavePost(current.postId)
+                  ? (draft) => _save(current, draft)
+                  : null,
+              onSkip: () => setState(() => _openedPost = null),
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => setState(() => _openedPost = null),
-              child: Text(ar ? Ar.close : 'Close'),
-            ),
-          ],
         ),
       ],
     );
+  }
+
+  /// The column the card stands in, named as its header names it.
+  String? _columnLabelOf(BoardPost post) {
+    final gateway = data;
+    if (gateway == null) return null;
+    if (post.status == 'Completed' || post.status == 'Published') {
+      return ar ? 'تم النشر' : 'Published';
+    }
+    for (final stage in gateway.stages) {
+      if (stage.stageInstanceIds.contains(post.columnStageId)) return stage.label;
+    }
+    return null;
   }
 
   void _jump(double offset) {
@@ -835,6 +833,189 @@ class _BoardScreenState extends State<BoardScreen> {
     );
   }
 
+  /// The wide card's save: the post's own fields, nothing else.
+  Future<void> _save(BoardPost post, BoardPostDraft draft) async {
+    final gateway = data;
+    if (gateway == null ||
+        !gateway.canSavePost(post.postId) ||
+        !_busy.add(post.postId)) {
+      return;
+    }
+    final scope = (gateway.activeProject?.id, gateway.activeMonth?.id);
+    try {
+      await gateway.savePost(post.postId, draft);
+      if (_stillHere(post.postId, scope, gateway)) _tell(_saved);
+    } finally {
+      _busy.remove(post.postId);
+    }
+  }
+
+  String get _saved => ar ? 'اتحفظ.' : 'Saved.';
+
+  /// "البوست خلص": the writing is done, so the card is saved and its content
+  /// stage handed in.
+  Future<void> _finishPost(BoardPost post) async {
+    final gateway = data;
+    if (gateway == null ||
+        !gateway.canFinishPost(post.postId) ||
+        !_busy.add(post.postId)) {
+      return;
+    }
+    final scope = (gateway.activeProject?.id, gateway.activeMonth?.id);
+    try {
+      await gateway.finishPost(post.postId, _draftFor(post));
+      if (_stillHere(post.postId, scope, gateway)) _tell(_stageHandedIn);
+    } catch (e) {
+      if (_stillHere(post.postId, scope, gateway)) _tell(_reason(e));
+    } finally {
+      _busy.remove(post.postId);
+    }
+  }
+
+  /// "المرحلة خلصت": the stage the card stands on is handed in.
+  Future<void> _finishStage(BoardPost post) async {
+    final gateway = data;
+    if (gateway == null ||
+        !gateway.canFinishStage(post.postId) ||
+        !_busy.add(post.postId)) {
+      return;
+    }
+    final scope = (gateway.activeProject?.id, gateway.activeMonth?.id);
+    try {
+      await gateway.finishStage(post.postId);
+      if (_stillHere(post.postId, scope, gateway)) _tell(_stageHandedIn);
+    } catch (e) {
+      if (_stillHere(post.postId, scope, gateway)) _tell(_reason(e));
+    } finally {
+      _busy.remove(post.postId);
+    }
+  }
+
+  String get _stageHandedIn => ar ? 'اتسلّمت المرحلة.' : 'The stage is in.';
+
+  /// "ابعت للمراجعة": a finished media stage goes to management without
+  /// passing through design.
+  Future<void> _sendToReview(BoardPost post) async {
+    final gateway = data;
+    if (gateway == null ||
+        !gateway.canSendToReview(post.postId) ||
+        !_busy.add(post.postId)) {
+      return;
+    }
+    final scope = (gateway.activeProject?.id, gateway.activeMonth?.id);
+    try {
+      await gateway.sendToReview(post.postId);
+      if (_stillHere(post.postId, scope, gateway)) {
+        _tell(ar ? 'راح للمراجعة مع الإدارة.' : 'Moved to Review, with management.');
+      }
+    } catch (e) {
+      if (_stillHere(post.postId, scope, gateway)) _tell(_reason(e));
+    } finally {
+      _busy.remove(post.postId);
+    }
+  }
+
+  /// "رجّع للتنفيذ": one step back, never a jump to the beginning.
+  Future<void> _returnToWork(BoardPost post) async {
+    final gateway = data;
+    if (gateway == null ||
+        !gateway.canReturnToWork(post.postId) ||
+        !_busy.add(post.postId)) {
+      return;
+    }
+    final scope = (gateway.activeProject?.id, gateway.activeMonth?.id);
+    try {
+      await gateway.returnToWork(post.postId);
+      if (_stillHere(post.postId, scope, gateway)) {
+        _tell(ar ? 'رجع للتنفيذ.' : 'Returned to work.');
+      }
+    } catch (e) {
+      if (_stillHere(post.postId, scope, gateway)) _tell(_reason(e));
+    } finally {
+      _busy.remove(post.postId);
+    }
+  }
+
+  /// "حذف": removed for good. The web asks first, in these words.
+  Future<void> _deletePost(BoardPost post) async {
+    final gateway = data;
+    if (gateway == null ||
+        !gateway.canDeletePost(post.postId) ||
+        !_busy.add(post.postId)) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(ar ? BoardAr.deleteConfirm : BoardEn.deleteConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(ar ? BoardAr.no : BoardEn.no),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(ar ? BoardAr.yes : BoardEn.yes),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      _busy.remove(post.postId);
+      return;
+    }
+    final scope = (gateway.activeProject?.id, gateway.activeMonth?.id);
+    try {
+      await gateway.deletePost(post.postId);
+      if (_stillHere(post.postId, scope, gateway)) {
+        _tell(ar ? 'اتشال.' : 'Removed.');
+      }
+    } catch (e) {
+      if (_stillHere(post.postId, scope, gateway)) _tell(_reason(e));
+    } finally {
+      _busy.remove(post.postId);
+    }
+  }
+
+  /// The stage panel's "ضيف رابط": the link joins the post's own links, which
+  /// is where the web keeps them.
+  Future<void> _addLink(BoardPost post, String link) async {
+    final gateway = data;
+    if (gateway == null ||
+        !gateway.canAddLink(post.postId) ||
+        !_busy.add(post.postId)) {
+      return;
+    }
+    final scope = (gateway.activeProject?.id, gateway.activeMonth?.id);
+    try {
+      final draft = _draftFor(post);
+      await gateway.savePost(
+        post.postId,
+        BoardPostDraft(
+          title: draft.title,
+          content: draft.content,
+          plannedDate: draft.plannedDate,
+          brief: draft.brief,
+          links: [...draft.links, link],
+        ),
+      );
+      if (_stillHere(post.postId, scope, gateway)) _tell(_saved);
+    } catch (e) {
+      if (_stillHere(post.postId, scope, gateway)) _tell(_reason(e));
+    } finally {
+      _busy.remove(post.postId);
+    }
+  }
+
+  /// The post as the card holds it, for a verb that saves as it acts.
+  BoardPostDraft _draftFor(BoardPost post) => BoardPostDraft(
+    title: post.title,
+    content: post.content ?? '',
+    plannedDate: post.plannedDate,
+    brief: post.live?.brief ?? '',
+    links: post.live?.links ?? const [],
+  );
+
   Future<void> _createPlan(int year, int month) async {
     final gateway = data;
     if (gateway == null || !gateway.canCreatePlan) return;
@@ -1022,6 +1203,19 @@ class _BoardScreenState extends State<BoardScreen> {
                         final task = tasks[index];
                         final canMove = role.canMove &&
                             (data?.canMove(task.postId) ?? false);
+                        final gateway = data;
+                        final canSave = gateway?.canSavePost(task.postId) ?? false;
+                        final canFinishPost =
+                            gateway?.canFinishPost(task.postId) ?? false;
+                        final canFinishStage =
+                            gateway?.canFinishStage(task.postId) ?? false;
+                        final canSendReview =
+                            gateway?.canSendToReview(task.postId) ?? false;
+                        final canReturn =
+                            gateway?.canReturnToWork(task.postId) ?? false;
+                        final canDelete =
+                            gateway?.canDeletePost(task.postId) ?? false;
+                        final canLink = gateway?.canAddLink(task.postId) ?? false;
                         final card = ProductionBoardCard(
                           key: ValueKey('board-card-${task.postId}'),
                           task: task,
@@ -1042,6 +1236,28 @@ class _BoardScreenState extends State<BoardScreen> {
                               ? () => _assign(task)
                               : null,
                           onMove: canMove ? () => _move(task) : null,
+                          columnLabel: published
+                              ? (ar ? 'تم النشر' : 'Published')
+                              : stage?.label,
+                          onSave: canSave
+                              ? () => _save(task, _draftFor(task))
+                              : null,
+                          onFinishPost: canFinishPost
+                              ? () => _finishPost(task)
+                              : null,
+                          onFinishStage: canFinishStage
+                              ? () => _finishStage(task)
+                              : null,
+                          onSendToReview: canSendReview
+                              ? () => _sendToReview(task)
+                              : null,
+                          onReturnToWork: canReturn
+                              ? () => _returnToWork(task)
+                              : null,
+                          onDelete: canDelete ? () => _deletePost(task) : null,
+                          onAddLink: canLink
+                              ? (row, link) => _addLink(task, link)
+                              : null,
                         );
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 8),

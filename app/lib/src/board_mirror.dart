@@ -778,6 +778,207 @@ class MirrorBoardData extends BoardData {
     return message.isEmpty ? 'refused:${result.status ?? 0}' : message;
   }
 
+  // ---------------------------------------------------------------------
+  // The card's own verbs (2026-12-19)
+  //
+  // Every route below was read off the live web board on 2026-12-19 while its
+  // own buttons were pressed with the request captured and aborted before it
+  // left the browser, so nothing on the server was written by the reading:
+  //
+  //   save          PATCH /workflows/{id}
+  //                 {title, content_text, planned_date, expected_output,
+  //                  content_links}
+  //   stage in      POST  /production-board/stages/{instance}/act
+  //                 {action: "submit", comments: null}
+  //   to review     POST  /production-board/posts/{id}/move
+  //                 {stage_name: "مراجعة", approve_current: true,
+  //                  stage_instance_id, performer_user_id: null}
+  //   return        POST  /production-board/posts/{id}/return-to  {}
+  //   delete        POST  /workflows/{id}/delete-forever  {reason}
+  //
+  // "البوست خلص" is the save and then the content stage's submit: the web
+  // sends the first and the second follows it, and only the first could be
+  // captured without writing to the live post, so the pair is written here
+  // the way the two separate buttons already behave.
+  // ---------------------------------------------------------------------
+
+  /// The stage the card stands on, by name: its first open row, else its last.
+  String _hereName(int postId) {
+    final rows = _rowsOf(postId);
+    if (rows.isEmpty) return '';
+    final open = [
+      for (final row in rows)
+        if (!_done(row)) row,
+    ]..sort(
+        (a, b) => (_rowInt(a['stage_number']) ?? 0).compareTo(
+          _rowInt(b['stage_number']) ?? 0,
+        ),
+      );
+    return _label(open.isNotEmpty ? open.first : rows.last);
+  }
+
+  bool _isContent(String name) {
+    final n = name.trim();
+    return n == 'كونتنت' || n.toLowerCase() == 'content';
+  }
+
+  bool _isMedia(String name) {
+    final n = name.trim();
+    return n == 'ميديا برودكشن' || n.toLowerCase() == 'media production';
+  }
+
+  bool _isPublishReady(String name) {
+    final n = name.trim();
+    return n == 'جاهز للنشر' || n.toLowerCase() == 'ready to publish';
+  }
+
+  String _reviewName() {
+    for (final row in _templateRows) {
+      final name = _label(row);
+      if (_isReview(name)) return name;
+    }
+    return 'مراجعة';
+  }
+
+  int? _hereInstance(int postId) {
+    final rows = _rowsOf(postId);
+    if (rows.isEmpty) return null;
+    final open = [
+      for (final row in rows)
+        if (!_done(row)) row,
+    ]..sort(
+        (a, b) => (_rowInt(a['stage_number']) ?? 0).compareTo(
+          _rowInt(b['stage_number']) ?? 0,
+        ),
+      );
+    return _rowInt((open.isNotEmpty ? open.first : rows.last)['stage_instance_id']);
+  }
+
+  @override
+  bool canSavePost(int postId) => _canMutate && _hasPost(postId);
+
+  @override
+  Future<void> savePost(int postId, BoardPostDraft draft) async {
+    final api = _api;
+    if (api == null || !canSavePost(postId)) {
+      throw StateError('The board is not open for this account.');
+    }
+    final result = await api.patch(
+      '/workflows/$postId',
+      body: {
+        'title': draft.title,
+        'content_text': draft.content,
+        'planned_date': draft.plannedDate,
+        'expected_output': draft.brief,
+        'content_links': draft.links,
+      },
+    );
+    if (!result.ok) throw StateError(_refusal(result));
+    await _refreshLive();
+  }
+
+  @override
+  bool canFinishPost(int postId) =>
+      _canMutate && _hasPost(postId) && _isContent(_hereName(postId));
+
+  @override
+  Future<void> finishPost(int postId, BoardPostDraft draft) async {
+    if (!canFinishPost(postId)) {
+      throw StateError('The board is not open for this account.');
+    }
+    await savePost(postId, draft);
+    await finishStage(postId);
+  }
+
+  @override
+  bool canFinishStage(int postId) {
+    if (!_canMutate || !_hasPost(postId)) return false;
+    final here = _hereName(postId);
+    return here.isNotEmpty &&
+        !_isReview(here) &&
+        !_isPublishReady(here);
+  }
+
+  @override
+  Future<void> finishStage(int postId) async {
+    final api = _api;
+    final instance = _hereInstance(postId);
+    if (api == null || !canFinishStage(postId) || instance == null) {
+      throw StateError('The board is not open for this account.');
+    }
+    final result = await api.post(
+      '/production-board/stages/$instance/act',
+      body: {'action': 'submit', 'comments': null},
+    );
+    if (!result.ok) throw StateError(_refusal(result));
+    await _refreshLive();
+  }
+
+  @override
+  bool canSendToReview(int postId) =>
+      _canMutate && _hasPost(postId) && _isMedia(_hereName(postId));
+
+  @override
+  Future<void> sendToReview(int postId) async {
+    final api = _api;
+    final instance = _hereInstance(postId);
+    if (api == null || !canSendToReview(postId)) {
+      throw StateError('The board is not open for this account.');
+    }
+    final result = await api.post(
+      '/production-board/posts/$postId/move',
+      body: {
+        'stage_name': _reviewName(),
+        'approve_current': true,
+        if (instance != null) 'stage_instance_id': instance,
+        'performer_user_id': null,
+      },
+    );
+    if (!result.ok) throw StateError(_refusal(result));
+    await _refreshLive();
+  }
+
+  @override
+  bool canReturnToWork(int postId) {
+    if (!_canMutate || !_hasPost(postId)) return false;
+    final here = _hereName(postId);
+    return here.isNotEmpty && !_isContent(here);
+  }
+
+  @override
+  Future<void> returnToWork(int postId) async {
+    final api = _api;
+    if (api == null || !canReturnToWork(postId)) {
+      throw StateError('The board is not open for this account.');
+    }
+    final result = await api.post(
+      '/production-board/posts/$postId/return-to',
+      body: const <String, Object?>{},
+    );
+    if (!result.ok) throw StateError(_refusal(result));
+    await _refreshLive();
+  }
+
+  @override
+  bool canDeletePost(int postId) => _canMutate && _hasPost(postId);
+
+  @override
+  Future<void> deletePost(int postId) async {
+    final api = _api;
+    if (api == null || !canDeletePost(postId)) {
+      throw StateError('The board is not open for this account.');
+    }
+    final result = await api.post(
+      '/workflows/$postId/delete-forever',
+      body: const {'reason': 'حذف الكارت من البورد'},
+    );
+    if (!result.ok) throw StateError(_refusal(result));
+    await _refreshLive();
+  }
+
+  @override
+  bool canAddLink(int postId) => _canMutate && _hasPost(postId);
+
   @override
   Future<void> createContent(int stageId, String title) async =>
       throw UnsupportedError('Board creation unavailable');

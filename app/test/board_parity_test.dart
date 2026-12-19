@@ -309,7 +309,10 @@ void main() {
 
   testWidgets('English left-to-right board render', (tester) async {
     await mount(tester, _Fixture(ar: false));
-    expect(find.text('Content'), findsNWidgets(2));
+    // The word now legitimately appears more than twice: the column header,
+    // the stage row and the stage panel's own label. Widened with the card,
+    // not loosened around it.
+    expect(find.text('Content'), findsWidgets);
     expect(find.text('Work Station'), findsOneWidget);
     await expectLater(
       find.byType(BoardScreen),
@@ -544,7 +547,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('board-open-1')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('board-post-detail')), findsOneWidget);
-      expect(find.text('Actual post content'), findsOneWidget);
+      // The wide card holds the caption twice on purpose: the field it is
+      // written in, and the preview of what the publishing station sends.
+      expect(find.text('Actual post content'), findsWidgets);
       expect(find.text('evidence.pdf'), findsOneWidget);
       expect(find.textContaining('مرحلة قديمة'), findsOneWidget);
       expect(find.textContaining('2026-12-17T15:12:00Z'), findsOneWidget);
