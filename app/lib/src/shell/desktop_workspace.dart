@@ -6,6 +6,8 @@ import '../app_state.dart';
 import '../board_mirror.dart';
 import '../screens/attendance.dart';
 import '../screens/board.dart';
+import '../screens/clients/client_page.dart';
+import '../screens/clients/clients_list_page.dart';
 import '../screens/finance/expense_categories_page.dart';
 import '../screens/finance/finance_overview_page.dart';
 import '../screens/finance/financial_reports_page.dart';
@@ -37,6 +39,7 @@ import 'workspace_chrome.dart';
 /// rail.
 const kScreenRoutes = <String>{
   '/production-board',
+  '/clients',
   '/attendance',
   '/communications/notifications',
   '/leave',
@@ -206,7 +209,24 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
         // the route, so the rail's own selection moves with it and the back
         // arrow returns here.
         void open(String route) => ShellNavigator.maybeOf(context)?.open(route);
+        // A client's own page is not a rail row of its own: the web's route is
+        // /clients/{id}, the rail keeps /clients selected, and the back arrow
+        // returns to the list. The id is read from the route, never guessed.
+        if (destination.route.startsWith('/clients/')) {
+          final id = int.tryParse(
+            destination.route.substring('/clients/'.length).split('/').first,
+          );
+          if (id != null) {
+            return ClientPage(api: api, clientId: id, onBack: onBack);
+          }
+        }
         switch (destination.route) {
+          case '/clients':
+            return ClientsListPage(
+              api: api,
+              onOpen: (id) => open('/clients/$id'),
+              lastSync: app.lastSync,
+            );
           case '/leave':
             return LeavePage(app: app, api: api);
           case '/performance':

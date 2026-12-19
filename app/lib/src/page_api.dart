@@ -38,14 +38,23 @@ class PageApi {
   Future<ApiResult> post(String path, {Object? body, Map<String, String> query = const {}}) =>
       _send(ApiRequest.post(path, body: body, query: query));
 
-  /// PATCH, for the one write on the board that updates an existing row rather
-  /// than creating one: naming the performer of a stage the card already
-  /// carries (POST /workflow-stage-instances/{id} is not a route; the server's
-  /// route for that row is PATCH). The transport carries the verb; this seam
-  /// only has to stop hiding it (2026-12-19).
+  /// PATCH, for a write that updates an existing row rather than creating one:
+  /// naming the performer of a stage the card already carries (the board's
+  /// PATCH /workflow-stage-instances/{id}), and the ERP staff API's save edit
+  /// (the web's PATCH /internal/clients/{id}). The transport carries the verb;
+  /// this seam only has to stop hiding it (2026-12-19). It is built from the
+  /// public [ApiRequest] constructor rather than a new factory in the engine,
+  /// because the engine's transport belongs to the offline owner and already
+  /// sends any method with its real body.
   Future<ApiResult> patch(String path, {Object? body, Map<String, String> query = const {}}) =>
       _send(ApiRequest(method: 'PATCH', path: path, body: body, query: query));
 
+  /// A permanent delete - the web's DELETE. It is deliberately not queued by
+  /// the sync outbox: a delete replayed later can land against a record that
+  /// has changed since, so when there is no line the call is refused and the
+  /// screen says nothing was sent.
+  Future<ApiResult> delete(String path, {Map<String, String> query = const {}}) =>
+      _send(ApiRequest(method: 'DELETE', path: path, query: query));
   Future<ApiResult> _send(ApiRequest request) async {
     final app = _app;
     if (_isCurrent?.call() == false) return const ApiResult.locked();
