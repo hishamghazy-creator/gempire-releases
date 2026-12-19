@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/src/app_state.dart';
 import 'package:gempire_desktop/src/board_posts.dart';
+import 'package:gempire_desktop/src/screens/board_card.dart';
 import 'package:gempire_desktop/src/screens/board_data.dart';
 import 'package:gempire_desktop/src/screens/post_files.dart';
 import 'package:gempire_desktop/src/shell/desktop_workspace.dart';
@@ -57,14 +58,8 @@ const _files = [
   ),
   PostFile(
     fileId: 'f2',
-    filename: 'EZZ 6 - carousel 2.png',
+    filename: 'carousel 2.png',
     contentType: 'image/png',
-    stageInstanceId: 1046,
-  ),
-  PostFile(
-    fileId: 'f4',
-    filename: 'miran 12_17_.mp4',
-    contentType: 'video/mp4',
     stageInstanceId: 1046,
   ),
 ];
@@ -120,8 +115,7 @@ class _Combined extends BoardData {
     BoardPost(
       postId: 1,
       title: 'كاروسيل الشتاء - 6 صور',
-      content:
-          'ست صور للعرض الشتوي، أول صورة هي الغلاف والنص فوقها على الشمال.',
+      content: 'ست صور للعرض الشتوي.',
       columnStageId: 1042,
       // The card stays in a column that is on screen at 1440: a post whose
       // status is Completed is drawn in the Published column, which sits past
@@ -147,27 +141,12 @@ class _Combined extends BoardData {
   List<BoardPostStage> stagesOf(int taskId) => taskId == 1
       ? const [
           BoardPostStage(
-            stageInstanceId: 1041,
-            number: 1,
-            name: 'كونتنت',
-            status: 'Completed',
-            stageStatus: 'Completed',
-            performerName: 'سلمى',
-          ),
-          BoardPostStage(
             stageInstanceId: 1042,
             number: 2,
             name: 'ميديا برودكشن',
             status: 'In Progress',
             stageStatus: 'In Progress',
             performerName: 'مهاب',
-          ),
-          BoardPostStage(
-            stageInstanceId: 1043,
-            number: 3,
-            name: 'تصميم',
-            status: 'Pending',
-            stageStatus: 'Pending',
           ),
         ]
       : const [];
@@ -302,6 +281,63 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/board_combined_plan_1440.png'),
+    );
+  });
+
+  testWidgets('the card alone, at its natural height, every part visible', (
+    tester,
+  ) async {
+    // The column is 336 tall by the web's geometry, so a card carrying all
+    // seven areas scrolls inside it and the frame above can only prove the
+    // top of it. This is the same card with the height it needs, so the files
+    // strip and the stage rows are in the picture rather than under the fold.
+    tester.view.physicalSize = const Size(420, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final fixture = _Combined();
+    await tester.pumpWidget(
+      _shell(
+        Scaffold(
+          backgroundColor: const Color(0xff080809),
+          body: Center(
+            child: SizedBox(
+              width: 340,
+              child: ProductionBoardCard(
+                task: fixture.cards.first,
+                details: fixture.details(1),
+                projectLabel: 'THE CREPE COMPANY',
+                ar: true,
+                isContent: false,
+                stages: fixture.stagesOf(1),
+                files: _files,
+                fileAccess: PostFileAccess(
+                  url: (id) => 'https://example.invalid/files/$id/download',
+                  headers: const {},
+                  save: (id, name) async => null,
+                ),
+                onOpen: () {},
+                onAssign: () {},
+                onMove: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('board-expand-1')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('board-lamp-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('board-stage-row-1042-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('post-file-f1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('board-assign-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('board-move-1')), findsOneWidget);
+
+    await expectLater(
+      find.byType(ProductionBoardCard),
+      matchesGoldenFile('goldens/board_combined_card_only.png'),
     );
   });
 }
