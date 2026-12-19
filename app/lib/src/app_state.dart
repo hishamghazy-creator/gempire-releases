@@ -589,7 +589,7 @@ class AppState extends ChangeNotifier {
   }
 
   /// The punch itself: online only. It never pretends to have landed.
-  Future<void> punch({required bool checkIn}) async {
+  Future<void> punch({required bool checkIn, String? officeCode}) async {
     final engine = _engine;
     if (engine == null) return;
     if (!online) {
@@ -600,9 +600,9 @@ class AppState extends ChangeNotifier {
     }
     try {
       if (checkIn) {
-        await engine.punchIn();
+        await engine.punchIn(officeCode: officeCode);
       } else {
-        await engine.punchOut();
+        await engine.punchOut(officeCode: officeCode);
       }
       punchMessage = 'punch-ok';
     } catch (e) {

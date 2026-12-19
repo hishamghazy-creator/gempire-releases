@@ -13,6 +13,10 @@ import '../screens/communication/comm_models.dart';
 import '../screens/communication/communication_center_page.dart';
 import '../screens/communication/communication_pages.dart';
 import '../screens/communication/mail_page.dart';
+import '../screens/hr/departments_page.dart';
+import '../screens/hr/employees_page.dart';
+import '../screens/hr/hr_overview_page.dart';
+import '../screens/hr/my_card_page.dart';
 import '../screens/finance/expense_categories_page.dart';
 import '../screens/finance/finance_overview_page.dart';
 import '../screens/finance/financial_reports_page.dart';
@@ -57,6 +61,11 @@ const kScreenRoutes = <String>{
   '/communications/policies',
   '/communications/providers',
   '/leave',
+  // The human-resources section, screen for screen with the web's rail group.
+  '/human-resources',
+  '/organization/departments',
+  '/employees',
+  '/my-card',
   '/performance',
   '/performance/overview',
   '/kpi',
@@ -269,6 +278,14 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
             );
           case '/leave':
             return LeavePage(app: app, api: api);
+          case '/human-resources':
+            return HrOverviewPage(api: api, onOpen: open);
+          case '/employees':
+            return EmployeesPage(api: api);
+          case '/my-card':
+            return MyCardPage(api: api);
+          case '/organization/departments':
+            return DepartmentsPage(api: api);
           case '/performance':
             return KpiPerformancePage(api: api);
           case '/performance/overview':

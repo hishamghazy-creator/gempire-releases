@@ -68,7 +68,7 @@ Widget _shell(Widget home) => MaterialApp(
         GlobalCupertinoLocalizations.delegate,
       ],
       theme: ErpTheme.build(fontFamily: 'Roboto', fontFamilyFallback: const ['NotoKufiArabic']),
-      home: home,
+      home: Scaffold(backgroundColor: ErpTheme.bg, body: home),
     );
 
 /// The page shows a spinner until the read lands, and a spinner never settles,

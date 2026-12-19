@@ -46,7 +46,9 @@ Widget _shell(Widget home) => MaterialApp(
         GlobalCupertinoLocalizations.delegate,
       ],
       theme: ErpTheme.build(fontFamily: 'Roboto', fontFamilyFallback: const ['NotoKufiArabic']),
-      home: home,
+      // The shell mounts every page inside its own Scaffold; a page pumped on
+      // its own needs the same ancestor its fields ask for.
+      home: Scaffold(backgroundColor: ErpTheme.bg, body: home),
     );
 
 void main() {
@@ -159,7 +161,7 @@ void main() {
     );
   });
 
-  testWidgets('attendance is not a trap: the back button leaves it', (tester) async {
+  testWidgets('attendance is not a trap: the rail is the way out', (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -172,19 +174,24 @@ void main() {
     await tester.pumpWidget(GempireDesktopApp(app: app));
     await tester.pumpAndSettle();
 
-    // Open Attendance through the permission-resolved HR rail, then leave it
-    // through the actual back control, without the retired global toolbar.
+    // Open Attendance through the permission-resolved HR rail.
     expect(find.byType(BoardScreen), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('rail-group-human_resources')));
     await tester.pumpAndSettle();
-    final attendance = app.navRail.groups.expand((g) => g.rows).singleWhere((r) => r.route == '/attendance');
+    final attendance = app.navRail.groups
+        .expand((g) => g.rows)
+        .singleWhere((r) => r.route == '/attendance');
     await tester.tap(find.byKey(ValueKey(attendance.linkId)));
     await tester.pumpAndSettle();
     expect(find.byType(AttendanceScreen), findsOneWidget);
 
-    // And back. Before this, the flag that puts attendance in front was never
-    // cleared, so this press did nothing at all.
-    await tester.tap(find.byIcon(Icons.arrow_back));
+    // The page keeps no header of its own: the shell's rail is on screen the
+    // whole time, which is how the web works too, so the way out is a row and
+    // not a button the page has to remember to clear.
+    expect(find.byType(AppBar), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('rail-group-workstation')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('nav.workstation.pipeline')));
     await tester.pumpAndSettle();
     expect(find.byType(AttendanceScreen), findsNothing);
     expect(find.byType(BoardScreen), findsOneWidget);
