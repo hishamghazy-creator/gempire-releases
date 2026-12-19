@@ -356,7 +356,7 @@ void main() {
 
   testWidgets('internal mail: Trash carries the retention warning', (tester) async {
     await _open(tester, '/communications/mail');
-    await tester.tap(find.text('المهملات'));
+    await tester.tap(find.text('سلة المحذوفات'));
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(DesktopWorkspace),
