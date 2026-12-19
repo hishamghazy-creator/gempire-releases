@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/status_banner.dart';
 import '../widgets/leave_request.dart';
 import 'board_card.dart';
+import 'post_files.dart';
 import 'board_data.dart';
 
 class BoardScreen extends StatefulWidget {
@@ -835,6 +836,12 @@ class _BoardScreenState extends State<BoardScreen> {
                       projectLabel: data?.activeProject?.name,
                       ar: ar,
                       isContent: content,
+                      files: task.live?.files ?? const [],
+                      fileAccess: PostFileAccess(
+                        url: app.fileUrl,
+                        headers: app.fileHeaders,
+                        save: app.downloadFile,
+                      ),
                       onOpen: () => _open(task),
                       onAssign: data?.canAssign(task.postId) == true
                           ? () => _assign(task)
