@@ -116,6 +116,15 @@ void main() {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    // The card's lamp pulses while a stage is in progress or waiting, and an
+    // infinite animation is exactly what pumpAndSettle cannot settle. The
+    // platform's own reduced-motion switch stops it, which is the same path a
+    // person on Windows with animations off takes.
+    tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(
+      tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
+    );
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -180,7 +189,7 @@ void main() {
       await showWorkspace(tester, app!);
       final board = tester.widget<BoardScreen>(find.byType(BoardScreen)).data!;
       expect(board.viewState, BoardViewState.forbidden);
-      expect(find.text('مالَكش صلاحية تفتح لوحة المشروع ده'), findsOneWidget);
+      expect(find.text('مش من صلاحياتك تعمل الإجراء ده.'), findsOneWidget);
       expect(find.text(Ar.nothingOnBoard), findsNothing);
       expect(find.text(_title), findsNothing);
     },
@@ -203,8 +212,10 @@ void main() {
       await showWorkspace(tester, app!);
       final board = tester.widget<BoardScreen>(find.byType(BoardScreen)).data!;
       expect(board.viewState, BoardViewState.ready);
-      expect(find.text(Ar.nothingOnBoard), findsOneWidget);
-      expect(find.text('مالَكش صلاحية تفتح لوحة المشروع ده'), findsNothing);
+      // The web has no board-wide empty line: a ready board with no posts says
+      // it in the column, not across the page (Desktop 1, 19 Dec 2026).
+      expect(find.text(Ar.nothingOnBoard), findsNothing);
+      expect(find.text('مش من صلاحياتك تعمل الإجراء ده.'), findsNothing);
     },
   );
 }
