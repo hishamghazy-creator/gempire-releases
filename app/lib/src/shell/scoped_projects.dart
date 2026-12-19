@@ -27,13 +27,8 @@ Future<List<ScopedProject>?> readScopedProjects(PageApi? api) async {
           name.trim().isEmpty ||
           !seen.add(id))
         return null;
-      // The project's own account manager rides along: the board's permission
-      // gate needs it, and this reader used to throw it away (worker 6,
-      // 2026-12-19). A row without one is still a project; it just carries no
-      // account manager.
-      final am = row['account_manager_user_id'];
       if (row['is_archived'] != true && row['archived_at'] == null)
-        visible.add((id: id, label: name, amUserId: am is int ? am : null));
+        visible.add((id: id, label: name));
     }
     final total = body?['total'];
     if (items.length < size || (total is int && seen.length >= total)) {

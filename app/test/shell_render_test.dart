@@ -141,8 +141,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(calls, 1);
       response.complete([
-        (id: 17, label: 'مشروع تجريبي أ', amUserId: null),
-        (id: 18, label: 'مشروع تجريبي ب', amUserId: null),
+        (id: 17, label: 'مشروع تجريبي أ'),
+        (id: 18, label: 'مشروع تجريبي ب'),
       ]);
       await tester.pumpAndSettle();
       expect(find.text('مشروع تجريبي أ'), findsOneWidget);

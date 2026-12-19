@@ -38,8 +38,8 @@ void main() {
         PageApi(app: app, transport: transport),
       );
       expect(projects, [
-        (id: 101, label: 'A visible project', amUserId: null),
-        (id: 1, label: 'Project 1', amUserId: null),
+        (id: 101, label: 'A visible project'),
+        (id: 1, label: 'Project 1'),
       ]);
       expect(
         transport.requests.map((r) => r.path),

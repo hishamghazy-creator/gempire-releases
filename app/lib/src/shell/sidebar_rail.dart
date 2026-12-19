@@ -6,10 +6,7 @@ import 'nav_presentation.dart';
 /// Widths and row geometry belong here, not in the catalog or page bodies.
 typedef ShellIconBuilder = Widget Function(String key, double size, Color tint);
 
-/// A project the signed-in person may open. [amUserId] is the project's own
-/// account manager, carried so a card's "may I move this" question can be
-/// answered without another round trip; null when the server sent none.
-typedef ScopedProject = ({int id, String label, int? amUserId});
+typedef ScopedProject = ({int id, String label});
 
 enum ProjectDisclosureStatus { idle, loading, ready, unavailable }
 
