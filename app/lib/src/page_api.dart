@@ -38,6 +38,14 @@ class PageApi {
   Future<ApiResult> post(String path, {Object? body, Map<String, String> query = const {}}) =>
       _send(ApiRequest.post(path, body: body, query: query));
 
+  /// PATCH, for the one write on the board that updates an existing row rather
+  /// than creating one: naming the performer of a stage the card already
+  /// carries (POST /workflow-stage-instances/{id} is not a route; the server's
+  /// route for that row is PATCH). The transport carries the verb; this seam
+  /// only has to stop hiding it (2026-12-19).
+  Future<ApiResult> patch(String path, {Object? body, Map<String, String> query = const {}}) =>
+      _send(ApiRequest(method: 'PATCH', path: path, body: body, query: query));
+
   Future<ApiResult> _send(ApiRequest request) async {
     final app = _app;
     if (_isCurrent?.call() == false) return const ApiResult.locked();

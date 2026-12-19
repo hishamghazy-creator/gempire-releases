@@ -179,7 +179,12 @@ void main() {
         contains(501),
       );
       expect(board.details(101)!.monthLabel, '2026-12');
-      expect(board.canMove(101), isFalse);
+      // The board is no longer read-only: Assign and Move are wired to the
+      // routes the web and the phone call, so a card on a loaded board can
+      // be moved, and a card that is not on this board cannot (2026-12-19).
+      expect(board.canMove(101), isTrue);
+      expect(board.canMove(999), isFalse);
+      expect(board.canAssign(101), isTrue);
       expect(board.dragTarget(post), isNull);
       board.selectMonth('8');
       board.setArabic(false);
