@@ -11,6 +11,7 @@ import '../design/desktop_tokens.dart';
 import '../page_api.dart';
 import '../rail_titles.dart';
 import '../strings.dart';
+import '../shell/desktop_shell.dart';
 import 'finance/finance_widgets.dart';
 import 'hr/hr_data.dart';
 import 'hr/hr_widgets.dart';
@@ -278,9 +279,20 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       ),
       refreshLabel: t('تحديث', 'Refresh'),
       onRefresh: () => unawaited(_load()),
+      // The door to the register sheet, where the web puts it: its attendance
+      // page links to /attendance/register with this same label. The shell is
+      // asked for that route. A page drawn without a shell (a test, a preview)
+      // keeps this page's own behaviour and scrolls to its register card.
       headingAction: HrGoldButton(
         label: t('سجل الحضور', 'Register'),
-        onPressed: _jumpToRegister,
+        onPressed: () {
+          final shell = ShellNavigator.maybeOf(context);
+          if (shell == null) {
+            _jumpToRegister();
+            return;
+          }
+          shell.open('/attendance/register');
+        },
       ),
       descriptionLines: 2,
       children: [

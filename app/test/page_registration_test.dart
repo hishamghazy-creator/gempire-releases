@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/src/app_state.dart';
 import 'package:gempire_desktop/src/page_api.dart';
 import 'package:gempire_desktop/src/screens/attendance.dart';
+import 'package:gempire_desktop/src/screens/attendance/attendance_register_page.dart';
 import 'package:gempire_desktop/src/screens/clients/clients_list_page.dart';
 import 'package:gempire_desktop/src/screens/communication/communication_center_page.dart';
 import 'package:gempire_desktop/src/screens/communication/communication_pages.dart';
@@ -44,6 +45,8 @@ import 'nav_manifest_test.dart' show payload;
 const routes = <String, Type>{
   '/clients': ClientsListPage,
   '/attendance': AttendanceScreen,
+  // No rail row of its own: the attendance page opens it, as the web does.
+  '/attendance/register': AttendanceRegisterScreen,
   '/communications': CommunicationCenterPage,
   '/communications/mail': InternalMailPage,
   '/notifications': NotificationsScreen,

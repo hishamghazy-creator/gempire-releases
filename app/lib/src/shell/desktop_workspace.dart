@@ -6,6 +6,7 @@ import 'package:gempire_sync/gempire_sync.dart';
 import '../app_state.dart';
 import '../board_mirror.dart';
 import '../screens/attendance.dart';
+import '../screens/attendance/attendance_register_page.dart';
 import '../screens/board.dart';
 import '../screens/clients/client_page.dart';
 import '../screens/clients/clients_list_page.dart';
@@ -54,6 +55,9 @@ const kScreenRoutes = <String>{
   '/production-board',
   '/clients',
   '/attendance',
+  // The register sheet behind the attendance page's door. No rail row of its
+  // own, on the web either: the punch page links to it.
+  '/attendance/register',
   '/communications',
   '/communications/mail',
   '/communications/notifications',
@@ -235,8 +239,13 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     bool arabic,
     VoidCallback onBack,
   ) {
+    // A registered screen opens even without a rail row of its own: the
+    // register sheet is reached from the attendance page, exactly as the web
+    // reaches it, so it must not fall through to the placeholder.
     final allowed =
-        destination.linkId != null || destination.route == '/notifications';
+        destination.linkId != null ||
+        destination.route == '/notifications' ||
+        kScreenRoutes.contains(destination.route);
     final api = app.pageApi;
     if (allowed) {
       switch (destination.route) {
@@ -248,6 +257,10 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
           );
         case '/attendance':
           return AttendanceScreen(app: app, onBack: onBack);
+        case '/attendance/register':
+          if (api != null) {
+            return AttendanceRegisterScreen(api: api, arabic: arabic);
+          }
         case '/notifications':
           return NotificationsScreen(app: app, onBack: onBack);
       }
