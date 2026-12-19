@@ -6,6 +6,7 @@ import 'package:gempire_sync/gempire_sync.dart';
 
 import '../../design/desktop_tokens.dart';
 import '../../page_api.dart';
+import 'finance_labels.dart';
 import 'finance_reader.dart';
 import 'finance_snapshot.dart';
 import 'finance_widgets.dart';
@@ -27,9 +28,12 @@ class RevenueReportCard extends StatelessWidget {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     String t(String ar, String en) => rtl ? ar : en;
     final revenue = data;
+    // The web's card headings carry the figure or the action, never a label:
+    // on /finance/reports the big heading under «الإيرادات» is the issued
+    // total itself. The three figures the report is made of follow it.
     return FinancePanel(
       eyebrow: t('الإيرادات', 'Revenue'),
-      title: t('تقرير الإيرادات', 'Revenue report'),
+      title: revenue == null ? unavailable : _figure(revenue.issued, rtl),
       child: revenue == null
           ? _Unavailable(text: unavailable)
           : LayoutBuilder(
@@ -37,7 +41,7 @@ class RevenueReportCard extends StatelessWidget {
                 final tiles = [
                   _Tile(
                     label: t('تم الإصدار', 'Issued'),
-                    value: revenue.issued.display(),
+                    value: _figure(revenue.issued, rtl),
                     caption: t(
                       'كل اللي اتعملت بيه فاتورة',
                       'Everything invoiced',
@@ -45,7 +49,7 @@ class RevenueReportCard extends StatelessWidget {
                   ),
                   _Tile(
                     label: t('المُحصَّل', 'Collected'),
-                    value: revenue.collected.display(),
+                    value: _figure(revenue.collected, rtl),
                     caption: t(
                       'الفلوس اللي اتقبضت فعلاً',
                       'Money actually received',
@@ -150,8 +154,22 @@ class ExpensesReportCard extends StatelessWidget {
                     DataRow(
                       cells: [
                         DataCell(Text(row.category)),
-                        DataCell(Text(row.approved.displayTwoDecimals())),
-                        DataCell(Text(row.pending.displayTwoDecimals())),
+                        DataCell(
+                          Text(
+                            aggregateMoney(
+                              row.approved.displayTwoDecimals(),
+                              arabic: rtl,
+                            ),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            aggregateMoney(
+                              row.pending.displayTwoDecimals(),
+                              arabic: rtl,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                 ],
@@ -308,19 +326,31 @@ class _ProjectFinancialsCardState extends State<ProjectFinancialsCard> {
                   children: [
                     _Figure(
                       label: t('الإيراد', 'Revenue'),
-                      value: report.revenue.displayTwoDecimals(),
+                      value: aggregateMoney(
+                        report.revenue.displayTwoDecimals(),
+                        arabic: rtl,
+                      ),
                     ),
                     _Figure(
                       label: t('المصروف', 'Expenses'),
-                      value: report.expenses.displayTwoDecimals(),
+                      value: aggregateMoney(
+                        report.expenses.displayTwoDecimals(),
+                        arabic: rtl,
+                      ),
                     ),
                     _Figure(
                       label: t('التسويات', 'Adjustments'),
-                      value: report.adjustments.displayTwoDecimals(),
+                      value: aggregateMoney(
+                        report.adjustments.displayTwoDecimals(),
+                        arabic: rtl,
+                      ),
                     ),
                     _Figure(
                       label: t('النتيجة', 'Result'),
-                      value: report.result.displayTwoDecimals(),
+                      value: aggregateMoney(
+                        report.result.displayTwoDecimals(),
+                        arabic: rtl,
+                      ),
                       strong: true,
                     ),
                   ],
@@ -333,6 +363,12 @@ class _ProjectFinancialsCardState extends State<ProjectFinancialsCard> {
     );
   }
 }
+
+/// An aggregate figure: the server's own currency when it sent one, the
+/// company currency when it did not — the same split the web makes.
+String _figure(ReportAmount amount, bool arabic) => amount.currency == null
+    ? aggregateMoney(amount.amount.displayTwoDecimals(), arabic: arabic)
+    : amount.display();
 
 class _Tile extends StatelessWidget {
   const _Tile({

@@ -266,7 +266,7 @@ class _KpiSetupBlockState extends State<KpiSetupBlock> {
           ),
           const SizedBox(width: DesktopTokens.space16),
           FinanceButton(
-            label: metric.enabled ? t('اخفي', 'Hide') : t('إظهار', 'Show'),
+            label: metric.enabled ? t('اخفي', 'Hide') : t('اظهر', 'Show'),
             onPressed: busy || widget.busyId != null
                 ? null
                 : () => widget.onToggle(metric, !metric.enabled),

@@ -12,6 +12,7 @@ import 'finance_snapshot.dart';
 import 'finance_widgets.dart';
 import 'payment_data.dart';
 import 'server_amount.dart';
+import 'finance_labels.dart';
 
 class PaymentsPage extends StatelessWidget {
   const PaymentsPage({
@@ -169,7 +170,7 @@ class _TransactionPageState extends State<_TransactionPage> {
               financeValue<String>(row, 'scope_type'),
               financeValue<String>(row, 'category'),
               _expenseAmount(row),
-              financeValue<String>(row, 'status'),
+              requestStatusLabel(financeValue<String>(row, 'status'), t),
             ],
         ],
       );
@@ -395,7 +396,7 @@ class _TransactionPageState extends State<_TransactionPage> {
                         ? t('جارٍ التسجيل...', 'Saving...')
                         : widget.expense
                         ? t('إرسال المصروف', 'Submit Expense')
-                        : t('تسجيل الدفعة', 'Record Payment'),
+                        : t('تسجيل دفعة', 'Record Payment'),
                     onPressed: _saving ? null : _submit,
                   ),
                 ),
@@ -484,7 +485,7 @@ class _TransactionPageState extends State<_TransactionPage> {
                             'No expenses match these filters',
                           )
                         : t(
-                            'لا توجد مدفوعات مسجّلة حتى الآن',
+                            'لم يتم تسجيل أي مدفوعات بعد',
                             'No payments recorded yet',
                           ),
                     description: '',

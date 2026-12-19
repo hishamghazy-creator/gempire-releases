@@ -65,7 +65,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('التقارير المالية'), findsOneWidget);
       expect(find.text('لا توجد ذمم مدينة مستحقة.'), findsOneWidget);
-      expect(find.textContaining('ج.م'), findsNothing);
+      // The aging buckets carry no currency of their own, so the company
+      // currency follows them — the one place a default is allowed.
+      expect(find.textContaining('ج.م'), findsWidgets);
       await captureFinanceFixture(tester, key, 'FINANCIAL_REPORTS_PREVIEW');
       api.responses['/financial-reports/revenue'] = const ApiResult.ok({
         'total_issued': '3000.25',
@@ -97,12 +99,13 @@ void main() {
       });
       await tester.tap(find.text('تحديث'));
       await tester.pumpAndSettle();
-      expect(find.text('3,000.25 USD'), findsOneWidget);
+      // The issued total is the card's heading and its first tile.
+      expect(find.text('3,000.25 USD'), findsNWidgets(2));
       expect(find.textContaining('100.37 USD'), findsOneWidget);
-      expect(find.text('991.57 مستحقة'), findsOneWidget);
+      expect(find.text('991.57 ج.م مستحقة'), findsOneWidget);
       expect(find.text('#7'), findsOneWidget);
-      expect(find.text('75.65'), findsOneWidget);
-      expect(find.text('12.34'), findsOneWidget);
+      expect(find.text('75.65 ج.م'), findsOneWidget);
+      expect(find.text('12.34 ج.م'), findsOneWidget);
       expect(find.textContaining('EGP'), findsNothing);
       expect(api.gets.map((value) => value.$1).toSet(), {
         '/financial-reports/revenue',
@@ -137,8 +140,10 @@ void main() {
     await tester.pumpAndSettle();
     // Revenue, aging and the expenses report have no usable answer here, so
     // each says so; the receivables figure is real and must still print.
-    expect(find.text('تعذّر تحميل البيانات.'), findsNWidgets(3));
-    expect(find.text('37.11 مستحقة'), findsOneWidget);
+    // Revenue (heading), aging, expenses, and the project card's own figure
+    // section all lack a usable answer here; the receivables figure is real.
+    expect(find.text('تعذّر تحميل البيانات.'), findsNWidgets(4));
+    expect(find.text('37.11 ج.م مستحقة'), findsOneWidget);
     expect(find.text('لم يرجع الخادم تفاصيل الذمم.'), findsOneWidget);
     expect(find.text('لا توجد ذمم مدينة مستحقة.'), findsNothing);
     expect(find.textContaining('0.00'), findsNothing);

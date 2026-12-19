@@ -131,7 +131,7 @@ void main() {
     expect(find.text('ظاهر'), findsNWidgets(2));
     expect(find.text('مخفي'), findsOneWidget);
     expect(find.text('اخفي'), findsNWidgets(2));
-    expect(find.text('إظهار'), findsOneWidget);
+    expect(find.text('اظهر'), findsOneWidget);
     expect(find.text('ضيف مؤشر'), findsOneWidget);
     expect(find.text('اسم المؤشر الجديد'), findsOneWidget);
     expect(find.text('الوحدة (اختياري)'), findsOneWidget);
@@ -242,11 +242,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('تقرير الإيرادات'), findsOneWidget);
+    // The card heading is the figure itself, as on the web.
+    expect(find.text('3,000.25 ج.م'), findsWidgets);
     expect(find.text('تم الإصدار'), findsOneWidget);
-    expect(find.text('3,000.25'), findsOneWidget);
+    expect(find.text('3,000.25 ج.م'), findsNWidgets(2));
     expect(find.text('المُحصَّل'), findsOneWidget);
-    expect(find.text('1,000.00'), findsOneWidget);
+    expect(find.text('1,000.00 ج.م'), findsOneWidget);
     // «الفواتير» is also the aging table's column header, so the tile is
     // proved by its own figure.
     expect(find.text('الفواتير'), findsWidgets);
@@ -254,8 +255,8 @@ void main() {
     // The expenses report is its own card, by category, approved and pending.
     expect(find.text('تقرير المصروفات'), findsOneWidget);
     expect(find.text('travel'), findsOneWidget);
-    expect(find.text('120.50'), findsOneWidget);
-    expect(find.text('80.00'), findsOneWidget);
+    expect(find.text('120.50 ج.م'), findsOneWidget);
+    expect(find.text('80.00 ج.م'), findsOneWidget);
     // And the project financials card asks for an id.
     expect(find.text('الشؤون المالية للمشروع'), findsOneWidget);
     expect(find.text('معرّف المشروع'), findsOneWidget);
@@ -286,10 +287,10 @@ void main() {
       api.gets,
       contains('/financial-reports/project-financials/12'),
     );
-    expect(find.text('1,000.00'), findsOneWidget);
-    expect(find.text('250.50'), findsOneWidget);
-    expect(find.text('9.50'), findsOneWidget);
-    expect(find.text('740.00'), findsOneWidget);
+    expect(find.text('1,000.00 ج.م'), findsOneWidget);
+    expect(find.text('250.50 ج.م'), findsOneWidget);
+    expect(find.text('9.50 ج.م'), findsOneWidget);
+    expect(find.text('740.00 ج.م'), findsOneWidget);
   });
 
   testWidgets('the pay lookup totals approved bonuses and advances', (

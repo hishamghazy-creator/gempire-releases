@@ -9,6 +9,7 @@ import 'finance_snapshot.dart';
 import 'finance_widgets.dart';
 import 'report_cards.dart';
 import 'report_data.dart';
+import 'finance_labels.dart';
 
 class FinancialReportsPage extends StatefulWidget {
   const FinancialReportsPage({
@@ -84,6 +85,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
         return const SizedBox.shrink();
       }
       final loading = _reader.status == FinanceReadStatus.loading;
+      final arabic = Directionality.of(context) == TextDirection.rtl;
       final revenue = _decode(0, RevenueReportData.fromJson);
       final receivables = _decode(1, ReceivablesReportData.fromJson);
       final aging = _decode(2, AgingReportData.fromJson);
@@ -118,8 +120,8 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
               title: receivables == null
                   ? unavailable
                   : t(
-                      '${receivables.outstanding.display()} مستحقة',
-                      '${receivables.outstanding.display()} outstanding',
+                      '${_aggregate(receivables.outstanding, true)} مستحقة',
+                      '${_aggregate(receivables.outstanding, false)} outstanding',
                     ),
               headingGap: 29,
               child: receivables == null
@@ -148,8 +150,8 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
                           [
                             item.number ?? '#${item.id}',
                             item.due ?? '-',
-                            item.outstanding.display(),
-                            item.status,
+                            _aggregate(item.outstanding, arabic),
+                            invoiceStatusLabel(item.status, t),
                           ],
                       ],
                     ),
@@ -169,8 +171,8 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
                       [
                         for (final bucket in aging.buckets)
                           [
-                            bucket.name,
-                            bucket.outstanding.display(),
+                            agingBucketLabel(bucket.name, t),
+                            _aggregate(bucket.outstanding, arabic),
                             '${bucket.invoiceCount}',
                           ],
                       ],
@@ -186,6 +188,13 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
       );
     },
   );
+
+  /// A receivables or aging figure: the server's currency when the row
+  /// carried one, the company currency when it did not.
+  String _aggregate(ReportAmount amount, bool arabic) =>
+      amount.currency == null
+      ? aggregateMoney(amount.amount.displayTwoDecimals(), arabic: arabic)
+      : amount.display();
 
   Widget _muted(String? value) => SizedBox(
     height: 40,

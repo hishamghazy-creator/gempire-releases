@@ -209,7 +209,7 @@ void main() {
 
     // The form is live: the button is enabled and the payment methods the
     // server seeds are on offer, not an empty picker behind a note.
-    final action = find.widgetWithText(OutlinedButton, 'تسجيل الدفعة');
+    final action = find.widgetWithText(OutlinedButton, 'تسجيل دفعة');
     expect(tester.widget<OutlinedButton>(action).onPressed, isNotNull);
     expect(find.textContaining('غير متاح'), findsNothing);
 
@@ -286,7 +286,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(fieldFor('معرّف العميل'), '5');
     await tester.enterText(fieldFor('المبلغ'), '12,50');
-    final submit = find.widgetWithText(OutlinedButton, 'تسجيل الدفعة');
+    final submit = find.widgetWithText(OutlinedButton, 'تسجيل دفعة');
     await tester.ensureVisible(submit);
     await tester.pumpAndSettle();
     await tester.tap(submit);

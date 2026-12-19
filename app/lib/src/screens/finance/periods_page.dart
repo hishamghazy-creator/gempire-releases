@@ -10,6 +10,7 @@ import 'finance_reader.dart';
 import 'finance_snapshot.dart';
 import 'finance_widgets.dart';
 import 'payroll_people.dart';
+import 'finance_labels.dart';
 
 class FinancialPeriodsPage extends StatelessWidget {
   const FinancialPeriodsPage({
@@ -287,8 +288,16 @@ class _PeriodsPageState extends State<_PeriodsPage> {
                           DataRow(
                             cells: [
                               DataCell(Text(row.label)),
-                              DataCell(Text('${row.start} - ${row.end}')),
-                              DataCell(Text(row.status)),
+                              // A range reads start-to-end whatever the
+                              // paragraph direction; bidi reordered it the
+                              // other way round in Arabic.
+                              DataCell(
+                                Text(
+                                  '${row.start} - ${row.end}',
+                                  textDirection: TextDirection.ltr,
+                                ),
+                              ),
+                              DataCell(Text(periodStatusLabel(row.status, t))),
                             ],
                           ),
                       ],

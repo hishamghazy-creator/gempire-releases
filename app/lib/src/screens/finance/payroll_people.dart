@@ -27,6 +27,7 @@ import 'package:gempire_sync/gempire_sync.dart';
 import '../../design/desktop_tokens.dart';
 import '../../page_api.dart';
 import 'finance_dropdown.dart';
+import 'finance_labels.dart';
 import 'finance_reader.dart';
 import 'finance_snapshot.dart';
 import 'finance_widgets.dart';
@@ -501,7 +502,7 @@ class _PayAdjustmentCardState extends State<PayAdjustmentCard> {
                               '${row.amount.displayTwoDecimals()} ${row.currency}',
                             ),
                           ),
-                          DataCell(Text(_statusLabel(row.status, t))),
+                          DataCell(Text(requestStatusLabel(row.status, t))),
                         ],
                       ),
                   ],
@@ -670,7 +671,7 @@ class _AdvancesCardState extends State<AdvancesCard> {
                               '${row.remaining.displayTwoDecimals()} ${row.currency}',
                             ),
                           ),
-                          DataCell(Text(_statusLabel(row.status, t))),
+                          DataCell(Text(requestStatusLabel(row.status, t))),
                         ],
                       ),
                   ],
@@ -691,16 +692,6 @@ List<Map<String, Object?>>? _rows(Object? json) {
       if (item is Map<String, Object?>) item,
   ];
 }
-
-/// The three decisions a request can carry, in the words the web's finance
-/// filters use. An unknown code is printed as the server sent it.
-String _statusLabel(String status, String Function(String, String) t) =>
-    switch (status) {
-      'pending' => t('قيد الانتظار', 'Pending'),
-      'approved' => t('معتمد', 'Approved'),
-      'rejected' => t('مرفوض', 'Rejected'),
-      _ => status,
-    };
 
 class _PayFigure extends StatelessWidget {
   const _PayFigure({required this.label, required this.value});
