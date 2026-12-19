@@ -203,7 +203,14 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
       child: MaterialApp(
       title: 'G-EMPIRE ERP',
       debugShowCheckedModeBanner: false,
-      theme: ErpTheme.build(),
+      // One type system with the web and the phone: Proxima Nova for Latin,
+      // Cairo for Arabic (both shipped in assets/fonts and declared in
+      // pubspec.yaml). The desktop used to pass no font at all, so it drew
+      // Roboto -- a face neither of the other two surfaces has.
+      theme: ErpTheme.build(
+        fontFamily: 'Proxima Nova',
+        fontFamilyFallback: const ['Cairo'],
+      ),
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: const [
