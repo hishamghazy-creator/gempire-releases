@@ -185,7 +185,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         app.markNotificationRead(row.notificationId);
                       }
                     },
-                    child: Text(_t('علّم الكل مقروء', 'Mark all read'), style: const TextStyle(fontSize: 11.5)),
+                    child: Text(_t('تعليم الكل كمقروء', 'Mark all read'), style: const TextStyle(fontSize: 11.5)),
                   ),
                 ],
               ),
@@ -344,7 +344,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     ),
                     onPressed: () => shell.open('/production-board'),
                     child: Text(
-                      _t('افتح المهمة', 'Open the task'),
+                      _t('فتح المهمة', 'Open the task'),
                       style: const TextStyle(fontSize: 11.5),
                     ),
                   ),

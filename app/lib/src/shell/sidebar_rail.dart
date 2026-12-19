@@ -257,7 +257,7 @@ class SidebarRail extends StatelessWidget {
               key: ValueKey('${link.linkId}:disclose'),
               onTap: () => onToggleProjects(link),
               child: Tooltip(
-                message: arabic ? 'اعرض المشاريع' : 'Show the projects',
+                message: arabic ? 'إظهار المشاريع' : 'Show the projects',
                 child: Semantics(
                   expanded: expandedProjectsId == link.linkId,
                   button: true,
@@ -283,14 +283,14 @@ class SidebarRail extends StatelessWidget {
   Widget _projectList(BuildContext context, NavRow link) {
     final note = switch (projectStatus) {
       ProjectDisclosureStatus.idle || ProjectDisclosureStatus.loading =>
-        arabic ? 'بنحمّل المشاريع…' : 'Loading projects…',
+        arabic ? 'جارٍ تحميل المشاريع...' : 'Loading projects…',
       ProjectDisclosureStatus.unavailable =>
         arabic
             ? 'المشاريع مش متاحة دلوقتي'
             : 'Projects are not available right now.',
       ProjectDisclosureStatus.ready when projects.isEmpty =>
         arabic
-            ? 'مفيش مشاريع متاحة ليك'
+            ? 'لا توجد مشاريع ظاهرة لك حتى الآن.'
             : 'No projects are visible to you yet.',
       _ => null,
     };

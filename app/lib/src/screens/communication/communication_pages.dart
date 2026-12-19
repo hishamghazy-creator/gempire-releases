@@ -320,7 +320,7 @@ class _CommunicationPoliciesPageState extends State<CommunicationPoliciesPage> {
       eyebrow: _t('التواصل', 'Communication'),
       title: _t('سياسات التواصل', 'Communication policies'),
       subtitle: _t(
-        'أي نطاق عنده سياسة، النسخة الحالية، وآخر تغيير.',
+        'أنهي نطاق عليه سياسة، ونسختها الحالية، وآخر تعديل امتى.',
         'Which scope has a policy, its current version, and when it last changed.',
       ),
       trailing: [
@@ -448,9 +448,9 @@ class _MeetingProvidersPageState extends State<MeetingProvidersPage> {
       trailing: [
         ..._siblingLinks(context, const [
           (label: 'سياسات التواصل', route: '/communications/policies'),
-          (label: 'تشغيلها', route: '/control-panel/communication'),
+          (label: 'شغّلهم', route: '/control-panel/communication'),
         ]),
-        CommChip(_t('$enabled مشغّل من ${_items.length}', '$enabled of ${_items.length} on'), tone: CommTone.neutral),
+        CommChip(_t('$enabled شغال من ${_items.length}', '$enabled of ${_items.length} on'), tone: CommTone.neutral),
         CommIconButton(
           icon: Icons.refresh,
           tooltip: _t('تحديث', 'Refresh'),
@@ -494,7 +494,7 @@ class _MeetingProvidersPageState extends State<MeetingProvidersPage> {
                         ),
                       ),
                       CommChip(
-                        provider.isEnabled ? _t('مشغّل', 'On') : _t('متوقف', 'Off'),
+                        provider.isEnabled ? _t('شغال', 'On') : _t('مقفول', 'Off'),
                         tone: provider.isEnabled ? CommTone.ok : CommTone.neutral,
                       ),
                     ],

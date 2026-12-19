@@ -37,7 +37,7 @@ class TeamKpiBody extends StatelessWidget {
     String t(String ar, String en) => rtl ? ar : en;
     return FinancePageBody(
       eyebrow: t('الأداء', 'Performance'),
-      title: t('مؤشرات الفريق', 'Team KPIs'),
+      title: t('مؤشرات أداء الفريق', 'Team KPIs'),
       description: t(
         'آخر 30 يوم. المدير بيشوف الكل وبيقدر يضيف مؤشرات جديدة، وكل واحد بيشوف أرقامه.',
         'Last 30 days. Managers see everyone and can add their own KPIs; everyone else sees their own numbers.',

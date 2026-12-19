@@ -240,14 +240,14 @@ class Ar {
   // offline story is honest, so it is written once and shown prominently.
   static const attendance = 'بصمة الحضور';
   static const punchNeedsOffice =
-      'البصمة لازم تكون من شبكة المكتب، فمش ممكن تتسجل من غير اتصال. لو النت كان قاطع، ابعت طلب تصحيح تحت وحد من المسؤولين يراجعه.';
+      'البصمة غير مطابقة لشبكة الشركة. اتصل بواي فاي الشركة وسجّل تاني.';
   static const punchIn = 'تسجيل حضور';
   static const punchOut = 'تسجيل انصراف';
-  static const punchDone = 'تم تسجيل البصمة';
+  static const punchDone = 'اتسجل حضورك. / اتسجل انصرافك.';
   static const correctionTitle = 'طلب تصحيح حضور';
   static const workDate = 'اليوم (سنة-شهر-يوم)';
-  static const checkInAt = 'وقت الحضور';
-  static const checkOutAt = 'وقت الانصراف';
+  static const checkInAt = 'الوصول';
+  static const checkOutAt = 'الانصراف';
   static const correctionReason = 'السبب';
   static const sendCorrection = 'ابعت طلب التصحيح';
   static const myCorrections = 'طلبات التصحيح';
@@ -317,11 +317,11 @@ class Ar {
   // The leave page. His words, read off the live page at full resolution: do
   // not paraphrase a single one of them.
   static const leavePage = 'إجازة';
-  static const leaveBalanceLabel = 'المتبقي من الإجازة السنوية';
+  static const leaveBalanceLabel = 'المتبقي من الإجازة السنة دي';
   static const leaveEarnedLabel = 'أيام الإجازة المكتسبة';
   static const leaveTrialChip = 'تحت الاختبار لحد';
   static const leaveTrialRule = 'في فترة التجربة: يوم إجازة واحد في الشهر. لو أكتر لازم تكتب سبب قوي.';
-  static const leaveEarnedRule = 'أيام إجازة إضافية مقابل الشغل يوم الجمعة أو في إجازة رسمية.';
+  static const leaveEarnedRule = 'أيام إجازة اتدّت مقابل الشغل يوم الجمعة أو في إجازة رسمية.';
   static const leaveAsk = 'اطلب إجازة';
   static const sendLeaveRequest = 'ابعت الطلب';
   static const leaveMyRequests = 'طلباتي';

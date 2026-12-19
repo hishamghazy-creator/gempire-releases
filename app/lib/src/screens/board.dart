@@ -285,7 +285,7 @@ class _BoardScreenState extends State<BoardScreen> {
             onPressed: () {
               if (title.trim().isNotEmpty) Navigator.of(ctx).pop(title.trim());
             },
-            child: Text(ar ? 'إضافة' : 'Add'),
+            child: Text(ar ? 'أضف' : 'Add'),
           ),
         ],
       ),
