@@ -33,6 +33,8 @@ import '../screens/performance/performance_overview_page.dart';
 import '../screens/performance/reports_page.dart';
 import '../screens/performance/sla_page.dart';
 import '../screens/performance/team_kpis_page.dart';
+import '../screens/projects/project_page.dart';
+import '../screens/projects/projects_list_page.dart';
 import '../strings.dart';
 import 'board_mount.dart';
 import 'desktop_shell.dart';
@@ -58,6 +60,9 @@ const kScreenRoutes = <String>{
   '/',
   '/production-board',
   '/clients',
+  // "مشاريعي" on the web: a rail row, and the list every project page is
+  // reached from.
+  '/projects',
   '/attendance',
   // The register sheet behind the attendance page's door. No rail row of its
   // own, on the web either: the punch page links to it.
@@ -90,6 +95,29 @@ const kScreenRoutes = <String>{
   '/finance/periods',
   '/finance/reports',
 };
+
+/// The routes that belong to one record: `/clients/{id}`, `/projects/{id}`.
+///
+/// The web gives none of these a rail row - the rail keeps the list selected
+/// and the back arrow returns to it - so none of them is in [kScreenRoutes],
+/// and a bare route outside this set stays a stated gap. A record route opens
+/// only when the id is a number: `/projects/25` is a page, `/projects/abc` is
+/// not, and neither is a route with no screen behind it.
+const kRecordRoutes = <String>{'/clients', '/projects'};
+
+/// The list a record route belongs to, and the record's id, or null when the
+/// route is not `{list}/{number}`.
+({String list, int id})? recordRouteOf(String route) {
+  for (final base in kRecordRoutes) {
+    if (!route.startsWith('$base/')) continue;
+    final rest = route.substring(base.length + 1);
+    if (rest.isEmpty || rest.contains('/')) return null;
+    final id = int.tryParse(rest);
+    if (id == null || id <= 0) return null;
+    return (list: base, id: id);
+  }
+  return null;
+}
 
 /// Only registered pages get a body. The manifest, not this registration
 /// point, decides the title, link, visible group and access for each account.
@@ -246,10 +274,17 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     // A registered screen opens even without a rail row of its own: the
     // register sheet is reached from the attendance page, exactly as the web
     // reaches it, so it must not fall through to the placeholder.
+    // The rail's own link is deliberately not part of this test. A route used
+    // to be allowed whenever the manifest matched it, which let any path under
+    // a rail row (/clients/anything, /projects/abc) through the door and out
+    // the other side as a placeholder. What opens now is a registered screen,
+    // the general notification stream, or one record of a list with a numeric
+    // id - nothing else.
+    final record = recordRouteOf(destination.route);
     final allowed =
-        destination.linkId != null ||
+        kScreenRoutes.contains(destination.route) ||
         destination.route == '/notifications' ||
-        kScreenRoutes.contains(destination.route);
+        record != null;
     final api = app.pageApi;
     if (allowed) {
       switch (destination.route) {
@@ -275,20 +310,25 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
         // the route, so the rail's own selection moves with it and the back
         // arrow returns here.
         void open(String route) => ShellNavigator.maybeOf(context)?.open(route);
-        // A client's own page is not a rail row of its own: the web's route is
-        // /clients/{id}, the rail keeps /clients selected, and the back arrow
-        // returns to the list. The id is read from the route, never guessed.
-        if (destination.route.startsWith('/clients/')) {
-          final id = int.tryParse(
-            destination.route.substring('/clients/'.length).split('/').first,
-          );
-          if (id != null) {
-            return ClientPage(api: api, clientId: id, onBack: onBack);
-          }
+        // A record's own page is not a rail row of its own: the web's route is
+        // /clients/{id} or /projects/{id}, the rail keeps the list selected,
+        // and the back arrow returns to the list. The id comes from the route
+        // through [recordRouteOf], never from a guess.
+        if (record?.list == '/clients') {
+          return ClientPage(api: api, clientId: record!.id, onBack: onBack);
+        }
+        if (record?.list == '/projects') {
+          return ProjectPage(api: api, projectId: record!.id, onBack: onBack);
         }
         switch (destination.route) {
           case '/':
             return CompanyTodayPage(app: app, api: api, onOpen: open);
+          case '/projects':
+            return ProjectsListPage(
+              api: api,
+              onOpen: (id) => open('/projects/$id'),
+              lastSync: app.lastSync,
+            );
           case '/clients':
             return ClientsListPage(
               api: api,
