@@ -1,0 +1,35 @@
+desktop_string	web_value	source_file
+أي نطاق عنده سياسة، النسخة الحالية، وآخر تغيير.	أنهي نطاق عليه سياسة، ونسختها الحالية، وآخر تعديل امتى.	app/lib/src/screens/communication/communication_pages.dart
+مشغّل	شغال	app/lib/src/screens/communication/communication_pages.dart
+متوقف	مقفول	app/lib/src/screens/communication/communication_pages.dart
+تشغيلها	شغّلهم	app/lib/src/screens/communication/communication_pages.dart
+تواصل داخلي	الاتصال الداخلي	app/lib/src/screens/communication/communication_center_page.dart
+تواصل مع العملاء	التواصل مع العميل	app/lib/src/screens/communication/communication_center_page.dart
+بين موظفين جي إمباير	بين موظفي G-Empire	app/lib/src/screens/communication/communication_center_page.dart
+بين جي إمباير والعملاء	بين G-Empire والعملاء	app/lib/src/screens/communication/communication_center_page.dart
+محادثة موظف	دردشة الموظفين	app/lib/src/screens/communication/communication_center_page.dart
+محادثة جماعية	دردشة جماعية	app/lib/src/screens/communication/communication_center_page.dart
+غرفة اجتماع	غرفة الاجتماعات	app/lib/src/screens/communication/communication_center_page.dart
+محادثة عميل	محادثة العميل	app/lib/src/screens/communication/communication_center_page.dart
+محادثة عملاء جماعية	محادثة جماعية مع العميل	app/lib/src/screens/communication/communication_center_page.dart
+اجتماع مع عميل	غرفة اجتماعات العميل	app/lib/src/screens/communication/communication_center_page.dart
+محادثة واحدة مع موظف مسموح لك	محادثة فردية حقيقية مع موظف مصرَّح له.	app/lib/src/screens/communication/communication_center_page.dart
+موظفين أو أقسام في محادثة واحدة	موظفون و/أو أقسام كاملة في محادثة واحدة.	app/lib/src/screens/communication/communication_center_page.dart
+محادثة مباشرة مع جهة اتصال عند العميل	محادثة مباشرة مع جهة اتصال عميل — العملاء المصرّح لك بهم فقط.	app/lib/src/screens/communication/communication_center_page.dart
+موظفين وجهات اتصال من العملاء مع بعض	عدة موظفين ومشاركين من العملاء معًا.	app/lib/src/screens/communication/communication_center_page.dart
+علّم الكل مقروء	تعليم الكل كمقروء	app/lib/src/screens/notifications.dart
+افتح المهمة	فتح المهمة	app/lib/src/screens/notifications.dart
+إضافة	أضف	app/lib/src/screens/board.dart
+تم تسجيل البصمة	اتسجل حضورك. / اتسجل انصرافك.	app/lib/src/strings.dart
+وقت الحضور	الوصول	app/lib/src/strings.dart
+وقت الانصراف	الانصراف	app/lib/src/strings.dart
+البصمة لازم تكون من شبكة المكتب، فمش ممكن تتسجل من غير اتصال. لو النت كان قاطع، ابعت طلب تصحيح تحت وحد من المسؤولين يراجعه.	البصمة غير مطابقة لشبكة الشركة. اتصل بواي فاي الشركة وسجّل تاني.	app/lib/src/strings.dart
+المتبقي من الإجازة السنوية	المتبقي من الإجازة السنة دي	app/lib/src/strings.dart
+أيام إجازة إضافية مقابل الشغل يوم الجمعة أو في إجازة رسمية.	أيام إجازة اتدّت مقابل الشغل يوم الجمعة أو في إجازة رسمية.	app/lib/src/strings.dart
+مؤشرات الفريق	مؤشرات أداء الفريق	app/lib/src/screens/performance/team_kpi_body.dart
+المسند	المُكلَّف	app/lib/src/screens/performance/team_kpi_body.dart
+في الوقت المحدد	في الميعاد	app/lib/src/screens/performance/performance_kpi_empty_body.dart
+آخر 30 يوم. المدير بيشوف الكل ويقدر يضيف مؤشرات جديدة، وكل واحد بيشوف أرقامه.	آخر 30 يوم. المدير بيشوف الكل وبيقدر يضيف مؤشرات جديدة، وكل واحد بيشوف أرقامه.	app/lib/src/screens/performance/team_kpi_body.dart
+اعرض المشاريع	إظهار المشاريع	app/lib/src/shell/sidebar_rail.dart
+بنحمّل المشاريع…	جارٍ تحميل المشاريع...	app/lib/src/shell/sidebar_rail.dart
+مفيش مشاريع متاحة ليك	لا توجد مشاريع ظاهرة لك حتى الآن.	app/lib/src/shell/sidebar_rail.dart
