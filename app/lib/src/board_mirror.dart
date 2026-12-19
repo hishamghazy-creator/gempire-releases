@@ -404,27 +404,295 @@ class MirrorBoardData extends BoardData {
         : '';
   }
 
-  // No mutation is wired to this read-only adapter. In particular, generic
-  // Move permission cannot prove a drag's exact source and target atomically.
+  // ---------------------------------------------------------------------
+  // Assign and Move (2026-12-19)
+  //
+  // The board was read-only here: canAssign and canMove answered false, so the
+  // card drew no buttons at all, and the two mutations behind them were stubs
+  // that returned nothing or threw. Assign and Move are the card's two actions
+  // on the web and on the phone, so they are wired here to the same routes
+  // those two surfaces call, off the board payload this adapter already holds.
+  //
+  // Additive only: the read paths, the sync mirror and the drag rules are
+  // untouched, and nothing here widens who may see a project. The server judges
+  // every write again (a 403 is the server's answer, not this adapter's).
+  //
+  // Creation, content and delete stay off: the card has no such control yet,
+  // and a verb invented here would be a second place to get the rules wrong.
+  // ---------------------------------------------------------------------
+
+  List<Map<String, dynamic>> get _templateRows {
+    final rows = _livePayload?['template'];
+    if (rows is! List) return const [];
+    return [
+      for (final row in rows)
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+  }
+
+  List<Map<String, dynamic>> get _stageRows {
+    final rows = _livePayload?['stages'];
+    if (rows is! List) return const [];
+    return [
+      for (final row in rows)
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+  }
+
+  static int? _rowInt(Object? value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value);
+    return null;
+  }
+
+  static String _label(Map<String, dynamic> row) =>
+      '${row['stage_name'] ?? ''}'.trim();
+
+  /// A stage row is done when the server says so, in either of its two status
+  /// columns (the board and the phone both read both).
+  static bool _done(Map<String, dynamic> row) {
+    const done = {'Completed', 'Approved', 'Cancelled'};
+    return done.contains('${row['stage_status'] ?? row['status'] ?? ''}');
+  }
+
+  static bool _isReview(String name) {
+    final n = name.trim().toLowerCase();
+    return n == 'review' || n == 'مراجعة';
+  }
+
+  bool get _canMutate =>
+      !_disposed &&
+      !_invalidated &&
+      _api != null &&
+      _livePayload != null &&
+      _viewState == BoardViewState.ready;
+
+  bool _hasPost(int postId) {
+    final posts = _livePayload?['posts'];
+    if (posts is! List) return false;
+    return posts.any((p) => p is Map && _rowInt(p['workflow_instance_id']) == postId);
+  }
+
+  List<Map<String, dynamic>> _rowsOf(int postId) => [
+    for (final row in _stageRows)
+      if (_rowInt(row['workflow_instance_id']) == postId) row,
+  ];
+
+  /// Where the card stands in the template: its first open stage, else its last
+  /// row. -1 when it has no row at all (a card the app created and nobody has
+  /// opened), which is the same place the web treats as "before the first".
+  int _hereIndex(List<Map<String, dynamic>> rows) {
+    final template = _templateRows;
+    if (rows.isEmpty) return -1;
+    final open = [
+      for (final row in rows)
+        if (!_done(row)) row,
+    ]..sort((a, b) => (_rowInt(a['stage_number']) ?? 0).compareTo(_rowInt(b['stage_number']) ?? 0));
+    final name = _label(open.isNotEmpty ? open.first : rows.last);
+    return template.indexWhere((row) => _label(row) == name);
+  }
+
+  /// The stage's own departments, from the payload the board already carries.
+  List<int> _departmentIds(String stageName) {
+    final map = _livePayload?['stage_departments'];
+    if (map is Map) {
+      final ids = map[stageName];
+      if (ids is List) {
+        return [
+          for (final id in ids)
+            if (_rowInt(id) != null) _rowInt(id)!,
+        ];
+      }
+    }
+    return const [];
+  }
+
+  /// The people who work a stage: the employees in the stage's departments.
+  /// A stage with no department, or a department with nobody in it, answers
+  /// nobody, which is what the card then says out loud.
+  Future<List<BoardPerson>> _peopleOf(String stageName) async {
+    final api = _api;
+    if (api == null || stageName.isEmpty || _isReview(stageName)) return const [];
+    final ids = _departmentIds(stageName);
+    if (ids.isEmpty) return const [];
+    final result = await api.get('/employees');
+    final list = result.list;
+    if (!result.ok || list == null) return const [];
+    final people = <BoardPerson>[];
+    for (final employee in list) {
+      if (employee is! Map) continue;
+      final department = _rowInt(employee['department_id']);
+      final id = _rowInt(employee['user_id']) ?? _rowInt(employee['id']);
+      final name = '${employee['full_name'] ?? employee['name'] ?? ''}'.trim();
+      if (department == null || id == null || name.isEmpty) continue;
+      if (!ids.contains(department)) continue;
+      people.add(BoardPerson(id, name));
+    }
+    people.sort((a, b) => a.name.compareTo(b.name));
+    return people;
+  }
+
   @override
   bool canCreate(int stageId) => false;
+
   @override
-  bool canAssign(int postId) => false;
+  bool canAssign(int postId) => _canMutate && _hasPost(postId);
+
   @override
-  bool canMove(int postId) => false;
+  bool canMove(int postId) => _canMutate && _hasPost(postId);
+
+  /// Assign lists the work stages ahead: Review is not offered, because it
+  /// belongs to top management and has no assignee at all, and the last column
+  /// is publishing, not work (the same two exclusions as the web and the phone).
   @override
-  Future<List<BoardDestination>> assignmentStages(int postId) async => const [];
+  Future<List<BoardDestination>> assignmentStages(int postId) async {
+    if (!canAssign(postId)) return const [];
+    final template = _templateRows;
+    final here = _hereIndex(_rowsOf(postId));
+    final stages = <BoardDestination>[];
+    for (var i = here + 1; i < template.length - 1; i++) {
+      final name = _label(template[i]);
+      if (name.isEmpty || _isReview(name)) continue;
+      stages.add(
+        BoardDestination(
+          _rowInt(template[i]['template_stage_id']) ?? i,
+          name,
+          peopleCount: (await _peopleOf(name)).length,
+        ),
+      );
+    }
+    return stages;
+  }
+
   @override
-  Future<List<BoardPerson>> departmentPeople(int postId, int stageId) async =>
-      const [];
+  Future<List<BoardPerson>> departmentPeople(int postId, int stageId) async {
+    final template = _templateRows;
+    for (final row in template) {
+      if ((_rowInt(row['template_stage_id']) ?? -1) != stageId) continue;
+      return _peopleOf(_label(row));
+    }
+    return const [];
+  }
+
+  /// Names the person on the stage the card is GOING to, and nothing else: the
+  /// card does not move, and the stage it is leaving keeps its own performer
+  /// (Hisham, Dec 17 2026 on the web; the phone has followed it since).
   @override
-  Future<BoardAssignment> assign(int postId, int stageId, int personId) async =>
-      throw UnsupportedError('Board assignment unavailable');
+  Future<BoardAssignment> assign(int postId, int stageId, int personId) async {
+    final api = _api;
+    if (api == null || !canAssign(postId)) {
+      throw StateError('The board is not open for this account.');
+    }
+    final template = _templateRows;
+    var target = '';
+    for (final row in template) {
+      if ((_rowInt(row['template_stage_id']) ?? -1) == stageId) target = _label(row);
+    }
+    if (target.isEmpty) throw StateError('That stage is not on the board.');
+    // The rows the server holds now, not the ones this adapter last drew: the
+    // card may have gained the target stage since the last read, and creating a
+    // second row for a stage it already carries is the duplicate the web fixed
+    // on Dec 9 2026.
+    final rows = _rowsOf(postId);
+    final waiting = [
+      for (final row in rows)
+        if (_label(row) == target && !_done(row)) row,
+    ]..sort((a, b) => (_rowInt(a['stage_number']) ?? 0).compareTo(_rowInt(b['stage_number']) ?? 0));
+    final ApiResult result;
+    if (waiting.isNotEmpty) {
+      final rowId = _rowInt(waiting.first['stage_instance_id']);
+      if (rowId == null) throw StateError('That stage has no row to name.');
+      result = await api.patch(
+        '/workflow-stage-instances/$rowId',
+        body: {'performer_user_id': personId},
+      );
+    } else {
+      var number = 0;
+      for (final row in rows) {
+        final n = _rowInt(row['stage_number']) ?? 0;
+        if (n > number) number = n;
+      }
+      result = await api.post(
+        '/workflows/$postId/stages',
+        body: {
+          'stage_number': number + 1,
+          'stage_name': target,
+          'status': 'Assigned',
+          'performer_user_id': personId,
+        },
+      );
+    }
+    if (!result.ok) throw StateError(_refusal(result));
+    await _refreshLive();
+    var name = '';
+    for (final person in await _peopleOf(target)) {
+      if (person.id == personId) name = person.name;
+    }
+    return BoardAssignment(name.isEmpty ? '$personId' : name, stageLabel: target);
+  }
+
+  /// Move lists every stage ahead of the card, Review included: Review takes no
+  /// person, and it is the one destination that needs none.
   @override
-  Future<List<BoardDestination>> moveStages(int postId) async => const [];
+  Future<List<BoardDestination>> moveStages(int postId) async {
+    if (!canMove(postId)) return const [];
+    final template = _templateRows;
+    final here = _hereIndex(_rowsOf(postId));
+    final stages = <BoardDestination>[];
+    for (var i = here + 1; i < template.length - 1; i++) {
+      final name = _label(template[i]);
+      if (name.isEmpty) continue;
+      stages.add(BoardDestination(_rowInt(template[i]['template_stage_id']) ?? i, name));
+    }
+    return stages;
+  }
+
   @override
-  Future<void> move(int postId, int stageId) async =>
-      throw UnsupportedError('Board move unavailable');
+  Future<void> move(int postId, int stageId) async {
+    final api = _api;
+    if (api == null || !canMove(postId)) {
+      throw StateError('The board is not open for this account.');
+    }
+    final template = _templateRows;
+    var target = '';
+    for (final row in template) {
+      if ((_rowInt(row['template_stage_id']) ?? -1) == stageId) target = _label(row);
+    }
+    if (target.isEmpty) throw StateError('That stage is not on the board.');
+    final rows = _rowsOf(postId);
+    final open = [
+      for (final row in rows)
+        if (!_done(row)) row,
+    ]..sort((a, b) => (_rowInt(a['stage_number']) ?? 0).compareTo(_rowInt(b['stage_number']) ?? 0));
+    final currentRow = open.isNotEmpty ? open.first : (rows.isEmpty ? null : rows.last);
+    // The person on the stage the card lands on, never the one it leaves: a
+    // stage's performer is that stage's own decision (Hisham, 2026-12-16).
+    var performer = 0;
+    for (final row in rows) {
+      if (_label(row) == target && !_done(row)) performer = _rowInt(row['performer_user_id']) ?? 0;
+    }
+    final result = await api.post(
+      '/production-board/posts/$postId/move',
+      body: {
+        'stage_name': target,
+        'approve_current': true,
+        if (_rowInt(currentRow?['stage_instance_id']) != null)
+          'stage_instance_id': _rowInt(currentRow!['stage_instance_id']),
+        if (performer > 0) 'performer_user_id': performer,
+      },
+    );
+    if (!result.ok) throw StateError(_refusal(result));
+    await _refreshLive();
+  }
+
+  /// The server's own reason when it gave one, in the board's language: the
+  /// generic "could not save" hid a 409 that said exactly what was wrong.
+  static String _refusal(ApiResult result) {
+    final message = (result.message ?? '').trim();
+    return message.isEmpty ? 'refused:${result.status ?? 0}' : message;
+  }
+
   @override
   Future<void> createContent(int stageId, String title) async =>
       throw UnsupportedError('Board creation unavailable');

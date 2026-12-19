@@ -57,6 +57,17 @@ class _BoardScreenState extends State<BoardScreen> {
       ? 'ما تمّش الحفظ. جرّب تاني بعد ما تتأكد من الاتصال.'
       : 'Could not save. Check the connection and try again.';
 
+  /// The server's own reason when the board sent one (a 403, a 409 that says
+  /// which conflict, a 422 that names the missing performer), and the plain
+  /// fallback only when there is nothing to say. The generic sentence was the
+  /// same for every refusal, so a card that could not move and a network that
+  /// was down read identically (2026-12-19).
+  String _reason(Object error) {
+    final raw = error is StateError ? '${error.message}'.trim() : '';
+    if (raw.isEmpty || raw.startsWith('refused:')) return _failed;
+    return raw;
+  }
+
   void _tell(String words) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(words)));
   }
@@ -64,10 +75,13 @@ class _BoardScreenState extends State<BoardScreen> {
   Future<T?> _choose<T>(
     String title,
     List<T> options,
-    String Function(T) label,
-  ) {
+    String Function(T) label, {
+    String? whenEmpty,
+  }) {
     if (options.isEmpty) {
-      _tell(ar ? 'مفيش اختيارات متاحة.' : 'No options available.');
+      // One refusal per condition, in the words the web and the phone use:
+      // "no options available" told him nothing about why there were none.
+      _tell(whenEmpty ?? (ar ? 'مفيش اختيارات متاحة.' : 'No options available.'));
       return Future.value(null);
     }
     return showDialog<T>(
@@ -106,6 +120,9 @@ class _BoardScreenState extends State<BoardScreen> {
             : ar
             ? '${stage.label} (${stage.peopleCount} شغالين في المرحلة دي)'
             : '${stage.label} (${stage.peopleCount} people in this stage)',
+        whenEmpty: ar
+            ? 'مفيش مرحلة شغل بعد الكارت ده.'
+            : 'There is no work stage after this card.',
       );
       if (stage == null || !_stillHere(task.postId, scope, gateway)) return;
       final people = await gateway.departmentPeople(task.postId, stage.id);
@@ -116,6 +133,9 @@ class _BoardScreenState extends State<BoardScreen> {
             : '${stage.label}: who will work on it?',
         people,
         (person) => person.name,
+        whenEmpty: ar
+            ? 'مفيش حد شغال في المرحلة دي لسه. ضيف موظفين الأول.'
+            : 'Nobody works this stage yet. Add employees first.',
       );
       if (person == null ||
           !_stillHere(task.postId, scope, gateway) ||
@@ -124,13 +144,15 @@ class _BoardScreenState extends State<BoardScreen> {
       }
       final confirmed = await gateway.assign(task.postId, stage.id, person.id);
       if (!_stillHere(task.postId, scope, gateway)) return;
+      // The same sentence as the web and the phone: the person, the stage the
+      // name went to, and the fact that the card has not moved.
       _tell(
         ar
-            ? 'تم الإسناد لقسم ${confirmed.stageLabel ?? stage.label} للموظف ${confirmed.name}. الكارت فضل مكانه.'
-            : 'Assigned to ${confirmed.name} in ${confirmed.stageLabel ?? stage.label}. The card stayed in place.',
+            ? 'مسند لـ ${confirmed.name} على مرحلة ${confirmed.stageLabel ?? stage.label}. الكارت فضل مكانه.'
+            : 'Assigned to ${confirmed.name} on ${confirmed.stageLabel ?? stage.label}. The card stays where it is.',
       );
-    } catch (_) {
-      if (_stillHere(task.postId, scope, gateway)) _tell(_failed);
+    } catch (e) {
+      if (_stillHere(task.postId, scope, gateway)) _tell(_reason(e));
     } finally {
       _busy.remove(task.postId);
     }
@@ -197,6 +219,9 @@ class _BoardScreenState extends State<BoardScreen> {
         ar ? 'نقل إلى مرحلة' : 'Move to stage',
         choices,
         (value) => value.label,
+        whenEmpty: ar
+            ? 'الكارت في آخر مرحلة. مفيش مرحلة بعده.'
+            : 'The card is on the last stage. There is no stage after it.',
       );
       if (stage == null ||
           !_stillHere(post.postId, scope, gateway) ||
@@ -204,8 +229,19 @@ class _BoardScreenState extends State<BoardScreen> {
         return;
       }
       await gateway.move(post.postId, stage.id);
-    } catch (_) {
-      if (_stillHere(post.postId, scope, gateway)) _tell(_failed);
+      if (!_stillHere(post.postId, scope, gateway)) return;
+      // Move used to succeed in silence: the card was in another column and
+      // nothing said so (2026-12-19). Review belongs to management; every other
+      // stage is named.
+      final review = stage.label.trim().toLowerCase() == 'review' ||
+          stage.label.trim() == 'مراجعة';
+      _tell(
+        review
+            ? (ar ? 'راح للمراجعة مع الإدارة.' : 'Moved to Review, with management.')
+            : (ar ? 'اتنقل لـ ${stage.label}.' : 'Moved to ${stage.label}.'),
+      );
+    } catch (e) {
+      if (_stillHere(post.postId, scope, gateway)) _tell(_reason(e));
     } finally {
       _busy.remove(post.postId);
     }

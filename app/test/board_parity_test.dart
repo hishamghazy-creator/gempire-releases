@@ -312,7 +312,9 @@ void main() {
       expect(tester.getSize(line).height, before);
       expect(
         find.text(
-          'تم الإسناد لقسم ميديا برودكشن للموظف احمد عجاج. الكارت فضل مكانه.',
+          // The web's and the phone's sentence, word for word (2026-12-19):
+          // the person, then the stage the name went to, then the card stays.
+          'مسند لـ احمد عجاج على مرحلة ميديا برودكشن. الكارت فضل مكانه.',
         ),
         findsOneWidget,
       );
