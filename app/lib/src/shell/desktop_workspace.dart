@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:gempire_sync/gempire_sync.dart';
 
 import '../app_state.dart';
 import '../board_mirror.dart';
@@ -8,6 +9,10 @@ import '../screens/attendance.dart';
 import '../screens/board.dart';
 import '../screens/clients/client_page.dart';
 import '../screens/clients/clients_list_page.dart';
+import '../screens/communication/comm_models.dart';
+import '../screens/communication/communication_center_page.dart';
+import '../screens/communication/communication_pages.dart';
+import '../screens/communication/mail_page.dart';
 import '../screens/finance/expense_categories_page.dart';
 import '../screens/finance/finance_overview_page.dart';
 import '../screens/finance/financial_reports_page.dart';
@@ -41,7 +46,12 @@ const kScreenRoutes = <String>{
   '/production-board',
   '/clients',
   '/attendance',
+  '/communications',
+  '/communications/mail',
   '/communications/notifications',
+  '/communications/archived',
+  '/communications/policies',
+  '/communications/providers',
   '/leave',
   '/performance',
   '/performance/overview',
@@ -80,6 +90,8 @@ class DesktopWorkspace extends StatefulWidget {
 class _DesktopWorkspaceState extends State<DesktopWorkspace> {
   bool _arabic = true;
   BoardMount? _boardMount;
+  int _mailUnread = 0;
+  Timer? _mailBadge;
   AppState get app => widget.app;
 
   @override
@@ -87,6 +99,26 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     super.initState();
     _bindBoard();
     unawaited(app.refreshWebRailVersion());
+    unawaited(_refreshMailBadge());
+    // The web refreshes the mail count on navigation; a desktop window stays
+    // open for hours, so it asks again on a slow timer instead. Two minutes is
+    // a courtesy badge, not a poll of the mailbox.
+    _mailBadge = Timer.periodic(
+      const Duration(minutes: 2),
+      (_) => unawaited(_refreshMailBadge()),
+    );
+  }
+
+  /// The Inbox unread count on the mail icon. A failed read leaves the last
+  /// known number alone and never invents one.
+  Future<void> _refreshMailBadge() async {
+    final api = app.pageApi;
+    if (api == null) return;
+    final result = await api.get('/internal/mail/folders');
+    if (!mounted || result.kind != ApiResultKind.ok) return;
+    final counts = MailFolderCounts.fromJson(result.json);
+    final unread = counts?.inboxUnread ?? 0;
+    if (unread != _mailUnread) setState(() => _mailUnread = unread);
   }
 
   void _bindBoard() {
@@ -109,6 +141,7 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
 
   @override
   void dispose() {
+    _mailBadge?.cancel();
     _boardMount?.dispose();
     super.dispose();
   }
@@ -146,6 +179,7 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     initialRoute: widget.initialRoute,
     accountName: app.userName,
     online: app.online,
+    mailUnread: _mailUnread,
     syncLabel: _syncLabel,
     unread: app.unreadNotifications,
     notifications: [
@@ -199,7 +233,6 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
         case '/attendance':
           return AttendanceScreen(app: app, onBack: onBack);
         case '/notifications':
-        case '/communications/notifications':
           return NotificationsScreen(app: app, onBack: onBack);
       }
       // Everything below reads the server, so it needs a session. Without one
@@ -232,6 +265,29 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
           case '/performance':
           case '/performance/overview':
             return PerformanceOverviewPage(api: api, onOpen: open);
+          case '/communications':
+            return CommunicationCenterPage(
+              api: api,
+              currentUserId: app.account?['user_id'] as int?,
+            );
+          case '/communications/mail':
+            return InternalMailPage(
+              api: api,
+              onUnreadChanged: (unread) {
+                if (unread != _mailUnread) setState(() => _mailUnread = unread);
+              },
+            );
+          // The web keeps two lists: /notifications is the general stream and
+          // /communications/notifications is only what the communication
+          // center raised. The rail's item is the second one.
+          case '/communications/notifications':
+            return CommunicationNotificationsPage(api: api);
+          case '/communications/archived':
+            return ArchivedRoomsPage(api: api);
+          case '/communications/policies':
+            return CommunicationPoliciesPage(api: api);
+          case '/communications/providers':
+            return MeetingProvidersPage(api: api);
           case '/finance':
           case '/finance/overview':
             return FinanceOverviewPage(api: api, onOpen: open);

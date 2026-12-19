@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/src/app_state.dart';
 import 'package:gempire_desktop/src/strings.dart';
 import 'package:gempire_desktop/src/screens/notifications.dart';
+import 'package:gempire_desktop/src/shell/desktop_shell.dart';
 import 'package:gempire_desktop/src/theme.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
@@ -117,6 +118,7 @@ void main() {
         NotificationRow(
           notificationId: 40,
           triggerType: 'leave_decided',
+          relatedEscalationId: 12,
           createdAt: '2026-12-17T06:02:00Z',
         ),
         NotificationRow(
@@ -134,7 +136,11 @@ void main() {
     );
     addTearDown(app.dispose);
 
-    await tester.pumpWidget(_shell(NotificationsScreen(app: app)));
+    await tester.pumpWidget(
+      _shell(
+        ShellNavigator(open: (_) {}, child: NotificationsScreen(app: app)),
+      ),
+    );
     await tester.pumpAndSettle();
 
     await expectLater(

@@ -66,6 +66,7 @@ class DesktopShell extends StatefulWidget {
     this.onLanguage,
     this.initialRoute = '/',
     this.chromeTheme,
+    this.mailUnread = 0,
   });
 
   final NavRail? manifest;
@@ -82,6 +83,7 @@ class DesktopShell extends StatefulWidget {
   final String accountName, syncLabel;
   final bool online, arabic;
   final int unread;
+  final int mailUnread;
   final List<BellPreview> notifications;
   final String? version;
   final String initialRoute;
@@ -232,6 +234,7 @@ class _DesktopShellState extends State<DesktopShell> {
               online: widget.online,
               syncLabel: widget.syncLabel,
               unread: widget.unread,
+              mailUnread: widget.mailUnread,
               notifications: widget.notifications,
               collapsed: collapsed,
               onToggleRail: () => setState(() => collapsed = !collapsed),

@@ -38,6 +38,7 @@ class DesktopTopBar extends StatelessWidget {
     required this.onSignOut,
     this.onTheme,
     this.collapsed = false,
+    this.mailUnread = 0,
   });
 
   final bool arabic, online, collapsed;
@@ -46,6 +47,11 @@ class DesktopTopBar extends StatelessWidget {
   final Color surface, overlay, border, strong, muted, accent, ok, warn, badge;
   final String accountName, syncLabel;
   final int unread;
+
+  /// Unread mail in this person's Inbox, from `GET /internal/mail/folders`.
+  /// The web puts this count on the same mail icon; the desktop used to draw
+  /// the icon with no badge at all.
+  final int mailUnread;
   final List<BellPreview> notifications;
   final VoidCallback onToggleRail, onHome, onLanguage, onSleep, onSignOut;
   final VoidCallback? onOpenMail,
@@ -190,11 +196,7 @@ class DesktopTopBar extends StatelessWidget {
                 ),
                 _separator(),
               ],
-              _button(
-                'mail-box',
-                _t('البريد الداخلي', 'Internal Mail'),
-                onOpenMail,
-              ),
+              _mailButton(),
               const SizedBox(width: 4),
               _bell(),
               _separator(),
@@ -289,6 +291,47 @@ class DesktopTopBar extends StatelessWidget {
         ],
       ),
     ),
+  );
+
+  /// The mail icon with its unread count, the same shape the bell uses. The
+  /// badge is drawn only when the server actually reported a count: a zero is
+  /// drawn as no badge, never as a made-up number.
+  Widget _mailButton() => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      _button(
+        'mail-box',
+        mailUnread > 0
+            ? _t('البريد الداخلي · $mailUnread غير مقروء', 'Internal Mail · $mailUnread unread')
+            : _t('البريد الداخلي', 'Internal Mail'),
+        onOpenMail,
+      ),
+      if (mailUnread > 0)
+        PositionedDirectional(
+          end: -1,
+          top: -5,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: badge,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: surface, width: 1.5),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                child: Text(
+                  mailUnread > 99 ? '99+' : '$mailUnread',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ],
   );
 
   Widget _bell() => MenuAnchor(
