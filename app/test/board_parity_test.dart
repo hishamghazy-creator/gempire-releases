@@ -245,6 +245,16 @@ void main() {
     addTearDown(fixture.dispose);
     final app = AppState();
     addTearDown(app.dispose);
+    // The role gate reads the tier the server resolved at login (worker 6).
+    // This harness stands for the owner looking at his own board: without a
+    // tier the card is read-only and the two actions under test never draw.
+    app.account = {
+      'user_id': 1,
+      'name': 'HISHAM GHAZY',
+      'email': 'x',
+      'canonical_tier': 'owner',
+      'is_technical_administrator': false,
+    };
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
