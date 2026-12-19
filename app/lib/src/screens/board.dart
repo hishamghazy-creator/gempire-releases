@@ -64,7 +64,7 @@ class _BoardScreenState extends State<BoardScreen> {
       (gateway?.cards.any((post) => post.postId == id) ?? false);
 
   String get _failed => ar
-      ? 'ما تمّش الحفظ. جرّب تاني بعد ما تتأكد من الاتصال.'
+      ? 'الإجراء ما تمّش.'
       : 'Could not save. Check the connection and try again.';
 
   /// The server's own reason when the board sent one (a 403, a 409 that says
@@ -91,7 +91,7 @@ class _BoardScreenState extends State<BoardScreen> {
     if (options.isEmpty) {
       // One refusal per condition, in the words the web and the phone use:
       // "no options available" told him nothing about why there were none.
-      _tell(whenEmpty ?? (ar ? 'مفيش اختيارات متاحة.' : 'No options available.'));
+      _tell(whenEmpty ?? (ar ? 'اختار اسم الأول.' : 'Pick a name first.'));
       return Future.value(null);
     }
     return showDialog<T>(
@@ -195,7 +195,7 @@ class _BoardScreenState extends State<BoardScreen> {
       final confirmed = await _choose(
         publishing
             ? (ar ? 'نشر الكارت؟' : 'Publish post?')
-            : (ar ? 'نقل إلى مرحلة' : 'Move to stage'),
+            : (ar ? 'نقل إلى مرحلة: اختار المرحلة' : 'Move to: pick the stage'),
         [label],
         (choice) => choice,
       );
@@ -226,7 +226,7 @@ class _BoardScreenState extends State<BoardScreen> {
       final choices = await gateway.moveStages(post.postId);
       if (!_stillHere(post.postId, scope, gateway)) return;
       final stage = await _choose(
-        ar ? 'نقل إلى مرحلة' : 'Move to stage',
+        ar ? 'نقل إلى مرحلة: اختار المرحلة' : 'Move to: pick the stage',
         choices,
         (value) => value.label,
         whenEmpty: ar
@@ -274,7 +274,7 @@ class _BoardScreenState extends State<BoardScreen> {
         content: TextField(
           autofocus: true,
           onChanged: (value) => title = value,
-          decoration: InputDecoration(labelText: ar ? 'العنوان' : 'Title'),
+          decoration: InputDecoration(labelText: ar ? 'عنوان الكارت' : 'Card title'),
         ),
         actions: [
           TextButton(
@@ -487,17 +487,18 @@ class _BoardScreenState extends State<BoardScreen> {
   String get _emptyMessage => switch (data?.viewState) {
     BoardViewState.forbidden =>
       ar
-          ? 'مالَكش صلاحية تفتح لوحة المشروع ده'
-          : 'You cannot open this project board',
+          ? 'مش من صلاحياتك تعمل الإجراء ده.'
+          : 'You are not allowed to do this.',
     BoardViewState.loading =>
-      ar ? 'بنحمّل لوحة الإنتاج' : 'Loading Production Board',
+      ar ? 'بنحمّل اللوحة...' : 'Loading the board...',
     BoardViewState.offline =>
       ar
-          ? 'مفيش اتصال لتحميل لوحة الإنتاج'
-          : 'Offline. Production Board could not load.',
+          ? 'غير متصل. مش قادرين نحمّل اللوحة.'
+          : "Offline. Couldn't load the board.",
     BoardViewState.unavailable ||
-    null => ar ? 'لوحة الإنتاج مش متاحة' : 'Production Board unavailable',
-    BoardViewState.ready => ar ? Ar.nothingOnBoard : 'No posts on this board',
+    null => ar ? 'مش قادرين نحمّل اللوحة.' : "Couldn't load the board.",
+    // The web has no board-wide empty line: the column already says it.
+    BoardViewState.ready => '',
   };
 
   Widget _boardBody() {
@@ -551,7 +552,7 @@ class _BoardScreenState extends State<BoardScreen> {
                 alignment: AlignmentDirectional.centerStart,
                 child: PopupMenuButton<int>(
                   key: const ValueKey('board-project-picker'),
-                  tooltip: ar ? 'اختار المشروع' : 'Choose project',
+                  tooltip: ar ? 'كل المشاريع' : 'All projects',
                   color: BoardPaint.card,
                   offset: const Offset(0, 46),
                   shape: RoundedRectangleBorder(
@@ -840,7 +841,7 @@ class _BoardScreenState extends State<BoardScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(ar ? 'خطة شهرية جديدة' : 'New monthly plan'),
+        title: Text(ar ? 'شهر جديد' : 'New month'),
         content: Text(
           ar
               ? 'هيتم إنشاء خطة ${arMonths[month - 1]} $year للمشروع ده.'
@@ -853,7 +854,7 @@ class _BoardScreenState extends State<BoardScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(ar ? 'إنشاء' : 'Create'),
+            child: Text(ar ? 'اعمل الشهر' : 'Create the month'),
           ),
         ],
       ),
@@ -1268,7 +1269,9 @@ class _MonthsPanel extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              Material(
+                              Tooltip(
+                                message: ar ? 'اقفل الشهور' : 'Close months',
+                                child: Material(
                                 color: const Color(0xff2a2b30),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8),
@@ -1295,6 +1298,7 @@ class _MonthsPanel extends StatelessWidget {
                                     ),
                                   ),
                                 ),
+                              ),
                               ),
                             ],
                           ),

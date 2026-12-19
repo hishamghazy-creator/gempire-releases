@@ -414,7 +414,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(fixture.moveCount, 0, reason: 'a drop asks before it moves');
       final dialog = find.byType(SimpleDialog);
-      expect(find.text('نقل إلى مرحلة'), findsOneWidget);
+      expect(find.text('نقل إلى مرحلة: اختار المرحلة'), findsOneWidget);
       await tester.tap(find.descendant(of: dialog, matching: find.text(label)));
       await tester.pumpAndSettle();
       expect(fixture.moveCount, 1);
