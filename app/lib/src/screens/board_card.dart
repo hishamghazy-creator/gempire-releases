@@ -40,11 +40,17 @@ class BoardPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final border = BorderRadius.circular(squared ? 10 : 20);
+    // Measured off the signed-in web board: text pills are 32 tall and fully
+    // round, the arrow keys are 30x36 rounded squares on their own surface.
+    final border = BorderRadius.circular(squared ? 10 : 999);
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 6),
       child: Material(
-        color: active ? BoardPaint.gold : Colors.transparent,
+        color: active
+            ? BoardPaint.gold
+            : squared
+            ? const Color(0xff050506)
+            : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: border,
           side: BorderSide(
@@ -57,7 +63,7 @@ class BoardPill extends StatelessWidget {
           borderRadius: border,
           onTap: onTap,
           child: Container(
-            height: squared ? 31 : 30,
+            height: squared ? 36 : 32,
             width: squared ? 30 : null,
             padding: squared
                 ? null
@@ -66,7 +72,7 @@ class BoardPill extends StatelessWidget {
             child: Text(
               text,
               style: TextStyle(
-                fontSize: highlight ? 16 : 11,
+                fontSize: highlight ? 16 : 12,
                 fontWeight: FontWeight.w700,
                 color: active
                     ? BoardPaint.background

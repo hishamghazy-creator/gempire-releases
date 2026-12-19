@@ -45,6 +45,14 @@ abstract class BoardData extends ChangeNotifier {
   /// after the new position is reflected in the mirror, or throw.
   Future<void> move(int postId, int stageId);
   Future<void> createContent(int stageId, String title);
+
+  /// Whether this gateway can create a monthly plan. The web offers
+  /// "+ إنشاء خطة شهرية" from the months tree; the desktop only draws that
+  /// button when the gateway behind it can actually do it, so the board never
+  /// shows a control that answers with nothing.
+  bool get canCreatePlan => false;
+  Future<void> createPlan(int year, int month) async =>
+      throw UnsupportedError('No monthly plan creation');
 }
 
 class BoardProject {
@@ -54,9 +62,24 @@ class BoardProject {
 }
 
 class BoardMonth {
-  const BoardMonth(this.id, this.label);
+  const BoardMonth(
+    this.id,
+    this.label, {
+    this.year,
+    this.month,
+    this.postCount,
+  });
   final String id;
   final String label;
+
+  /// The plan's calendar period, when the gateway knows it. The months tree
+  /// uses it to place the plan under its year and month; without it the label
+  /// is read instead.
+  final int? year;
+  final int? month;
+
+  /// How many posts the plan holds, when the gateway can say.
+  final int? postCount;
 }
 
 // BoardPublishStep lives in the engine (gempire_sync/nav_rail.dart), not here:

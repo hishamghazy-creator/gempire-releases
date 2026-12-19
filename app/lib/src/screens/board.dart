@@ -31,7 +31,11 @@ class _BoardScreenState extends State<BoardScreen> {
   static const _columnWidth = 344.0;
   static const _gap = 12.0;
   static const _monthWidth = 44.0;
+  static const _monthPanelWidth = 392.0;
   static const _monthGap = 8.0;
+  // The signed-in web reference draws every column at one height and scrolls
+  // the cards inside it, so the board does not grow with the longest column.
+  static const _columnHeight = 336.0;
   final _scroll = ScrollController();
   final _busy = <int>{};
   bool _monthsOpen = false;
@@ -39,7 +43,9 @@ class _BoardScreenState extends State<BoardScreen> {
   AppState get app => widget.app;
   BoardData? get data => widget.data;
   bool get ar => Directionality.of(context) == TextDirection.rtl;
-  String get _boardTitle => ar ? 'خط السير' : 'Pipeline';
+  // The section is the Work Station on the web; the board inside it carries
+  // no heading of its own beyond that name and the project.
+  String get _boardTitle => ar ? Ar.workStation : 'Work Station';
 
   @override
   void dispose() {
@@ -475,9 +481,6 @@ class _BoardScreenState extends State<BoardScreen> {
             stages.firstOrNull?.id);
     final months = data?.months ?? const <BoardMonth>[];
     final project = data?.activeProject;
-    final expandedMonthWidth = _monthsOpen && months.isNotEmpty
-        ? 164.0
-        : _monthWidth;
     final monthLabel = data?.activeMonth?.label;
     final monthText = ar ? 'الشهور' : 'Months';
     final monthStrip = monthLabel == null
@@ -495,15 +498,22 @@ class _BoardScreenState extends State<BoardScreen> {
               _boardTitle,
               style: const TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: BoardPaint.gold,
+                fontWeight: FontWeight.w800,
+                color: BoardPaint.text,
               ),
             ),
             if (project != null)
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: PopupMenuButton<int>(
+                  key: const ValueKey('board-project-picker'),
                   tooltip: ar ? 'اختار المشروع' : 'Choose project',
+                  color: BoardPaint.card,
+                  offset: const Offset(0, 46),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: const BorderSide(color: BoardPaint.cardBorder),
+                  ),
                   onSelected: (id) {
                     data?.selectProject(id);
                     setState(() => _activeStage = null);
@@ -511,7 +521,16 @@ class _BoardScreenState extends State<BoardScreen> {
                   },
                   itemBuilder: (_) => [
                     for (final p in data?.projects ?? const <BoardProject>[])
-                      PopupMenuItem(value: p.id, child: Text(p.name)),
+                      PopupMenuItem(
+                        value: p.id,
+                        child: Text(
+                          p.name,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: BoardPaint.text,
+                          ),
+                        ),
+                      ),
                   ],
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
@@ -521,8 +540,9 @@ class _BoardScreenState extends State<BoardScreen> {
                         Text(
                           project.name,
                           style: const TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 23,
+                            fontWeight: FontWeight.w700,
+                            color: BoardPaint.text,
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -558,11 +578,14 @@ class _BoardScreenState extends State<BoardScreen> {
                       }
                     },
                   ),
+                  // The web keeps this pill gold whether the tree is open or
+                  // closed: it is the month filter, and the stage pill beside
+                  // it marks the column in view.
                   BoardPill(
+                    key: const ValueKey('board-months-pill'),
                     text: '$monthText ${_monthsOpen ? '⌄' : '›'}',
-                    onTap: months.isEmpty
-                        ? null
-                        : () => setState(() => _monthsOpen = !_monthsOpen),
+                    active: true,
+                    onTap: () => setState(() => _monthsOpen = !_monthsOpen),
                   ),
                   for (final (index, stage) in stages.indexed)
                     BoardPill(
@@ -596,9 +619,7 @@ class _BoardScreenState extends State<BoardScreen> {
                     (orphans.isEmpty ? 0 : 1) +
                     (showPublished ? 1 : 0);
                 final boardWidth =
-                    expandedMonthWidth +
-                    _monthGap +
-                    count * (_columnWidth + _gap);
+                    _monthWidth + _monthGap + count * (_columnWidth + _gap);
                 return AnimatedBuilder(
                   animation: _scroll,
                   builder: (context, _) {
@@ -636,8 +657,9 @@ class _BoardScreenState extends State<BoardScreen> {
                       child: Container(
                         height: 12,
                         decoration: BoxDecoration(
+                          color: const Color(0xff050506),
                           border: Border.all(color: BoardPaint.border),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(999),
                         ),
                         child: Stack(
                           children: [
@@ -649,7 +671,7 @@ class _BoardScreenState extends State<BoardScreen> {
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
                                   color: BoardPaint.gold,
-                                  borderRadius: BorderRadius.circular(7),
+                                  borderRadius: BorderRadius.circular(999),
                                 ),
                               ),
                             ),
@@ -674,88 +696,119 @@ class _BoardScreenState extends State<BoardScreen> {
             else
               Expanded(
                 child: LayoutBuilder(
-                  builder: (context, constraints) => Align(
-                    alignment: AlignmentDirectional.topStart,
-                    child: SizedBox(
-                      height: constraints.maxHeight.clamp(
-                        0.0,
-                        ar ? 617.0 : 586.0,
-                      ),
-                      child: ListView(
-                        controller: _scroll,
-                        scrollDirection: Axis.horizontal,
-                        children: [
-                          Container(
-                            width: expandedMonthWidth,
-                            margin: const EdgeInsetsDirectional.only(
-                              end: _monthGap,
-                            ),
-                            decoration: BoxDecoration(
-                              color: BoardPaint.card,
-                              border: Border.all(color: BoardPaint.cardBorder),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: _monthsOpen && months.isNotEmpty
-                                ? ListView(
-                                    children: [
-                                      ListTile(
-                                        title: Text(monthText),
-                                        onTap: () =>
-                                            setState(() => _monthsOpen = false),
-                                      ),
-                                      for (final month in months)
-                                        ListTile(
-                                          dense: true,
-                                          selected:
-                                              month.id == data?.activeMonth?.id,
-                                          title: Text(month.label),
-                                          onTap: () {
-                                            data?.selectMonth(month.id);
-                                            setState(() => _monthsOpen = false);
-                                          },
-                                        ),
-                                    ],
-                                  )
-                                : InkWell(
-                                    onTap: months.isEmpty
-                                        ? null
-                                        : () => setState(
-                                            () => _monthsOpen = true,
-                                          ),
-                                    child: Align(
-                                      alignment: Alignment.topCenter,
-                                      child: Padding(
-                                        padding: const EdgeInsets.only(top: 9),
-                                        child: RotatedBox(
-                                          quarterTurns: ar ? 1 : 3,
-                                          child: Text(
-                                            '$monthStrip  ›',
-                                            style: const TextStyle(
-                                              color: BoardPaint.dim,
-                                              fontWeight: FontWeight.w700,
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
+                  builder: (context, constraints) {
+                    final boardHeight = _columnHeight.clamp(
+                      0.0,
+                      constraints.maxHeight,
+                    );
+                    return Stack(
+                      children: [
+                        Align(
+                          alignment: AlignmentDirectional.topStart,
+                          child: SizedBox(
+                            height: boardHeight,
+                            child: ListView(
+                              controller: _scroll,
+                              scrollDirection: Axis.horizontal,
+                              children: [
+                                SizedBox(
+                                  // The web's strip is 44 wide with a 12 px
+                                  // gutter beside it; neither may eat the other.
+                                  width: _monthWidth + _gap,
+                                  child: Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      end: _gap,
+                                    ),
+                                    child: _MonthsStrip(
+                                      text: monthStrip,
+                                      onTap: () =>
+                                          setState(() => _monthsOpen = true),
                                     ),
                                   ),
+                                ),
+                                for (final stage in stages)
+                                  _column(stage, byStage[stage.id] ?? const []),
+                                if (orphans.isNotEmpty) _column(null, orphans),
+                                if (showPublished)
+                                  _column(null, published, published: true),
+                              ],
+                            ),
                           ),
-                          for (final stage in stages)
-                            _column(stage, byStage[stage.id] ?? const []),
-                          if (orphans.isNotEmpty) _column(null, orphans),
-                          if (showPublished)
-                            _column(null, published, published: true),
-                        ],
-                      ),
-                    ),
-                  ),
+                        ),
+                        // The web's months tree is an overlay on the board, not
+                        // a child of the row: opening it must not reflow or
+                        // narrow a single column.
+                        if (_monthsOpen)
+                          PositionedDirectional(
+                            start: 0,
+                            top: 0,
+                            height: boardHeight,
+                            width: (constraints.maxWidth * 0.92).clamp(
+                              0.0,
+                              420.0,
+                            ),
+                            child: _MonthsPanel(
+                              ar: ar,
+                              months: months,
+                              activeMonthId: data?.activeMonth?.id,
+                              year: _monthPeriod(
+                                data?.activeMonth,
+                                months,
+                              ).year,
+                              postCount: data?.cards.length,
+                              projectName: data?.activeProject?.name,
+                              canCreatePlan: data?.canCreatePlan == true,
+                              onCreatePlan: (year, month) =>
+                                  _createPlan(year, month),
+                              onClose: () =>
+                                  setState(() => _monthsOpen = false),
+                              onSelect: (monthId) {
+                                data?.selectMonth(monthId);
+                                setState(() => _monthsOpen = false);
+                              },
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _createPlan(int year, int month) async {
+    final gateway = data;
+    if (gateway == null || !gateway.canCreatePlan) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ar ? 'خطة شهرية جديدة' : 'New monthly plan'),
+        content: Text(
+          ar
+              ? 'هيتم إنشاء خطة ${arMonths[month - 1]} $year للمشروع ده.'
+              : 'A $year-${month.toString().padLeft(2, '0')} plan will be created for this project.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(ar ? 'إلغاء' : 'Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(ar ? 'إنشاء' : 'Create'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || !identical(data, gateway)) return;
+    try {
+      await gateway.createPlan(year, month);
+    } catch (_) {
+      if (mounted) _tell(_failed);
+    }
   }
 
   Widget _column(
@@ -770,11 +823,13 @@ class _BoardScreenState extends State<BoardScreen> {
       margin: const EdgeInsetsDirectional.only(end: _gap),
       decoration: BoxDecoration(
         color: BoardPaint.column,
-        borderRadius: BorderRadius.circular(19),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: BoardPaint.border),
       ),
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(22, 39, 40, 14),
+        // The web spends its bottom padding on the card list, not above
+        // it: two of its 120-tall cards reach within 9 px of the edge.
+        padding: const EdgeInsetsDirectional.fromSTEB(20, 32, 40, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -823,57 +878,87 @@ class _BoardScreenState extends State<BoardScreen> {
               )
             else
               Expanded(
-                child: ListView.builder(
-                  itemCount: tasks.length,
-                  itemBuilder: (_, index) {
-                    final task = tasks[index];
-                    final canMove = data?.canMove(task.postId) ?? false;
-                    final card = ProductionBoardCard(
-                      key: ValueKey('board-card-${task.postId}'),
-                      task: task,
-                      details: data?.details(task.postId),
-                      projectLabel: data?.activeProject?.name,
-                      ar: ar,
-                      isContent: content,
-                      onOpen: () => _open(task),
-                      onAssign: data?.canAssign(task.postId) == true
-                          ? () => _assign(task)
-                          : null,
-                      onMove: canMove ? () => _move(task) : null,
-                    );
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _dragDestination(task) != null
-                          ? Draggable<BoardPost>(
-                              data: task,
-                              affinity: Axis.horizontal,
-                              maxSimultaneousDrags: 1,
-                              feedback: Material(
-                                type: MaterialType.transparency,
-                                child: Container(
-                                  width: _columnWidth - 62,
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: BoardPaint.card,
-                                    border: Border.all(color: BoardPaint.gold),
-                                    borderRadius: BorderRadius.circular(12),
+                child: Stack(
+                  children: [
+                    ListView.builder(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      itemCount: tasks.length,
+                      itemBuilder: (_, index) {
+                        final task = tasks[index];
+                        final canMove = data?.canMove(task.postId) ?? false;
+                        final card = ProductionBoardCard(
+                          key: ValueKey('board-card-${task.postId}'),
+                          task: task,
+                          details: data?.details(task.postId),
+                          projectLabel: data?.activeProject?.name,
+                          ar: ar,
+                          isContent: content,
+                          onOpen: () => _open(task),
+                          onAssign: data?.canAssign(task.postId) == true
+                              ? () => _assign(task)
+                              : null,
+                          onMove: canMove ? () => _move(task) : null,
+                        );
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _dragDestination(task) != null
+                              ? Draggable<BoardPost>(
+                                  data: task,
+                                  affinity: Axis.horizontal,
+                                  maxSimultaneousDrags: 1,
+                                  feedback: Material(
+                                    type: MaterialType.transparency,
+                                    child: Container(
+                                      width: _columnWidth - 62,
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: BoardPaint.card,
+                                        border: Border.all(
+                                          color: BoardPaint.gold,
+                                        ),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Text(
+                                        task.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
                                   ),
-                                  child: Text(
-                                    task.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                  childWhenDragging: Opacity(
+                                    opacity: .35,
+                                    child: card,
                                   ),
-                                ),
-                              ),
-                              childWhenDragging: Opacity(
-                                opacity: .35,
-                                child: card,
-                              ),
-                              child: card,
-                            )
-                          : card,
-                    );
-                  },
+                                  child: card,
+                                )
+                              : card,
+                        );
+                      },
+                    ),
+                    // A column that holds more cards than it can show ends on
+                    // a scroll edge rather than a card cut through its last
+                    // line: the fade is the column's own colour.
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: 18,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                BoardPaint.column.withValues(alpha: 0),
+                                BoardPaint.column,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
           ],
@@ -916,5 +1001,419 @@ class _Pill extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
     ),
     child: Text(text, style: TextStyle(color: color, fontSize: 11.5)),
+  );
+}
+
+/// The months strip the web shows while the tree is closed: one narrow card
+/// with the current month written up its length.
+class _MonthsStrip extends StatelessWidget {
+  const _MonthsStrip({required this.text, required this.onTap});
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = Directionality.of(context) == TextDirection.rtl;
+    return Material(
+      color: BoardPaint.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: BoardPaint.cardBorder),
+      ),
+      child: InkWell(
+        key: const ValueKey('board-months-strip'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: RotatedBox(
+              quarterTurns: ar ? 1 : 3,
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: BoardPaint.dim,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Year → twelve months → the month's plan, laid out as the web lays it out.
+/// Months that have no plan stay visible and grey; a month with a plan is
+/// selectable and the active one is filled with the board's gold.
+class _MonthsPanel extends StatelessWidget {
+  const _MonthsPanel({
+    required this.ar,
+    required this.months,
+    required this.activeMonthId,
+    required this.year,
+    required this.postCount,
+    required this.projectName,
+    required this.canCreatePlan,
+    required this.onCreatePlan,
+    required this.onClose,
+    required this.onSelect,
+  });
+  final bool ar;
+  final List<BoardMonth> months;
+  final String? activeMonthId;
+  final int year;
+  final int? postCount;
+  final String? projectName;
+  final bool canCreatePlan;
+  final void Function(int year, int month) onCreatePlan;
+  final VoidCallback onClose;
+  final void Function(String monthId) onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = months.where((m) => m.id == activeMonthId).firstOrNull;
+    final years = <int>{
+      for (final month in months) _monthPeriod(month, months).year,
+    }.toList()..sort((a, b) => b.compareTo(a));
+    if (years.isEmpty) years.add(year);
+    return Container(
+      decoration: BoxDecoration(
+        color: BoardPaint.column,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: BoardPaint.border),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(17),
+        child: Stack(
+          children: [
+            SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(0, 16, 0, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 18,
+                      end: 18,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  active?.label ?? (ar ? 'الشهور' : 'Months'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                    color: BoardPaint.text,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Material(
+                                color: const Color(0xff2a2b30),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  side: const BorderSide(
+                                    color: BoardPaint.border,
+                                  ),
+                                ),
+                                child: InkWell(
+                                  key: const ValueKey('board-months-close'),
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: onClose,
+                                  child: SizedBox(
+                                    width: 26,
+                                    height: 26,
+                                    child: Center(
+                                      child: Text(
+                                        ar ? '‹' : '›',
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: BoardPaint.text,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        if (canCreatePlan)
+                          Material(
+                            color: BoardPaint.gold,
+                            borderRadius: BorderRadius.circular(10),
+                            child: InkWell(
+                              key: const ValueKey('board-create-plan'),
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () => onCreatePlan(
+                                years.isEmpty ? year : years.first,
+                                _nextMonthToPlan(
+                                  years.isEmpty ? year : years.first,
+                                ),
+                              ),
+                              child: Container(
+                                height: 32,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  ar
+                                      ? '+ إنشاء خطة شهرية'
+                                      : '+ New monthly plan',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xff14110a),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 11),
+                  if (months.isNotEmpty)
+                    for (final shownYear in years) ...[
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: 18,
+                          end: 18,
+                          bottom: 4,
+                        ),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            '$shownYear',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: BoardPaint.gold,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        child: Wrap(
+                          spacing: 5,
+                          runSpacing: 6,
+                          children: [
+                            for (var index = 1; index <= 12; index++)
+                              _monthCell(context, shownYear, index),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                  if (active != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      child: Container(
+                        key: const ValueKey('board-plan-card'),
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: BoardPaint.gold),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${ar ? 'خطة' : 'Plan'} ${active.label}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: BoardPaint.gold,
+                                    ),
+                                  ),
+                                ),
+                                if (postCount != null)
+                                  Text(
+                                    '$postCount ${ar ? 'بوست' : 'posts'}',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: BoardPaint.dim,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            if (projectName != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  projectName!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: BoardPaint.text,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            // A tree taller than the panel ends on a scroll edge rather than a
+            // year row chopped by the border.
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 22,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        BoardPaint.column.withValues(alpha: 0),
+                        BoardPaint.column,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  int _nextMonthToPlan(int shownYear) {
+    final planned = <int>{
+      for (final month in months)
+        if (_monthPeriod(month, months).year == shownYear)
+          _monthPeriod(month, months).month,
+    };
+    final now = DateTime.now();
+    if (shownYear == now.year && !planned.contains(now.month)) return now.month;
+    for (var index = 1; index <= 12; index++) {
+      if (!planned.contains(index)) return index;
+    }
+    return 12;
+  }
+
+  Widget _monthCell(BuildContext context, int shownYear, int index) {
+    final match = months.where((month) {
+      final period = _monthPeriod(month, months);
+      return period.year == shownYear && period.month == index;
+    }).firstOrNull;
+    final isActive = match != null && match.id == activeMonthId;
+    final count = isActive ? postCount : match?.postCount;
+    final stacked = isActive && count != null;
+    return SizedBox(
+      width: 124,
+      height: stacked ? 44 : 34,
+      child: Material(
+        color: isActive ? BoardPaint.gold : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(
+            color: isActive ? BoardPaint.gold : BoardPaint.cardBorder,
+          ),
+        ),
+        child: InkWell(
+          key: ValueKey('board-month-$shownYear-$index'),
+          borderRadius: BorderRadius.circular(10),
+          onTap: match == null ? null : () => onSelect(match.id),
+          child: Center(
+            child: stacked
+                ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        arMonths[index - 1],
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xff14110a),
+                        ),
+                      ),
+                      Text(
+                        '$count ${ar ? 'بوست' : 'posts'}',
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xff14110a),
+                        ),
+                      ),
+                    ],
+                  )
+                : Text(
+                    arMonths[index - 1],
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: match == null ? BoardPaint.dim : BoardPaint.text,
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+const arMonths = [
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
+];
+
+/// A plan's year and month. The gateway supplies them when it knows them; a
+/// label such as "ديسمبر 2026" is enough for the tree, and a month without
+/// either falls back to the month the board is showing.
+({int year, int month}) _monthPeriod(BoardMonth? month, List<BoardMonth> all) {
+  final fallback = DateTime.now();
+  if (month == null) return (year: fallback.year, month: fallback.month);
+  if (month.year != null && month.month != null) {
+    return (year: month.year!, month: month.month!);
+  }
+  final digits = RegExp(r'(\d{4})').firstMatch(month.label);
+  var resolvedMonth = fallback.month;
+  for (var index = 0; index < arMonths.length; index++) {
+    if (month.label.contains(arMonths[index])) resolvedMonth = index + 1;
+  }
+  return (
+    year: digits == null ? fallback.year : int.parse(digits.group(1)!),
+    month: resolvedMonth,
   );
 }
