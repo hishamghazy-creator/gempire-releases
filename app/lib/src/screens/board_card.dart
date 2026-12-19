@@ -5,6 +5,7 @@ import '../board_posts.dart';
 import '../strings.dart';
 import 'board_data.dart';
 import 'board_pipeline.dart';
+import 'post_files.dart';
 
 /// Board surface treatments sampled from the signed-in web reference. Kept
 /// inside the board until the design owner lands the matching shared tokens.
@@ -94,6 +95,8 @@ class ProductionBoardCard extends StatefulWidget {
     required this.ar,
     required this.isContent,
     this.stages = const [],
+    this.files = const [],
+    this.fileAccess,
     this.onOpen,
     this.onAssign,
     this.onMove,
@@ -107,6 +110,12 @@ class ProductionBoardCard extends StatefulWidget {
   /// The post's own stage rows, in stage order: the subtask list under the
   /// card. Empty is drawn as nothing at all.
   final List<BoardPostStage> stages;
+
+  /// The files on this card, as the live board reported them, and the account
+  /// that may read them. Empty draws nothing: a card with no files says so by
+  /// staying short, the way the phone app does.
+  final List<PostFile> files;
+  final PostFileAccess? fileAccess;
   final VoidCallback? onOpen;
   final VoidCallback? onAssign;
   final VoidCallback? onMove;
@@ -340,6 +349,16 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                 ar: widget.ar,
                 postId: task.postId,
               ),
+              if (widget.files.isNotEmpty && widget.fileAccess != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: PostFilesStrip(
+                    files: widget.files,
+                    access: widget.fileAccess!,
+                    ar: widget.ar,
+                    title: widget.ar ? 'ملفات الشغل' : 'Work files',
+                  ),
+                ),
               if (widget.onAssign != null || widget.onMove != null)
                 Wrap(
                   spacing: 4,

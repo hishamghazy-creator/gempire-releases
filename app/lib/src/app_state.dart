@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:gempire_sync/gempire_sync.dart';
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import 'data_location.dart';
@@ -52,6 +53,12 @@ class AppState extends ChangeNotifier {
   final PageTransportFactory _makePageTransport;
 
   String server;
+
+  /// The session the page transport carries, kept here as well so a file tile
+  /// reads a stored file with exactly the identity that listed it. Null before
+  /// sign-in: nothing is fetched, and a tile says nothing rather than guessing.
+  String? _sessionToken;
+  String? get sessionToken => _sessionToken;
   Map<String, dynamic>? account;
   LocalStore? _store;
   SyncEngine? _engine;
@@ -269,6 +276,7 @@ class AppState extends ChangeNotifier {
     final store = await _openStore(userId, key);
     _store = store;
     final token = await secure.token;
+    _sessionToken = token;
     _engine = SyncEngine(store: store, transport: _makeTransport(server, token));
     locked = false;
     if (token != null) {
@@ -302,6 +310,35 @@ class AppState extends ChangeNotifier {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(syncNow()));
     _armIdleLock();
+  }
+
+  /// Where one stored file is read from, and with which session. One place, so
+  /// a tile, the gallery and a download cannot disagree about either.
+  String fileUrl(String fileId) {
+    final base = server.endsWith('/') ? server.substring(0, server.length - 1) : server;
+    return '$base/files/$fileId/download';
+  }
+
+  Map<String, String> get fileHeaders =>
+      {if (_sessionToken != null) 'cookie': 'internal_session=$_sessionToken'};
+
+  /// Copies a stored file into this PC's temporary folder and returns the path,
+  /// or null when the server did not hand it over. Used to open a file with
+  /// whatever program the person's machine has for it.
+  Future<String?> downloadFile(String fileId, String filename) async {
+    try {
+      final response = await http
+          .get(Uri.parse(fileUrl(fileId)), headers: fileHeaders)
+          .timeout(const Duration(minutes: 10));
+      if (response.statusCode != 200) return null;
+      final dir = await getTemporaryDirectory();
+      final safe = filename.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      final out = File('${dir.path}/${fileId}_$safe');
+      await out.writeAsBytes(response.bodyBytes, flush: true);
+      return out.path;
+    } catch (_) {
+      return null;
+    }
   }
 
   void _armIdleLock() {

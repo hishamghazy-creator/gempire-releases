@@ -11,6 +11,7 @@ import '../widgets/leave_request.dart';
 import 'board_card.dart';
 import 'board_pipeline.dart';
 import 'board_role_gate.dart';
+import 'post_files.dart';
 import 'board_data.dart';
 
 class BoardScreen extends StatefulWidget {
@@ -1111,6 +1112,12 @@ class _BoardScreenState extends State<BoardScreen> {
                       ar: ar,
                       isContent: content,
                       stages: data?.stagesOf(task.postId) ?? const [],
+                      files: task.live?.files ?? const [],
+                      fileAccess: PostFileAccess(
+                        url: app.fileUrl,
+                        headers: app.fileHeaders,
+                        save: app.downloadFile,
+                      ),
                       onOpen: () => _open(task),
                       onAssign: role.canAssign &&
                               data?.canAssign(task.postId) == true
