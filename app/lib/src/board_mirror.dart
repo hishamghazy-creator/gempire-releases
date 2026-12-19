@@ -54,6 +54,7 @@ class MirrorBoardData extends BoardData {
   List<BoardStage> _stages = const [];
   List<BoardPost> _cards = const [];
   final Map<int, BoardCardDetails> _details = {};
+  final Map<int, List<BoardPostStage>> _postStages = {};
 
   bool get _sameAccount =>
       !_disposed &&
@@ -83,6 +84,10 @@ class MirrorBoardData extends BoardData {
   @override
   BoardCardDetails? details(int postId) =>
       _sameAccount ? _details[postId] : null;
+
+  @override
+  List<BoardPostStage> stagesOf(int postId) =>
+      _sameAccount ? (_postStages[postId] ?? const []) : const [];
 
   void setArabic(bool value) {
     if (!_sameAccount || value == _arabic) return;
@@ -227,6 +232,7 @@ class MirrorBoardData extends BoardData {
     _stages = const [];
     _cards = const [];
     _details.clear();
+    _postStages.clear();
   }
 
   @override
@@ -271,6 +277,7 @@ class MirrorBoardData extends BoardData {
       _stages = const [];
       _cards = const [];
       _details.clear();
+      _postStages.clear();
       return;
     }
 
@@ -358,6 +365,37 @@ class MirrorBoardData extends BoardData {
       if (templateId == null || templateCounts[templateId] != 1) continue;
       instances.putIfAbsent(templateId, () => {}).add(instance);
     }
+    // The card's own stage rows, for the subtask list under the card. Kept
+    // separate from `instances`, which only maps a column to the one instance
+    // the card stands on: a post that skipped a stage has no row for it, and a
+    // finished row above the card's column still belongs on the card.
+    _postStages.clear();
+    final cancelled = {'Cancelled'};
+    for (final stage in stageRows) {
+      final postId = _id(stage['workflow_instance_id']);
+      final instance = _id(stage['stage_instance_id']);
+      if (postId == null || instance == null) continue;
+      final status = stage['status'];
+      final stageStatus = stage['stage_status'];
+      if (cancelled.contains(status) || cancelled.contains(stageStatus)) {
+        continue;
+      }
+      final name = '${stage['stage_name'] ?? ''}'.trim();
+      if (name.isEmpty) continue;
+      _postStages.putIfAbsent(postId, () => []).add(
+        BoardPostStage(
+          stageInstanceId: instance,
+          number: _id(stage['stage_number']) ?? 0,
+          name: name,
+          status: status is String ? status : null,
+          stageStatus: stageStatus is String ? stageStatus : null,
+        ),
+      );
+    }
+    for (final rows in _postStages.values) {
+      rows.sort((a, b) => a.number.compareTo(b.number));
+    }
+
     final publishSteps = live == null
         ? _app.publishSteps
         : publishStepsFromRoles(template);
