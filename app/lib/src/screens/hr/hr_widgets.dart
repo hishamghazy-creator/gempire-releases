@@ -18,12 +18,17 @@ import '../../design/desktop_tokens.dart';
 class HrPanel extends StatelessWidget {
   const HrPanel({
     super.key,
+    this.eyebrow,
     this.title,
     this.trailing,
     this.padding = const EdgeInsets.all(DesktopTokens.space24),
     this.child,
   });
 
+  /// The small gold word over the title. The web puts one on every panel that
+  /// belongs to a section (لوحة التحكم, الطلبات, الرواتب); a panel without one
+  /// simply starts at its title.
+  final String? eyebrow;
   final String? title;
   final Widget? trailing;
   final EdgeInsets padding;
@@ -47,6 +52,18 @@ class HrPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (eyebrow != null) ...[
+            Text(
+              eyebrow!,
+              style: const TextStyle(
+                color: DesktopTokens.accent,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: .3,
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
           if (title != null) ...[
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -560,6 +577,172 @@ class _SpanArrow extends CustomPainter {
   @override
   bool shouldRepaint(covariant _SpanArrow old) =>
       old.color != color || old.rtl != rtl;
+}
+
+/// A labelled picker, drawn like [FinanceField]'s text box so a form of mixed
+/// controls still reads as one grid. An empty value is the web's «غير مُسند».
+class HrSelect extends StatelessWidget {
+  const HrSelect({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.hint,
+    this.enabled = true,
+    this.keyValue,
+  });
+
+  final String label;
+  final String? value;
+
+  /// The option's stored value and the word it is shown with. They are the
+  /// same for a department (its id is the value, its name the word); a job
+  /// title keeps its name as its value, exactly as the web's own form does.
+  final List<({String value, String label})> options;
+  final ValueChanged<String?>? onChanged;
+  final String? hint;
+  final bool enabled;
+  final String? keyValue;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final outline = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: DesktopTokens.hairline),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            color: DesktopTokens.secondary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Semantics(
+          label: label,
+          child: SizedBox(
+            height: 49,
+            child: DropdownButtonFormField<String>(
+              key: keyValue == null ? null : ValueKey(keyValue),
+              initialValue: value,
+              isExpanded: true,
+              dropdownColor: DesktopTokens.overlay,
+              style: const TextStyle(
+                color: DesktopTokens.ink,
+                fontSize: 14,
+                fontFamily: 'Cairo',
+                fontFamilyFallback: ['Cairo'],
+              ),
+              iconEnabledColor: DesktopTokens.meta,
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: colors.surface,
+                hintText: hint,
+                hintStyle: const TextStyle(
+                  color: DesktopTokens.meta,
+                  fontSize: 14,
+                  fontFamily: 'Cairo',
+                  fontFamilyFallback: ['Cairo'],
+                ),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                border: outline,
+                enabledBorder: outline,
+                focusedBorder: outline.copyWith(
+                  borderSide: BorderSide(color: colors.primary),
+                ),
+              ),
+              items: [
+                for (final option in options)
+                  DropdownMenuItem(
+                    value: option.value,
+                    child: Text(
+                      option.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontFamilyFallback: ['Cairo'],
+                      ),
+                    ),
+                  ),
+              ],
+              onChanged: enabled ? onChanged : null,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A labelled check box: «تأمين اجتماعي — مُسجَّل» on the employee form.
+class HrCheck extends StatelessWidget {
+  const HrCheck({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.checkLabel,
+  });
+
+  final String label;
+  final String? checkLabel;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        label,
+        style: const TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w700,
+          color: DesktopTokens.secondary,
+        ),
+      ),
+      const SizedBox(height: 6),
+      InkWell(
+        onTap: () => onChanged(!value),
+        borderRadius: BorderRadius.circular(DesktopTokens.radiusSmall),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              SizedBox(
+                height: 24,
+                width: 24,
+                child: Checkbox(
+                  value: value,
+                  onChanged: (next) => onChanged(next ?? false),
+                  side: const BorderSide(color: DesktopTokens.controlEdge),
+                  activeColor: DesktopTokens.accent,
+                  checkColor: DesktopTokens.onAccent,
+                ),
+              ),
+              if (checkLabel != null) ...[
+                const SizedBox(width: DesktopTokens.space8),
+                Text(
+                  checkLabel!,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: DesktopTokens.ink,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 // ---------------------------------------------------------------- formatting

@@ -9,7 +9,10 @@ import '../../page_api.dart';
 import '../finance/finance_dropdown.dart';
 import '../finance/finance_reader.dart';
 import '../finance/finance_widgets.dart';
+import 'client_activity.dart';
+import 'client_attention.dart';
 import 'client_data.dart';
+import 'client_service_lines.dart';
 import 'client_strings.dart';
 import 'client_widgets.dart';
 
@@ -24,11 +27,10 @@ import 'client_widgets.dart';
 /// `PATCH /internal/clients/{id}/contacts/{contactId}`, and the four lifecycle
 /// POSTs.
 ///
-/// The web's services-and-projects section, its attention list and its activity
-/// feed are not here. They are not the client's own fields - they are projects
-/// and history, and they are another worker's area tonight. The last panel on
-/// this page says so on the screen instead of leaving a blank that reads as a
-/// client with no work.
+/// Under those, the three cards the web draws next: the client's service lines
+/// with the projects under each one, what needs attention, and the audit trail
+/// that is the activity feed. They are read from the endpoints the web itself
+/// calls on this page, and every control on them writes to the server.
 class ClientPage extends StatefulWidget {
   const ClientPage({
     super.key,
@@ -54,6 +56,17 @@ class _ClientPageState extends State<ClientPage> {
   List<ClientContact> _contacts = const [];
   List<ClassificationTier> _tiers = const [];
   bool _contactsLoading = true;
+
+  /// The three cards under the profile: the client's service lines, its
+  /// projects (which the attention card counts and the service cards group),
+  /// and its audit trail. They load together because they are read from the
+  /// same page and a half-drawn row of cards reads as missing data.
+  List<ClientService> _services = const [];
+  List<ServiceLineOption> _catalog = const [];
+  List<ClientProject> _projects = const [];
+  List<ClientAuditEvent> _events = const [];
+  bool _workLoading = true;
+  bool _serviceBusy = false;
 
   bool _editing = false;
   bool _saving = false;
@@ -94,6 +107,10 @@ class _ClientPageState extends State<ClientPage> {
     _reader.clear();
     _contacts = const [];
     _contactsLoading = true;
+    _services = const [];
+    _projects = const [];
+    _events = const [];
+    _workLoading = true;
     _editing = false;
     _message = null;
     _load();
@@ -148,6 +165,123 @@ class _ClientPageState extends State<ClientPage> {
       }
       _contactsLoading = false;
     });
+    await _loadWork(id);
+  }
+
+  /// The three cards the web draws under the profile.
+  ///
+  /// Every read here is the one the web makes on this page: the client's
+  /// services (`/internal/services?client_id=`), the catalogue the add form
+  /// offers (`/service-lines`), every project the account may see
+  /// (`/internal/projects`, filtered to this client the way the web filters
+  /// it), then the workflows under those projects and their audit trail -
+  /// which is the activity feed. The attention card is computed from the same
+  /// project rows rather than fetched, because the web has no endpoint for it.
+  Future<void> _loadWork(int id) async {
+    setState(() => _workLoading = true);
+    final api = widget.api;
+    final revision = _revision;
+    final services = await api.get(
+      '/internal/services',
+      query: {'client_id': '$id'},
+    );
+    final catalog = await api.get('/service-lines');
+    final projects = await api.get(
+      '/internal/projects',
+      query: const {'page': '1', 'page_size': '100'},
+    );
+    if (!mounted || revision != _revision || !identical(widget.api, api)) {
+      return;
+    }
+    final mine = projects.kind == ApiResultKind.ok
+        ? ClientProject.listFromJson(projects.json, id)
+        : const <ClientProject>[];
+    var events = const <ClientAuditEvent>[];
+    if (mine.isNotEmpty) {
+      final ids = mine.map((p) => '${p.id}').join(',');
+      final workflows = await api.get(
+        '/projects/workflows/by-ids',
+        query: {'project_ids': ids},
+      );
+      final instances = <String>[];
+      if (workflows.kind == ApiResultKind.ok && workflows.json is List) {
+        for (final row in workflows.json! as List) {
+          if (row is Map && row['workflow_instance_id'] != null) {
+            instances.add('${row['workflow_instance_id']}');
+          }
+        }
+      }
+      if (instances.isNotEmpty) {
+        final trail = await api.get(
+          '/audit-events',
+          query: {
+            'related_workflow_instance_ids': instances.join(','),
+            'sort': 'occurred_at',
+            'direction': 'desc',
+          },
+        );
+        if (trail.kind == ApiResultKind.ok) {
+          events = ClientAuditEvent.listFromJson(trail.json);
+        }
+      }
+    }
+    if (!mounted || revision != _revision) return;
+    setState(() {
+      _services = services.kind == ApiResultKind.ok
+          ? ClientService.listFromJson(services.json, id)
+          : const [];
+      _catalog = catalog.kind == ApiResultKind.ok
+          ? ServiceLineOption.listFromJson(catalog.json)
+          : const [];
+      _projects = mine;
+      _events = events;
+      _workLoading = false;
+    });
+  }
+
+  /// Adding a service line to this client: the web's own body, which carries
+  /// nothing but the name - the client is in the path.
+  Future<String?> _addService(String serviceLineName) async {
+    if (_serviceBusy) return null;
+    setState(() => _serviceBusy = true);
+    final result = await widget.api.post(
+      '/internal/services/${widget.clientId}',
+      body: {'service_line_name': serviceLineName},
+    );
+    if (!mounted) return null;
+    setState(() => _serviceBusy = false);
+    if (result.kind != ApiResultKind.ok) return _errorText(result);
+    await _loadWork(widget.clientId);
+    return null;
+  }
+
+  /// Renaming a service line this client already has. The same one-field body
+  /// against the row's own id, which is what the web's «تعديل» sends.
+  Future<String?> _renameService(ClientService service, String name) async {
+    if (_serviceBusy) return null;
+    setState(() => _serviceBusy = true);
+    final result = await widget.api.patch(
+      '/internal/services/${service.id}',
+      body: {'service_line_name': name},
+    );
+    if (!mounted) return null;
+    setState(() => _serviceBusy = false);
+    if (result.kind != ApiResultKind.ok) return _errorText(result);
+    await _loadWork(widget.clientId);
+    return null;
+  }
+
+  /// Removing a service line from this client. A delete is never queued: when
+  /// there is no line the call is refused and the card says nothing was sent.
+  Future<String?> _deleteService(ClientService service) async {
+    if (_serviceBusy) return null;
+    setState(() => _serviceBusy = true);
+    final result = await widget.api.delete('/internal/services/${service.id}');
+    if (!mounted) return null;
+    setState(() => _serviceBusy = false);
+    if (result.kind != ApiResultKind.ok) return _errorText(result);
+    await _loadWork(widget.clientId);
+    return null;
   }
 
   void _startEditing(ErpClient client) {
@@ -292,7 +426,9 @@ class _ClientPageState extends State<ClientPage> {
       final client = _reader.value?.$2;
       if (client == null) {
         final loading = _reader.status == FinanceReadStatus.loading;
-        return Padding(
+        return Material(
+          color: DesktopTokens.canvas,
+          child: Padding(
           padding: const EdgeInsets.all(38),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -318,9 +454,15 @@ class _ClientPageState extends State<ClientPage> {
                 ),
             ],
           ),
+        ),
         );
       }
-      return SingleChildScrollView(
+      // The page owns its surface. Without this the shell's default surface
+      // shows through and the header band - eyebrow, name, chips, the facts
+      // strip - is drawn near-white on white, which is unreadable.
+      return Material(
+        color: DesktopTokens.canvas,
+        child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(38, 40, 38, 56),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -340,9 +482,34 @@ class _ClientPageState extends State<ClientPage> {
             const SizedBox(height: DesktopTokens.space24),
             _lifecyclePanel(client),
             const SizedBox(height: DesktopTokens.space24),
-            _gapsPanel(),
+            ClientServiceLinesCard(
+              services: _services,
+              catalog: _catalog,
+              projects: _projects,
+              loading: _workLoading,
+              arabic: _arabic,
+              onAdd: _addService,
+              onRename: _renameService,
+              onDelete: _deleteService,
+            ),
+            const SizedBox(height: DesktopTokens.space24),
+            ClientAttentionCard(
+              items: [
+                for (final project in _projects)
+                  if (project.needsAttention) project,
+              ],
+              loading: _workLoading,
+              arabic: _arabic,
+            ),
+            const SizedBox(height: DesktopTokens.space24),
+            ClientActivityCard(
+              events: _events,
+              loading: _workLoading,
+              arabic: _arabic,
+            ),
           ],
         ),
+      ),
       );
     },
   );
@@ -710,19 +877,6 @@ class _ClientPageState extends State<ClientPage> {
           ),
         ],
       ],
-    ),
-  );
-
-  Widget _gapsPanel() => FinancePanel(
-    eyebrow: _s('الحدود', 'Scope'),
-    title: _t(Cl.gapsTitle),
-    child: Text(
-      _t(Cl.gapsBody),
-      style: const TextStyle(
-        fontSize: 13,
-        height: 1.7,
-        color: DesktopTokens.meta,
-      ),
     ),
   );
 

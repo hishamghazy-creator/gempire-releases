@@ -382,3 +382,141 @@ class EmployeeCard {
     );
   }
 }
+
+/// One row of `GET /job-titles`: the company's own list of job titles, which is
+/// what the web's employee form offers in its «المسمى الوظيفي» picker.
+class JobTitleRow {
+  const JobTitleRow({required this.id, required this.name});
+
+  final int id;
+  final String name;
+
+  static List<JobTitleRow> listFromJson(Object? json) {
+    final raw = json is Map ? json['items'] : json;
+    if (raw is! List) return const [];
+    return [
+      for (final row in raw)
+        if (row is Map<String, dynamic>)
+          JobTitleRow(
+            id: _int(row['job_title_id']),
+            name: _str(row['title_name']),
+          ),
+    ];
+  }
+}
+
+/// One row of `GET /hr/late-permissions?user_id=`: a lateness permission the
+/// person asked for (or was granted on their behalf).
+class LatePermissionRow {
+  const LatePermissionRow({
+    required this.id,
+    required this.day,
+    required this.minutes,
+    required this.note,
+    required this.status,
+  });
+
+  final int id;
+  final String day;
+  final int minutes;
+  final String? note;
+  final String status;
+
+  static List<LatePermissionRow> listFromJson(Object? json) {
+    final raw = json is Map ? json['items'] : json;
+    if (raw is! List) return const [];
+    return [
+      for (final row in raw)
+        if (row is Map<String, dynamic>)
+          LatePermissionRow(
+            id: _int(row['permission_id'] ?? row['late_permission_id']),
+            day: _str(row['day']),
+            minutes: _int(row['minutes_allowed'] ?? row['minutes']),
+            note: _str(row['note'] ?? row['reason']).isEmpty
+                ? null
+                : _str(row['note'] ?? row['reason']),
+            status: _str(row['status']),
+          ),
+    ];
+  }
+}
+
+/// One row of `GET /hr/payslips/mine`: a payslip the payroll run produced for
+/// this person. The month and the net are the two facts the card shows; every
+/// other field stays where the finance screens read it.
+class PayslipRow {
+  const PayslipRow({
+    required this.id,
+    required this.period,
+    required this.net,
+    required this.status,
+  });
+
+  final int id;
+  final String period;
+  final String net;
+  final String status;
+
+  static List<PayslipRow> listFromJson(Object? json) {
+    final raw = json is Map ? json['items'] : json;
+    if (raw is! List) return const [];
+    return [
+      for (final row in raw)
+        if (row is Map<String, dynamic>)
+          PayslipRow(
+            id: _int(row['payslip_id'] ?? row['id']),
+            period: _period(row),
+            net: _str(row['net'] ?? row['net_total'] ?? row['net_amount']),
+            status: _str(row['status']),
+          ),
+    ];
+  }
+
+  /// 2026-12, or the month's own name when the server sends one. A row without
+  /// either says so instead of showing an empty cell.
+  static String _period(Map<String, dynamic> row) {
+    final year = _intOrNull(row['period_year'] ?? row['year']);
+    final month = _intOrNull(row['period_month'] ?? row['month']);
+    if (year != null && month != null) {
+      return '$year-${month.toString().padLeft(2, '0')}';
+    }
+    final label = _str(row['period'] ?? row['period_label']);
+    return label.isEmpty ? '—' : label;
+  }
+}
+
+/// One row of `GET /hr/penalties?user_id=`: a penalty recorded against the
+/// person, with the memo the law requires next to it.
+class PenaltyRow {
+  const PenaltyRow({
+    required this.id,
+    required this.day,
+    required this.kind,
+    required this.days,
+    required this.memo,
+  });
+
+  final int id;
+  final String day;
+  final String kind;
+  final String days;
+  final String? memo;
+
+  static List<PenaltyRow> listFromJson(Object? json) {
+    final raw = json is Map ? json['items'] : json;
+    if (raw is! List) return const [];
+    return [
+      for (final row in raw)
+        if (row is Map<String, dynamic>)
+          PenaltyRow(
+            id: _int(row['penalty_id']),
+            day: _str(row['day'] ?? row['worked_day']),
+            kind: _str(row['kind']),
+            days: _str(row['days_deducted']),
+            memo: _str(row['memo'] ?? row['reason']).isEmpty
+                ? null
+                : _str(row['memo'] ?? row['reason']),
+          ),
+    ];
+  }
+}

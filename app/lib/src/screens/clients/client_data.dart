@@ -164,3 +164,184 @@ String? _string(Object? value) => switch (value) {
   null => null,
   _ => value.toString(),
 };
+
+// ---------------------------------------------------------------- service lines
+
+/// One row of `GET /internal/services?client_id=`: a service line attached to
+/// this client. The web reads the same endpoint and the same three fields.
+class ClientService {
+  const ClientService({
+    required this.id,
+    required this.clientId,
+    required this.name,
+  });
+
+  final int id;
+  final int clientId;
+
+  /// `service_line_name`, in the catalogue's own capitals ("SOCIAL MEDIA").
+  /// It is drawn as the server sent it; the web does not re-case it either.
+  final String name;
+
+  static List<ClientService> listFromJson(Object? json, int clientId) {
+    final raw = json is Map ? json['items'] : json;
+    if (raw is! List) return const [];
+    return [
+      for (final row in raw)
+        if (row is Map<String, dynamic>)
+          if ((_int(row['client_id']) ?? clientId) == clientId)
+            ClientService(
+              id: _int(row['service_id']) ?? 0,
+              clientId: clientId,
+              name: _string(row['service_line_name']) ?? '',
+            ),
+    ];
+  }
+}
+
+/// One row of `GET /service-lines`: the company's catalogue of service lines,
+/// which is what the web's «إضافة خدمة» picker offers.
+class ServiceLineOption {
+  const ServiceLineOption({required this.id, required this.name});
+
+  final int id;
+  final String name;
+
+  static List<ServiceLineOption> listFromJson(Object? json) {
+    final raw = json is Map ? json['items'] : json;
+    if (raw is! List) return const [];
+    return [
+      for (final row in raw)
+        if (row is Map<String, dynamic>)
+          if ((_string(row['status']) ?? 'active') == 'active')
+            ServiceLineOption(
+              id: _int(row['service_line_id']) ?? 0,
+              name: _string(row['name']) ?? '',
+            ),
+    ];
+  }
+}
+
+/// One row of `GET /internal/projects`, cut down to what this page draws: the
+/// name under its service line and the status the web prints as a pill.
+class ClientProject {
+  const ClientProject({
+    required this.id,
+    required this.serviceId,
+    required this.name,
+    required this.status,
+    required this.isArchived,
+  });
+
+  final int id;
+  final int? serviceId;
+  final String name;
+
+  /// `status`: Active / On Hold / Delayed / Completed / Draft. Free text on the
+  /// backend, so it is carried as it arrives.
+  final String status;
+  final bool isArchived;
+
+  /// The two states the web treats as needing someone's attention. A project
+  /// the account manager put On Hold, or one the work has run past, is the
+  /// «المعرّضة للخطر» half of the attention card.
+  bool get needsAttention =>
+      !isArchived && (status == 'On Hold' || status == 'Delayed');
+
+  static List<ClientProject> listFromJson(Object? json, int clientId) {
+    final raw = json is Map ? json['items'] : json;
+    if (raw is! List) return const [];
+    return [
+      for (final row in raw)
+        if (row is Map<String, dynamic>)
+          if ((_int(row['client_id']) ?? -1) == clientId)
+            ClientProject(
+              id: _int(row['project_id']) ?? 0,
+              serviceId: _int(row['service_id']),
+              name: _string(row['name']) ?? '',
+              status: _string(row['status']) ?? '',
+              isArchived: row['is_archived'] == true,
+            ),
+    ];
+  }
+}
+
+// ------------------------------------------------------------------- activity
+
+/// One row of `GET /audit-events?related_workflow_instance_ids=`.
+///
+/// The client's feed is the audit trail of the workflows under its projects -
+/// the web asks for exactly these ids and draws `occurred_at`, `action` and the
+/// actor. Nothing is summarised here: the action code is translated by
+/// [auditActionLabel] and the actor by [auditActorLabel], both in one place.
+class ClientAuditEvent {
+  const ClientAuditEvent({
+    required this.id,
+    required this.occurredAt,
+    required this.action,
+    required this.actorType,
+    required this.actorUserId,
+    required this.reason,
+  });
+
+  final int id;
+  final String occurredAt;
+  final String action;
+  final String actorType;
+  final int? actorUserId;
+  final String? reason;
+
+  static List<ClientAuditEvent> listFromJson(Object? json) {
+    final raw = json is Map ? json['items'] : json;
+    if (raw is! List) return const [];
+    return [
+      for (final row in raw)
+        if (row is Map<String, dynamic>)
+          ClientAuditEvent(
+            id: _int(row['audit_event_id']) ?? 0,
+            occurredAt: _string(row['occurred_at']) ?? '',
+            action: _string(row['action']) ?? '',
+            actorType: _string(row['actor_type']) ?? '',
+            actorUserId: _int(row['actor_user_id']),
+            reason: _string(row['reason']),
+          ),
+    ];
+  }
+}
+
+/// A project's status in the words the web uses for it. The server sends the
+/// English code; the Arabic screen prints the word the web prints.
+String clientProjectStatusLabel(String status, bool arabic) {
+  if (!arabic) return status;
+  return switch (status) {
+    'Active' => 'نشط',
+    'On Hold' => 'معلّق',
+    'Delayed' => 'متأخر',
+    'Completed' => 'مكتمل',
+    'Draft' => 'مسودة',
+    _ => status,
+  };
+}
+
+/// The action codes the feed actually carries, in the words the web prints.
+/// The web's own labels are English sentences built from the code; a code this
+/// table has never seen is shown with its underscores turned into spaces
+/// rather than as a blank row.
+String auditActionLabel(String action) => switch (action) {
+  'workflow_created' => 'Workflow created',
+  'workflow_stage_created' => 'Workflow stage created',
+  'workflow_cancelled' => 'Workflow cancelled',
+  'workflow_stage_cancelled_with_task' => 'Workflow stage cancelled with task',
+  'workflow_purged' => 'Workflow purged',
+  _ => action.isEmpty
+      ? '—'
+      : '${action[0].toUpperCase()}${action.substring(1).replaceAll('_', ' ')}',
+};
+
+/// `Internal user #1`, the web's own way of naming the actor of a row.
+String auditActorLabel(ClientAuditEvent event) => switch (event.actorType) {
+  'internal_user' => 'Internal user #${event.actorUserId ?? 0}',
+  'client_contact' => 'Client contact',
+  '' => '—',
+  final other => other.replaceAll('_', ' '),
+};

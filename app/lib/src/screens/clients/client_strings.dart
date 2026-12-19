@@ -169,18 +169,73 @@ abstract final class Cl {
   static const unassigned = (ar: 'غير مُسند', en: 'Unassigned');
   static const activeProjects = (ar: 'المشاريع النشطة', en: 'Active projects');
 
-  // What this screen does not carry yet, said on the screen rather than left
-  // as a blank space that looks like a client with no services.
-  static const gapsTitle = (ar: 'اللي لسه مش على الديسكتوب', en: 'What is not on the desktop yet');
-  static const gapsBody = (
+
+  // Service lines, attention and activity - the three cards the web draws
+  // under the profile. Every Arabic word here was read off the live page on
+  // 2026-12-19; the English column is the web's own English, which is what the
+  // desktop shows when the interface is switched.
+  // "Service lines" / "Services and active work"
+  static const serviceLines = (ar: 'خطوط الخدمة', en: 'Service lines');
+  static const servicesTitle = (
+    ar: 'الخدمات والأعمال النشطة',
+    en: 'Services and active work',
+  );
+  // "Add service" / "Service line" / "Choose a service line"
+  static const addService = (ar: 'إضافة خدمة', en: 'Add service');
+  static const serviceLine = (ar: 'خط الخدمة', en: 'Service line');
+  static const chooseServiceLine = (
+    ar: 'اختر خط خدمة',
+    en: 'Choose a service line',
+  );
+  // "Service" - the label over the service's own name in its sub-card.
+  static const service = (ar: 'الخدمة', en: 'Service');
+  // "Delete"
+  static const delete = (ar: 'حذف', en: 'Delete');
+  // "Add project" - the web leaves this one in English in both languages.
+  static const addProject = (ar: 'Add project', en: 'Add project');
+  // "No services yet" / "This client has no service lines yet" /
+  // "Add one above to start creating projects under it."
+  static const noServicesTitle = (ar: 'لا توجد خدمات بعد', en: 'No services yet');
+  static const noServicesBody = (
+    ar: 'لا يملك هذا العميل خطوط خدمة بعد',
+    en: 'This client has no service lines yet',
+  );
+  static const noServicesHint = (
+    ar: 'أضف واحدًا أعلاه لبدء إنشاء مشاريع تحته.',
+    en: 'Add one above to start creating projects under it.',
+  );
+  // "No projects under this service yet."
+  static const noProjectsInService = (
+    ar: 'لا توجد مشاريع ضمن هذه الخدمة بعد.',
+    en: 'No projects under this service yet.',
+  );
+  // "Attention" / "Needs attention & approvals" / "Nothing assigned to you" /
+  // "Nothing needs attention right now" / "Projects at risk and pending client
+  // approvals for this client appear here."
+  static const attention = (ar: 'تنبيه', en: 'Attention');
+  static const attentionTitle = (
+    ar: 'يحتاج إلى انتباه واعتمادات',
+    en: 'Needs attention & approvals',
+  );
+  static const attentionScope = (
+    ar: 'مفيش حاجة مسندة ليك',
+    en: 'Nothing assigned to you',
+  );
+  static const attentionEmptyTitle = (
+    ar: 'لا شيء يحتاج إلى اهتمام حاليًا',
+    en: 'Nothing needs attention right now',
+  );
+  static const attentionEmptyBody = (
     ar:
-        'خطوط الخدمة والمشاريع تحت العميل، وقائمة «محتاج متابعة»، وسجل النشاط: '
-        'كلها على الويب، وبتتبني في شغلها اللي عليه الدور. العميل نفسه وبياناته '
-        'وإضافته وتعديله وجهات اتصاله هنا.',
+        'ستظهر هنا المشاريع المعرّضة للخطر واعتمادات العميل قيد الانتظار لهذا العميل.',
     en:
-        'Service lines and the projects under this client, the needs-attention '
-        'list and the activity feed are on the web, and are being built in their '
-        'own turn. The client itself, its fields, adding and editing it, and its '
-        'contacts are here.',
+        'Projects at risk and pending client approvals for this client appear here.',
+  );
+  // "Accountability" / "Activity" / "No activity recorded yet."
+  static const accountability = (ar: 'المساءلة', en: 'Accountability');
+  static const activity = (ar: 'النشاط', en: 'Activity');
+  static const noActivity = (
+    ar: 'لا يوجد نشاط مسجل بعد.',
+    en: 'No activity recorded yet.',
   );
 }

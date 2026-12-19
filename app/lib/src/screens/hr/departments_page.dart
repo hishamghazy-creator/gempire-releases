@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:gempire_sync/gempire_sync.dart';
 
 import '../../design/desktop_tokens.dart';
 import '../../page_api.dart';
@@ -34,11 +35,130 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
   int? _roles;
   bool _loading = true;
 
+  // The three writes the web has on this page and this one did not: add a
+  // department, switch one off, and name a role's approved level.
+  bool _showAdd = false;
+  bool _saving = false;
+  String? _message;
+  final _newName = TextEditingController();
+  final Map<int, String> _roleTiers = {};
+  final Map<int, String> _roleNames = {};
+  final Map<int, int?> _roleDepartments = {};
+  List<int> _roleOrder = const [];
+  int? _busyRoleId;
+
+  /// The six approved levels, in the web's own order and spelling. They are the
+  /// server's own codes, which is what the web's picker shows.
+  static const _tiers = [
+    'owner',
+    'operations_manager',
+    'operations_coordinator',
+    'account_manager',
+    'team_leader',
+    'team_member',
+  ];
+
   @override
   void initState() {
     super.initState();
+    // The save button waits for a name; it has to redraw as the name is typed.
+    _newName.addListener(_onNameChanged);
     unawaited(_load());
   }
+
+  void _onNameChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _newName.removeListener(_onNameChanged);
+    _newName.dispose();
+    super.dispose();
+  }
+
+  /// Adding a department: the web's own request carries the name and nothing
+  /// else (`DepartmentCreateRequest`), so the form asks for the name.
+  Future<void> _addDepartment() async {
+    final name = _newName.text.trim();
+    if (name.isEmpty || _saving) return;
+    setState(() {
+      _saving = true;
+      _message = null;
+    });
+    final result = await widget.api.post(
+      '/departments',
+      body: {'department_name': name},
+    );
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _message = result.kind == ApiResultKind.ok
+          ? t2('تمت إضافة القسم.', 'Department added.')
+          : t2(
+              'تعذّر إضافة القسم. جرّب تاني.',
+              'The department could not be added. Try again.',
+            );
+      if (result.kind == ApiResultKind.ok) {
+        _newName.clear();
+        _showAdd = false;
+      }
+    });
+    if (result.kind == ApiResultKind.ok) await _load();
+  }
+
+  /// Switching a department off. Its record, its people and its audit trail
+  /// stay; it stops taking new assignments.
+  Future<void> _disableDepartment(DepartmentRow department) async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _message = null;
+    });
+    final result = await widget.api.patch(
+      '/departments/${department.id}/status',
+      body: {'status': 'inactive'},
+    );
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _message = result.kind == ApiResultKind.ok
+          ? t2('تم تعطيل القسم.', 'Department disabled.')
+          : t2(
+              'تعذّر تعطيل القسم. جرّب تاني.',
+              'The department could not be disabled. Try again.',
+            );
+    });
+    if (result.kind == ApiResultKind.ok) await _load();
+  }
+
+  /// Naming a role's approved level - the web's «المستوى المعتمد» picker.
+  Future<void> _setRoleTier(int roleId, String tier) async {
+    if (_busyRoleId != null) return;
+    setState(() {
+      _busyRoleId = roleId;
+      _message = null;
+    });
+    final result = await widget.api.patch(
+      '/organizational-roles/$roleId/canonical-tier',
+      body: {'canonical_tier': tier},
+    );
+    if (!mounted) return;
+    setState(() {
+      _busyRoleId = null;
+      if (result.kind == ApiResultKind.ok) {
+        _roleTiers[roleId] = tier;
+      } else {
+        _message = t2(
+          'تعذّر تغيير المستوى. جرّب تاني.',
+          'The level could not be changed. Try again.',
+        );
+      }
+    });
+  }
+
+  String t2(String ar, String en) =>
+      Directionality.of(context) == TextDirection.rtl ? ar : en;
 
   Future<void> _load() async {
     setState(() => _loading = true);
@@ -64,6 +184,24 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
             }
           : const {};
       _roles = roles.list?.length;
+      _roleTiers.clear();
+      _roleNames.clear();
+      _roleDepartments.clear();
+      final order = <int>[];
+      for (final row in roles.list ?? const []) {
+        if (row is Map) {
+          final id = row['role_id'];
+          if (id is int) {
+            order.add(id);
+            _roleNames[id] = '${row['role_name'] ?? ''}';
+            final tier = row['canonical_tier'];
+            if (tier is String && tier.isNotEmpty) _roleTiers[id] = tier;
+            final departmentId = row['department_id'];
+            _roleDepartments[id] = departmentId is int ? departmentId : null;
+          }
+        }
+      }
+      _roleOrder = order;
       _loading = false;
     });
   }
@@ -88,8 +226,51 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
       ),
       refreshLabel: t('تحديث', 'Refresh'),
       onRefresh: () => unawaited(_load()),
+      headingAction: FinanceButton(
+        label: t('+ إضافة قسم', '+ Add department'),
+        onPressed: () => setState(() {
+          _showAdd = !_showAdd;
+          _message = null;
+        }),
+      ),
       descriptionLines: 2,
       children: [
+        if (_message != null) ...[
+          Text(
+            _message!,
+            style: const TextStyle(
+              fontSize: 13,
+              color: DesktopTokens.accent,
+            ),
+          ),
+          const SizedBox(height: DesktopTokens.space16),
+        ],
+        if (_showAdd) ...[
+          HrPanel(
+            title: t('قسم جديد', 'New department'),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: FinanceField(
+                    label: t('اسم القسم', 'Department name'),
+                    controller: _newName,
+                  ),
+                ),
+                const SizedBox(width: DesktopTokens.space12),
+                HrGoldButton(
+                  label: _saving
+                      ? t('جارٍ الحفظ...', 'Saving...')
+                      : t('حفظ', 'Save'),
+                  onPressed: _newName.text.trim().isEmpty || _saving
+                      ? null
+                      : _addDepartment,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: DesktopTokens.space24),
+        ],
         if (_loading && departments == null)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 40),
@@ -126,15 +307,35 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
                                     '${names[department.parentId] ?? department.parentId}'
                                     ' · ${t('الرئيس', 'Head')}: '
                                     '${department.headUserId == null ? t('غير مُسند', 'unassigned') : (_people[department.headUserId] ?? department.headUserId)}',
-                          trailing:
-                              '${department.roles.length} ${t('أدوار', 'roles')}',
-                          pill: HrPill(
-                            department.isActive
-                                ? t('نشط', 'active')
-                                : t('غير نشط', 'inactive'),
-                            color: department.isActive
-                                ? DesktopTokens.success
-                                : DesktopTokens.danger,
+                          trailingWidget: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${department.roles.length} ${t('أدوار', 'roles')}',
+                                style: const TextStyle(
+                                  color: DesktopTokens.secondary,
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                              const SizedBox(width: DesktopTokens.space12),
+                              HrPill(
+                                department.isActive
+                                    ? t('نشط', 'active')
+                                    : t('غير نشط', 'inactive'),
+                                color: department.isActive
+                                    ? DesktopTokens.success
+                                    : DesktopTokens.danger,
+                              ),
+                              if (department.isActive) ...[
+                                const SizedBox(width: DesktopTokens.space12),
+                                FinanceButton(
+                                  label: t('تعطيل', 'Disable'),
+                                  onPressed: _saving
+                                      ? null
+                                      : () => _disableDepartment(department),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                     ],
@@ -162,15 +363,59 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
                   ),
                 ),
                 const SizedBox(height: DesktopTokens.space16),
-                for (final department in departments ?? const <DepartmentRow>[])
-                  if (department.roles.isNotEmpty)
-                    HrRow(
-                      title: department.name,
-                      subtitle: department.roles
-                          .map((role) => role.name)
-                          .join(' · '),
-                      trailing: '${department.roles.length}',
+                for (final roleId in _roleOrder)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _roleNames[roleId] ?? '',
+                                style: const TextStyle(
+                                  color: DesktopTokens.ink,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _roleDepartments[roleId] == null
+                                    ? t('بدون قسم', 'No department')
+                                    : (names[_roleDepartments[roleId]] ??
+                                          '${_roleDepartments[roleId]}'),
+                                style: const TextStyle(
+                                  color: DesktopTokens.meta,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: DesktopTokens.space16),
+                        SizedBox(
+                          width: 240,
+                          child: HrSelect(
+                            label: t('المستوى المعتمد', 'Approved level'),
+                            keyValue: 'role-tier-$roleId',
+                            value: _roleTiers[roleId],
+                            hint: t('غير مطابَق', 'Unmatched'),
+                            enabled: _busyRoleId == null,
+                            options: [
+                              for (final tier in _tiers)
+                                (value: tier, label: tier),
+                            ],
+                            onChanged: (value) {
+                              if (value == null) return;
+                              unawaited(_setRoleTier(roleId, value));
+                            },
+                          ),
+                        ),
+                      ],
                     ),
+                  ),
               ],
             ),
           ),

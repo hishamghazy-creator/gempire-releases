@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:gempire_sync/gempire_sync.dart';
 
 import '../../design/desktop_tokens.dart';
 import '../../page_api.dart';
@@ -29,8 +30,26 @@ class EmployeesPage extends StatefulWidget {
 
 class _EmployeesPageState extends State<EmployeesPage> {
   final _search = TextEditingController();
+
+  // The «موظف جديد» panel. The web keeps it on the page, above the directory,
+  // with one button that opens the form; the form writes to the same endpoint
+  // the web posts to.
+  bool _showNew = false;
+  bool _saving = false;
+  String? _formMessage;
+  final _newName = TextEditingController();
+  final _newPhone = TextEditingController();
+  final _newAddress = TextEditingController();
+  final _newHireDate = TextEditingController();
+  final _newSalary = TextEditingController();
+  String? _newDepartment;
+  String? _newRole;
+  String? _newTitle;
+  bool _newSocialInsurance = false;
+
   List<EmployeeRow>? _employees;
   List<DepartmentRow>? _departments;
+  List<JobTitleRow> _jobTitles = const [];
   Map<int, String> _roles = const {};
   /// A department id of -1 means "no department": the chip the web draws as
   /// Unassigned. Null still means every department.
@@ -41,12 +60,26 @@ class _EmployeesPageState extends State<EmployeesPage> {
   @override
   void initState() {
     super.initState();
+    // The save button is only usable once the person has a name, so the form
+    // has to redraw on every keystroke in that field rather than on the next
+    // unrelated setState.
+    _newName.addListener(_onNameChanged);
     unawaited(_load());
+  }
+
+  void _onNameChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     _search.dispose();
+    _newName.removeListener(_onNameChanged);
+    _newName.dispose();
+    _newPhone.dispose();
+    _newAddress.dispose();
+    _newHireDate.dispose();
+    _newSalary.dispose();
     super.dispose();
   }
 
@@ -56,11 +89,13 @@ class _EmployeesPageState extends State<EmployeesPage> {
       widget.api.get('/internal/employees'),
       widget.api.get('/departments'),
       widget.api.get('/organizational-roles'),
+      widget.api.get('/job-titles'),
     ]);
     if (!mounted) return;
     final employees = results[0];
     final departments = results[1];
     final roles = results[2];
+    final titles = results[3];
     setState(() {
       final items = employees.map?['items'];
       _employees = items is List
@@ -69,6 +104,9 @@ class _EmployeesPageState extends State<EmployeesPage> {
       _departments = departments.ok && departments.list != null
           ? [for (final row in departments.list!) DepartmentRow.fromJson(row)]
           : null;
+      if (titles.kind == ApiResultKind.ok) {
+        _jobTitles = JobTitleRow.listFromJson(titles.json);
+      }
       final roleRows = roles.list;
       _roles = roleRows == null
           ? const {}
@@ -81,6 +119,177 @@ class _EmployeesPageState extends State<EmployeesPage> {
       _loading = false;
     });
   }
+
+  /// The web's own form, field for field: name, department, organisational
+  /// role, phone, job title, address, hire date, social insurance, base salary.
+  /// The two pickers that are not plain text are the server's lists, not a
+  /// copy of them.
+  Widget _newEmployeeForm(String Function(String, String) t) {
+    final departments = _departments ?? const <DepartmentRow>[];
+    final roles = _roles;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_formMessage != null) ...[
+          Text(
+            _formMessage!,
+            style: const TextStyle(
+              fontSize: 13,
+              color: DesktopTokens.accent,
+            ),
+          ),
+          const SizedBox(height: DesktopTokens.space16),
+        ],
+        FinanceFormGrid(
+          fields: [
+            FinanceField(label: t('الاسم', 'Name'), controller: _newName),
+            HrSelect(
+              label: t('القسم', 'Department'),
+              keyValue: 'new-employee-department',
+              value: _newDepartment,
+              hint: t('غير مُسند', 'Unassigned'),
+              options: [
+                for (final department in departments)
+                  (
+                    value: '${department.id}',
+                    label: department.name,
+                  ),
+              ],
+              onChanged: (value) => setState(() => _newDepartment = value),
+            ),
+            HrSelect(
+              label: t('الدور التنظيمي', 'Organisational role'),
+              keyValue: 'new-employee-role',
+              value: _newRole,
+              hint: t('غير مُسند', 'Unassigned'),
+              options: [
+                for (final entry in roles.entries)
+                  (value: '${entry.key}', label: entry.value),
+              ],
+              onChanged: (value) => setState(() => _newRole = value),
+            ),
+            FinanceField(
+              label: t('الهاتف', 'Phone'),
+              controller: _newPhone,
+            ),
+            HrSelect(
+              label: t('المسمى الوظيفي', 'Job title'),
+              keyValue: 'new-employee-title',
+              value: _newTitle,
+              hint: t('اختر مسمى وظيفيًا', 'Choose a job title'),
+              options: [
+                for (final title in _jobTitles)
+                  (value: title.name, label: title.name),
+              ],
+              onChanged: (value) => setState(() => _newTitle = value),
+            ),
+            FinanceField(
+              label: t('العنوان', 'Address'),
+              controller: _newAddress,
+            ),
+            FinanceField(
+              label: t('تاريخ التعيين', 'Hire date'),
+              controller: _newHireDate,
+            ),
+            HrCheck(
+              label: t('تأمين اجتماعي', 'Social insurance'),
+              checkLabel: t('مُسجَّل', 'Registered'),
+              value: _newSocialInsurance,
+              onChanged: (value) =>
+                  setState(() => _newSocialInsurance = value),
+            ),
+            FinanceField(
+              label: t('الراتب الأساسي (ج.م)', 'Base salary (EGP)'),
+              controller: _newSalary,
+              number: true,
+            ),
+          ],
+        ),
+        const SizedBox(height: DesktopTokens.space12),
+        HrNote(
+          t(
+            'المسمى الوظيفي هو العمل الذي يؤديه الشخص. الدور التنظيمي هو مستوى صلاحيته في G-Empire (ما يمكنه اعتماده وإدارته).',
+            'The job title is the work the person does. The organisational role is their authority level in G-Empire (what they can approve and manage).',
+          ),
+        ),
+        const SizedBox(height: DesktopTokens.space20),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: HrGoldButton(
+            label: _saving ? t('جارٍ الحفظ...', 'Saving...') : t('حفظ', 'Save'),
+            onPressed: _newName.text.trim().isEmpty || _saving
+                ? null
+                : _createEmployee,
+          ),
+        ),
+        const SizedBox(height: DesktopTokens.space12),
+        HrNote(
+          t(
+            'تُمنح بيانات اعتماد تسجيل الدخول وحالة المسؤول الفني بشكل منفصل، من صفحة الملف التعريفي الخاصة بالموظف الجديد.',
+            'Login credentials and technical-administrator status are granted separately, from the new employee\'s own profile page.',
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Creating the person. The body carries the fields the form filled, and the
+  /// two optional numbers are left out when the box is empty rather than sent
+  /// as zero: a zero salary is a salary.
+  Future<void> _createEmployee() async {
+    final name = _newName.text.trim();
+    if (name.isEmpty || _saving) return;
+    setState(() {
+      _saving = true;
+      _formMessage = null;
+    });
+    final salary = double.tryParse(_newSalary.text.trim());
+    final result = await widget.api.post(
+      '/internal/employees',
+      body: {
+        'name': name,
+        if (_newDepartment != null)
+          'department_id': int.tryParse(_newDepartment!),
+        if (_newRole != null) 'organizational_role_id': int.tryParse(_newRole!),
+        if (_newPhone.text.trim().isNotEmpty) 'phone': _newPhone.text.trim(),
+        if (_newTitle != null) 'job_title': _newTitle,
+        if (_newAddress.text.trim().isNotEmpty)
+          'address': _newAddress.text.trim(),
+        if (_newHireDate.text.trim().isNotEmpty)
+          'hire_date': _newHireDate.text.trim(),
+        'social_insurance': _newSocialInsurance,
+        if (salary != null) 'base_salary': salary,
+      },
+    );
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _formMessage = result.kind == ApiResultKind.ok
+          ? t2('تم إنشاء الموظف.', 'Employee created.')
+          : t2(
+              'تعذّر إنشاء الموظف. راجع البيانات وجرّب تاني.',
+              'The employee could not be created. Check the details and try again.',
+            );
+    });
+    if (result.kind == ApiResultKind.ok) {
+      _newName.clear();
+      _newPhone.clear();
+      _newAddress.clear();
+      _newHireDate.clear();
+      _newSalary.clear();
+      setState(() {
+        _newDepartment = null;
+        _newRole = null;
+        _newTitle = null;
+        _newSocialInsurance = false;
+        _showNew = false;
+      });
+      await _load();
+    }
+  }
+
+  String t2(String ar, String en) =>
+      Directionality.of(context) == TextDirection.rtl ? ar : en;
 
   @override
   Widget build(BuildContext context) {
@@ -148,6 +357,20 @@ class _EmployeesPageState extends State<EmployeesPage> {
             ),
           )
         else ...[
+          HrPanel(
+            eyebrow: t('لوحة التحكم', 'Control panel'),
+            title: t('موظف جديد', 'New employee'),
+            trailing: HrGoldButton(
+              label: t('+ إضافة موظف', '+ Add employee'),
+              height: 40,
+              onPressed: () => setState(() {
+                _showNew = !_showNew;
+                _formMessage = null;
+              }),
+            ),
+            child: _showNew ? _newEmployeeForm(t) : null,
+          ),
+          const SizedBox(height: DesktopTokens.space24),
           SizedBox(
             height: 50,
             child: TextField(

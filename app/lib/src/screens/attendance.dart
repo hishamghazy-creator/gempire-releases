@@ -66,6 +66,29 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   bool _loading = true;
   String? _error;
 
+  // تسجيل يدوي: the day, the reason, and one row of times per employee. The
+  // web draws it under today's register and posts all the rows in one call.
+  final _manualDate = TextEditingController();
+  final _manualReason = TextEditingController();
+  final Map<int, TextEditingController> _manualIn = {};
+  final Map<int, TextEditingController> _manualOut = {};
+  List<AttendanceDayRow> _manualPeople = const [];
+  bool _manualSaving = false;
+  String? _manualMessage;
+
+  // إعدادات الحضور: the six fields the web sends in one save, held here as the
+  // controls change them and sent together by the save button.
+  bool _addCurrentNetwork = false;
+  bool _clearNetworks = false;
+  String? _addNetwork;
+  int? _removeNetworkIndex;
+  final _workStart = TextEditingController();
+  final _workEnd = TextEditingController();
+  final _networkInput = TextEditingController();
+  final _codeSeconds = TextEditingController();
+  bool _settingsSaving = false;
+  String? _settingsMessage;
+
   PageApi? get _api => widget.api ?? widget.app.pageApi;
 
   /// The same answer, split the way the web splits it: what is still waiting
@@ -96,7 +119,162 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     _out.dispose();
     _reason.dispose();
     _scroll.dispose();
+    _manualDate.dispose();
+    _manualReason.dispose();
+    _networkInput.dispose();
+    _codeSeconds.dispose();
+    _workStart.dispose();
+    _workEnd.dispose();
+    for (final controller in [
+      ..._manualIn.values,
+      ..._manualOut.values,
+    ]) {
+      controller.dispose();
+    }
     super.dispose();
+  }
+
+  /// The people the manual register lists: everyone the page already knows
+  /// from today's register, or the directory when this account may file a
+  /// manual day but does not see the register.
+  Future<void> _loadManualPeople() async {
+    final api = _api;
+    if (api == null) return;
+    if (_day.isNotEmpty) {
+      _syncManualRows(_day);
+      return;
+    }
+    final result = await api.get('/internal/employees');
+    if (!mounted) return;
+    final items = result.map?['items'];
+    if (items is! List) return;
+    setState(() {
+      _manualPeople = [
+        for (final row in items)
+          if (row is Map<String, dynamic>)
+            AttendanceDayRow(
+              userId: int.tryParse('${row['user_id'] ?? ''}') ?? 0,
+              name: '${row['name'] ?? ''}',
+              record: null,
+              lateMonthMinutes: 0,
+            ),
+      ];
+    });
+    _syncManualRows(_manualPeople);
+  }
+
+  void _syncManualRows(List<AttendanceDayRow> people) {
+    for (final person in people) {
+      _manualIn.putIfAbsent(person.userId, TextEditingController.new);
+      _manualOut.putIfAbsent(person.userId, TextEditingController.new);
+    }
+    if (_manualDate.text.isEmpty) {
+      _manualDate.text = _today?.workDate ?? '';
+    }
+  }
+
+  /// One call for the whole day: the date, the reason, and every row that has
+  /// a time in it. A row left blank is not sent, so a save cannot invent a day
+  /// for someone who did not work.
+  Future<void> _saveManual() async {
+    final api = _api;
+    final date = _manualDate.text.trim();
+    final reason = _manualReason.text.trim();
+    if (api == null || date.isEmpty || reason.isEmpty || _manualSaving) return;
+    final rows = <Map<String, dynamic>>[];
+    for (final person in _manualPeople.isEmpty ? _day : _manualPeople) {
+      final checkIn = _manualIn[person.userId]?.text.trim() ?? '';
+      final checkOut = _manualOut[person.userId]?.text.trim() ?? '';
+      if (checkIn.isEmpty && checkOut.isEmpty) continue;
+      rows.add({
+        'user_id': person.userId,
+        if (checkIn.isNotEmpty) 'check_in': checkIn,
+        if (checkOut.isNotEmpty) 'check_out': checkOut,
+      });
+    }
+    if (rows.isEmpty) {
+      setState(() => _manualMessage = 'اكتب وقت حضور أو انصراف لموظف واحد على الأقل.');
+      return;
+    }
+    setState(() {
+      _manualSaving = true;
+      _manualMessage = null;
+    });
+    final result = await api.post(
+      '/attendance/manual',
+      body: {'work_date': date, 'reason': reason, 'rows': rows},
+    );
+    if (!mounted) return;
+    setState(() {
+      _manualSaving = false;
+      _manualMessage = result.kind == ApiResultKind.ok
+          ? 'تم حفظ التسجيل اليدوي.'
+          : 'تعذّر حفظ التسجيل اليدوي. راجع الأوقات وجرّب تاني.';
+    });
+    if (result.kind == ApiResultKind.ok) {
+      for (final controller in _manualIn.values) {
+        controller.clear();
+      }
+      for (final controller in _manualOut.values) {
+        controller.clear();
+      }
+      _manualReason.clear();
+      await _load();
+    }
+  }
+
+  /// The six fields the web saves in one call. Each control below only sets
+  /// one of them; nothing reaches the server until the save button is pressed.
+  Future<void> _saveSettings() async {
+    final api = _api;
+    if (api == null || _settingsSaving) return;
+    setState(() {
+      _settingsSaving = true;
+      _settingsMessage = null;
+    });
+    final result = await api.post(
+      '/attendance/settings',
+      body: {
+        'add_current_network': _addCurrentNetwork,
+        'clear_office_networks': _clearNetworks,
+        'work_start': _workStart.text.trim(),
+        'work_end': _workEnd.text.trim(),
+        if (_addNetwork != null) 'add_network': _addNetwork,
+        if (_removeNetworkIndex != null)
+          'remove_network_index': _removeNetworkIndex,
+      },
+    );
+    if (!mounted) return;
+    setState(() {
+      _settingsSaving = false;
+      _settingsMessage = result.kind == ApiResultKind.ok
+          ? 'تم حفظ إعدادات الحضور.'
+          : 'تعذّر حفظ الإعدادات. جرّب تاني.';
+      if (result.kind == ApiResultKind.ok) {
+        _addCurrentNetwork = false;
+        _clearNetworks = false;
+        _addNetwork = null;
+        _removeNetworkIndex = null;
+        _networkInput.clear();
+      }
+    });
+    if (result.kind == ApiResultKind.ok) await _load();
+  }
+
+  /// كود المكتب on or off, and how long one code lives. One endpoint, the
+  /// three bodies the web sends to it.
+  Future<void> _officeCode(Map<String, dynamic> body) async {
+    final api = _api;
+    if (api == null) return;
+    setState(() => _settingsMessage = null);
+    final result = await api.post('/attendance/office-code', body: body);
+    if (!mounted) return;
+    setState(() {
+      _settingsMessage = result.kind == ApiResultKind.ok
+          ? 'تم تحديث كود المكتب.'
+          : 'تعذّر تحديث كود المكتب.';
+    });
+    if (result.kind == ApiResultKind.ok) await _load();
   }
 
   Future<void> _load() async {
@@ -159,11 +337,23 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           : const [];
       _day = day;
       _settings = settings.ok ? AttendanceSettings.fromJson(settings.json) : null;
+      final loaded = _settings;
+      if (loaded != null) {
+        if (_workStart.text.isEmpty) _workStart.text = loaded.workStart;
+        if (_workEnd.text.isEmpty) _workEnd.text = loaded.workEnd;
+        if (_codeSeconds.text.isEmpty) {
+          _codeSeconds.text = '${loaded.officeCodeSeconds}';
+        }
+      }
       _loading = false;
       _error = parsedToday == null
           ? 'مش قادرين نقرأ حضور النهارده دلوقتي.'
           : null;
     });
+    if (parsedToday != null && parsedToday.canManualEntry) {
+      await _loadManualPeople();
+      if (mounted) setState(() {});
+    }
   }
 
   /// The one write in this app that cannot be taken back. The web asks first,
@@ -445,10 +635,20 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                     ),
             ),
           ],
+          if (today.canManualEntry) ...[
+            const SizedBox(height: DesktopTokens.space40),
+            HrSectionHeading(
+              t(
+                'تسجيل يدوي (قطع إنترنت أو كهربا)',
+                'Manual entry (internet or power cut)',
+              ),
+            ),
+            _manualCard(t),
+          ],
           if (_settings != null && _settings!.canEditSettings) ...[
             const SizedBox(height: DesktopTokens.space40),
             HrSectionHeading(t('إعدادات الحضور', 'Attendance settings')),
-            _SettingsPanel(settings: _settings!, arabic: rtl),
+            _settingsCard(t),
           ],
         ],
         const SizedBox(height: DesktopTokens.space40),
@@ -541,6 +741,340 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       ),
     );
   }
+  /// The web's manual register: the day, the reason, one row of two times per
+  /// employee, and the one button that saves the whole day.
+  Widget _manualCard(String Function(String, String) t) {
+    final people = _manualPeople.isEmpty ? _day : _manualPeople;
+    return HrPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HrNote(
+            t(
+              'اكتب وقت حضور وانصراف كل موظف. بيتسجل كيدوي باسمك والسبب.',
+              'Type each person\'s check-in and check-out. It is recorded as manual, under your name, with the reason.',
+            ),
+          ),
+          const SizedBox(height: DesktopTokens.space16),
+          Wrap(
+            spacing: DesktopTokens.space12,
+            runSpacing: DesktopTokens.space12,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            children: [
+              SizedBox(
+                width: 190,
+                child: FinanceField(
+                  label: t('اليوم', 'Day'),
+                  controller: _manualDate,
+                ),
+              ),
+              SizedBox(
+                width: 300,
+                child: FinanceField(
+                  label: t('السبب', 'Reason'),
+                  controller: _manualReason,
+                ),
+              ),
+              HrGoldButton(
+                label: _manualSaving
+                    ? t('جارٍ الحفظ...', 'Saving...')
+                    : t('احفظ التسجيل اليدوي', 'Save the manual entry'),
+                onPressed: _manualSaving ? null : _saveManual,
+              ),
+            ],
+          ),
+          if (_manualMessage != null) ...[
+            const SizedBox(height: DesktopTokens.space12),
+            Text(
+              _manualMessage!,
+              style: const TextStyle(
+                fontSize: 13,
+                color: DesktopTokens.accent,
+              ),
+            ),
+          ],
+          const SizedBox(height: DesktopTokens.space16),
+          for (final person in people)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      person.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: DesktopTokens.ink,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: DesktopTokens.space12),
+                  SizedBox(
+                    width: 130,
+                    child: FinanceField(
+                      label: t('الحضور', 'Check-in'),
+                      controller: _manualIn[person.userId]!,
+                    ),
+                  ),
+                  const SizedBox(width: DesktopTokens.space8),
+                  SizedBox(
+                    width: 130,
+                    child: FinanceField(
+                      label: t('الانصراف', 'Check-out'),
+                      controller: _manualOut[person.userId]!,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// The web's settings card, editable: the office network, the saved
+  /// networks, the office code and the official hours.
+  Widget _settingsCard(String Function(String, String) t) {
+    final settings = _settings!;
+    final network = settings.networkConfigured
+        ? settings.onOfficeNetworkNow
+              ? t('متحددة · أنت جوه الشبكة', 'Set · you are on it')
+              : t('متحددة · خارج الشبكة', 'Set · not on it')
+        : t('مش متحددة', 'Not set');
+    return HrPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HrKeyValue(label: t('شبكة الشركة', 'Office network'), value: network),
+          const SizedBox(height: DesktopTokens.space12),
+          Wrap(
+            spacing: DesktopTokens.space12,
+            runSpacing: DesktopTokens.space12,
+            children: [
+              FinanceButton(
+                label: t(
+                  'اعتمد الشبكة اللي أنا عليها دلوقتي',
+                  'Accept the network I am on now',
+                ),
+                onPressed: () => setState(() {
+                  _addCurrentNetwork = true;
+                  _clearNetworks = false;
+                  _settingsMessage = null;
+                }),
+              ),
+              FinanceButton(
+                label: t('امسح شبكة الشركة', 'Clear the office network'),
+                onPressed: () => setState(() {
+                  _clearNetworks = true;
+                  _addCurrentNetwork = false;
+                  _settingsMessage = null;
+                }),
+              ),
+            ],
+          ),
+          const SizedBox(height: DesktopTokens.space12),
+          Text(
+            t(
+              'العنوان اللي السيرفر شايفه: ${settings.clientIp.isEmpty ? '--' : settings.clientIp}',
+              'The address the server sees for you: ${settings.clientIp.isEmpty ? '--' : settings.clientIp}',
+            ),
+            style: const TextStyle(
+              fontSize: 12.5,
+              height: 1.6,
+              color: DesktopTokens.meta,
+            ),
+          ),
+          const SizedBox(height: DesktopTokens.space12),
+          Wrap(
+            spacing: DesktopTokens.space12,
+            runSpacing: DesktopTokens.space12,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            children: [
+              SizedBox(
+                width: 300,
+                child: FinanceField(
+                  label: t('عنوان المكتب أو البلوك', 'Office address or block'),
+                  controller: _networkInput,
+                ),
+              ),
+              FinanceButton(
+                label: t('ضيف عنواني الحالي', 'Add my current address'),
+                onPressed: settings.clientIp.isEmpty
+                    ? null
+                    : () => setState(() {
+                        _addNetwork = settings.clientIp;
+                        _removeNetworkIndex = null;
+                        _settingsMessage = null;
+                      }),
+              ),
+              FinanceButton(
+                label: t('ضيف الشبكة دي', 'Add this network'),
+                onPressed: () => setState(() {
+                  final value = _networkInput.text.trim();
+                  if (value.isEmpty) return;
+                  _addNetwork = value;
+                  _removeNetworkIndex = null;
+                  _settingsMessage = null;
+                }),
+              ),
+            ],
+          ),
+          const SizedBox(height: DesktopTokens.space20),
+          Text(
+            t(
+              'كود المكتب: ${settings.officeCodeEnabled ? 'شغال' : 'مقفول'} · الكود بيصلح ${settings.officeCodeSeconds} ثانية',
+              'Office code: ${settings.officeCodeEnabled ? 'on' : 'off'} · a code lasts ${settings.officeCodeSeconds} seconds',
+            ),
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.6,
+              color: DesktopTokens.secondary,
+            ),
+          ),
+          const SizedBox(height: DesktopTokens.space12),
+          Wrap(
+            spacing: DesktopTokens.space12,
+            runSpacing: DesktopTokens.space12,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            children: [
+              FinanceButton(
+                label: settings.officeCodeEnabled
+                    ? t('اقفل الكود', 'Switch the code off')
+                    : t('شغّل الكود', 'Switch the code on'),
+                onPressed: () =>
+                    _officeCode({'enabled': !settings.officeCodeEnabled}),
+              ),
+              SizedBox(
+                width: 130,
+                child: FinanceField(
+                  label: t('ثواني لكل كود', 'Seconds per code'),
+                  controller: _codeSeconds,
+                  number: true,
+                ),
+              ),
+              FinanceButton(
+                label: t(
+                  'حدد مدة صلاحية الكود',
+                  'Set how long a code lasts',
+                ),
+                onPressed: () {
+                  final seconds = int.tryParse(_codeSeconds.text.trim());
+                  if (seconds == null || seconds < 20 || seconds > 300) {
+                    setState(
+                      () => _settingsMessage =
+                          'مدة الكود بين 20 و300 ثانية.',
+                    );
+                    return;
+                  }
+                  _officeCode({'seconds': seconds});
+                },
+              ),
+              FinanceButton(
+                label: t('كود شاشة جديد', 'New screen key'),
+                onPressed: () => _officeCode({'regenerate': true}),
+              ),
+            ],
+          ),
+          if (settings.officeScreenKey.isNotEmpty) ...[
+            const SizedBox(height: DesktopTokens.space12),
+            Text(
+              t(
+                'كود الشاشة: ${settings.officeScreenKey}',
+                'Screen key: ${settings.officeScreenKey}',
+              ),
+              style: const TextStyle(
+                fontSize: 12.5,
+                height: 1.6,
+                color: DesktopTokens.meta,
+              ),
+            ),
+          ],
+          const SizedBox(height: DesktopTokens.space20),
+          Text(
+            t('الشبكات المحفوظة', 'Saved networks'),
+            style: const TextStyle(
+              fontSize: 12.5,
+              height: 1.6,
+              color: DesktopTokens.meta,
+            ),
+          ),
+          const SizedBox(height: DesktopTokens.space8),
+          if (settings.networkCount == 0)
+            HrEmpty(t('مفيش شبكات محفوظة.', 'No saved networks.'))
+          else
+            Wrap(
+              spacing: DesktopTokens.space8,
+              runSpacing: DesktopTokens.space8,
+              children: [
+                for (var index = 0; index < settings.networkCount; index++)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      HrPill(
+                        'Network ${index + 1}',
+                        color: _removeNetworkIndex == index
+                            ? DesktopTokens.danger
+                            : DesktopTokens.secondary,
+                      ),
+                      const SizedBox(width: 6),
+                      FinanceButton(
+                        label: t('حذف', 'Delete'),
+                        onPressed: () => setState(() {
+                          _removeNetworkIndex =
+                              _removeNetworkIndex == index ? null : index;
+                          _settingsMessage = null;
+                        }),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          const SizedBox(height: DesktopTokens.space20),
+          Wrap(
+            spacing: DesktopTokens.space12,
+            runSpacing: DesktopTokens.space12,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            children: [
+              SizedBox(
+                width: 140,
+                child: FinanceField(
+                  label: t('بدء', 'Start'),
+                  controller: _workStart,
+                ),
+              ),
+              SizedBox(
+                width: 140,
+                child: FinanceField(
+                  label: t('نهاية', 'End'),
+                  controller: _workEnd,
+                ),
+              ),
+              HrGoldButton(
+                label: _settingsSaving
+                    ? t('جارٍ الحفظ...', 'Saving...')
+                    : t('احفظ الإعدادات', 'Save the settings'),
+                onPressed: _settingsSaving ? null : _saveSettings,
+              ),
+            ],
+          ),
+          if (_settingsMessage != null) ...[
+            const SizedBox(height: DesktopTokens.space12),
+            Text(
+              _settingsMessage!,
+              style: const TextStyle(
+                fontSize: 13,
+                color: DesktopTokens.accent,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
 }
 
 /// The card the person opens the page for: today, this month, and the punch.
@@ -758,57 +1292,6 @@ class _DayCard extends StatelessWidget {
             const SizedBox(height: DesktopTokens.space8),
             HrNote(record.manualReason!),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-/// The office network and the office code, read only. The web owns the two
-/// save actions; this panel says what the server says and nothing more.
-class _SettingsPanel extends StatelessWidget {
-  const _SettingsPanel({required this.settings, required this.arabic});
-
-  final AttendanceSettings settings;
-  final bool arabic;
-
-  @override
-  Widget build(BuildContext context) {
-    String t(String ar, String en) => arabic ? ar : en;
-    final network = settings.networkConfigured
-        ? settings.onOfficeNetworkNow
-              ? t('متحددة · أنت جوه الشبكة', 'Set · you are on it')
-              : t('متحددة · خارج الشبكة', 'Set · not on it')
-        : t('مش متحددة', 'Not set');
-    return HrPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          HrKeyValue(label: t('شبكة الشركة', 'Office network'), value: network),
-          HrKeyValue(
-            label: t('الشبكات المحفوظة', 'Saved networks'),
-            value: '${settings.networkCount}',
-          ),
-          HrKeyValue(
-            label: t('العنوان اللي السيرفر شايفه', 'Address the server sees'),
-            value: settings.clientIp.isEmpty ? '--' : settings.clientIp,
-          ),
-          HrKeyValue(
-            label: t('كود المكتب', 'Office code'),
-            value: settings.officeCodeEnabled
-                ? t(
-                    'شغال · الكود بيصلح ${settings.officeCodeSeconds} ثانية',
-                    'On · a code lasts ${settings.officeCodeSeconds}s',
-                  )
-                : t('مقفول', 'Off'),
-          ),
-          const SizedBox(height: DesktopTokens.space8),
-          HrNote(
-            t(
-              'تعديل الشبكات والكود من الويب.',
-              'Networks and the office code are edited on the web.',
-            ),
-          ),
         ],
       ),
     );
