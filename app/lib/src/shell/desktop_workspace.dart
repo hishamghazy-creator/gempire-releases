@@ -25,6 +25,7 @@ import '../screens/finance/invoices_page.dart';
 import '../screens/finance/periods_page.dart';
 import '../screens/finance/payroll_records_page.dart';
 import '../screens/finance/transaction_pages.dart';
+import '../screens/home/company_today_page.dart';
 import '../screens/leave_page.dart';
 import '../screens/notifications.dart';
 import '../screens/performance/kpi_performance_page.dart';
@@ -52,6 +53,9 @@ import 'workspace_chrome.dart';
 /// this set must open its screen, and a route outside it must stay out of the
 /// rail.
 const kScreenRoutes = <String>{
+  // The Home page, card for card with the web's "/". It has a rail row of its
+  // own (الرئيسية), so it belongs in the set.
+  '/',
   '/production-board',
   '/clients',
   '/attendance',
@@ -283,6 +287,8 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
           }
         }
         switch (destination.route) {
+          case '/':
+            return CompanyTodayPage(app: app, api: api, onOpen: open);
           case '/clients':
             return ClientsListPage(
               api: api,

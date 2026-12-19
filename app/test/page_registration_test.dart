@@ -19,6 +19,7 @@ import 'package:gempire_desktop/src/screens/communication/mail_page.dart';
 import 'package:gempire_desktop/src/screens/hr/departments_page.dart';
 import 'package:gempire_desktop/src/screens/hr/employees_page.dart';
 import 'package:gempire_desktop/src/screens/hr/hr_overview_page.dart';
+import 'package:gempire_desktop/src/screens/home/company_today_page.dart';
 import 'package:gempire_desktop/src/screens/hr/my_card_page.dart';
 import 'package:gempire_desktop/src/screens/finance/expense_categories_page.dart';
 import 'package:gempire_desktop/src/screens/finance/finance_overview_page.dart';
@@ -43,6 +44,8 @@ import 'nav_manifest_test.dart' show payload;
 
 /// The routes this build draws a real page for, and the page each one is.
 const routes = <String, Type>{
+  // The Home page carries a rail row of its own (الرئيسية).
+  '/': CompanyTodayPage,
   '/clients': ClientsListPage,
   '/attendance': AttendanceScreen,
   // No rail row of its own: the attendance page opens it, as the web does.
@@ -191,9 +194,9 @@ void main() {
       lessThan(rail.links.length),
       reason: 'something must be hidden, or this test proves nothing',
     );
-    // The two the verifier called out, plus the one we deliberately left out.
-    // The human-resources rows left this list when their pages landed.
-    for (final hidden in ['/employee-logins', '/']) {
+    // The one the verifier called out. ('/' left this list when the Home page
+    // landed: it has a rail row and a screen now.)
+    for (final hidden in ['/employee-logins']) {
       expect(
         drawnRoutes,
         isNot(contains(hidden)),
