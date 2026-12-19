@@ -77,13 +77,23 @@ class _PerformanceOverviewPageState extends State<PerformanceOverviewPage> {
       }
       final arabic = Directionality.of(context) == TextDirection.rtl;
       String t(String ar, String en) => arabic ? ar : en;
-      String total(int index, String label, String singular) {
+      String total(
+        int index,
+        String manyAr,
+        String manyEn,
+        String oneAr,
+        String oneEn,
+      ) {
         final result = answers?[index];
-        final number = (result?.ok == true) ? (result?.map?['total']) : null;
+        if (result?.ok != true) {
+          return t('العدد غير متاح', 'Count unavailable');
+        }
+        final number = result!.map?['total'];
         if (number is! int || number < 0) {
           return t('العدد غير متاح', 'Count unavailable');
         }
-        return '$number ${number == 1 ? singular : label}';
+        if (number == 1) return arabic ? oneAr : oneEn;
+        return '$number ${arabic ? manyAr : manyEn}';
       }
 
       return FinancePageBody(
@@ -102,7 +112,13 @@ class _PerformanceOverviewPageState extends State<PerformanceOverviewPage> {
                   'مؤشرات الأداء الرئيسية المحددة ومدى تتبع النشاط لها.',
                   'Defined KPIs and how the business is tracking against them.',
                 ),
-                footer: total(0, 'KPIs defined', 'KPI defined'),
+                footer: total(
+                  0,
+                  'مؤشرات الأداء الرئيسية',
+                  'KPIs defined',
+                  'مؤشر واحد',
+                  '1 KPI defined',
+                ),
                 onPressed: () => widget.onOpen('/performance'),
               ),
               OverviewCard(
@@ -111,7 +127,7 @@ class _PerformanceOverviewPageState extends State<PerformanceOverviewPage> {
                   'تقارير تشغيلية ومالية تم إنشاؤها.',
                   'Generated operational and financial reports.',
                 ),
-                footer: total(1, 'reports', 'report'),
+                footer: total(1, 'تقارير', 'reports', 'تقرير واحد', '1 report'),
                 onPressed: () => widget.onOpen('/reports'),
               ),
               OverviewCard(
@@ -120,7 +136,13 @@ class _PerformanceOverviewPageState extends State<PerformanceOverviewPage> {
                   'تعريفات مستوى الخدمة وساعات المهام التي تتبعها.',
                   'Service-level definitions and the task clocks tracking them.',
                 ),
-                footer: total(2, 'definitions', 'definition'),
+                footer: total(
+                  2,
+                  'تعريفات',
+                  'definitions',
+                  'تعريف واحد',
+                  '1 definition',
+                ),
                 onPressed: () => widget.onOpen('/sla'),
               ),
             ],

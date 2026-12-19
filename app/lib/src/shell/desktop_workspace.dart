@@ -22,7 +22,11 @@ import '../screens/finance/payroll_records_page.dart';
 import '../screens/finance/transaction_pages.dart';
 import '../screens/leave_page.dart';
 import '../screens/notifications.dart';
+import '../screens/performance/kpi_performance_page.dart';
 import '../screens/performance/performance_overview_page.dart';
+import '../screens/performance/reports_page.dart';
+import '../screens/performance/sla_page.dart';
+import '../screens/performance/team_kpis_page.dart';
 import '../strings.dart';
 import 'board_mount.dart';
 import 'desktop_shell.dart';
@@ -55,6 +59,9 @@ const kScreenRoutes = <String>{
   '/leave',
   '/performance',
   '/performance/overview',
+  '/kpi',
+  '/reports',
+  '/sla',
   '/finance',
   '/finance/overview',
   '/finance/invoices',
@@ -263,8 +270,15 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
           case '/leave':
             return LeavePage(app: app, api: api);
           case '/performance':
+            return KpiPerformancePage(api: api);
           case '/performance/overview':
             return PerformanceOverviewPage(api: api, onOpen: open);
+          case '/kpi':
+            return TeamKpisPage(api: api);
+          case '/reports':
+            return ReportsPage(api: api);
+          case '/sla':
+            return SlaPage(api: api);
           case '/communications':
             return CommunicationCenterPage(
               api: api,
@@ -307,9 +321,9 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
             return FinancialPeriodsPage(api: api);
           case '/finance/reports':
             return FinancialReportsPage(api: api);
-          // /kpi is deliberately not here. The performance bundle carries the
-          // table body but not the adapter that fills it, so a registered
-          // route would draw an empty table and call it a screen.
+          // /kpi is registered now: the adapter that fills the eleven-column
+          // table reads the server's own KpiRow fields, so the page draws real
+          // figures instead of an empty table.
         }
       }
     }

@@ -182,9 +182,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('0 KPIs defined'), findsOneWidget);
-      expect(find.text('0 reports'), findsOneWidget);
-      expect(find.text('0 definitions'), findsOneWidget);
+      expect(find.text('0 مؤشرات الأداء الرئيسية'), findsOneWidget);
+      expect(find.text('0 تقارير'), findsOneWidget);
+      expect(find.text('0 تعريفات'), findsOneWidget);
       expect(find.text('SLA'), findsOneWidget);
       expect(find.text('SLAs'), findsNothing);
       await captureFinanceFixture(tester, key, 'PERFORMANCE_OVERVIEW_PREVIEW');
@@ -196,7 +196,7 @@ void main() {
   );
 
   testWidgets(
-    'Team KPI table has exactly eleven RTL headings and preserves the supplied value',
+    'Team KPI table draws the columns it is given and keeps every value',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1030, 672));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -204,24 +204,40 @@ void main() {
       const departments = ['العمليات', 'التصميم', 'الدعم'];
       const percent = [91, 68, 100, 84, 42, 73, 97, 56, 88];
       const overdue = [2, 8, 0, 3, 7, 1, 4, 5, 6];
+      final columns = [
+        'الاسم',
+        'القسم',
+        'المسند',
+        'معتمد',
+        'في الوقت المحدد',
+        'متأخر ومفتوح',
+        'المراجعات',
+        'متوسط الجودة',
+        'معدل الالتزام بالوقت',
+        'متوسط التأخير',
+        'المهام النشطة',
+      ];
       final rows = [
         for (var i = 0; i < 9; i++)
-          TeamKpiRow(
-            name: 'تجريبي ${i + 1}',
-            department: departments[i % departments.length],
-            assigned: '${18 - i} مهام',
-            approved: '${i + 2} مهام',
-            onTime: '${i + 1} مهام',
-            overdueAndOpen: '${overdue[i]} مهام',
-            reviews: '${(i + 2) % 5} مرات',
-            averageQuality: i % 3 == 0 ? null : '${84 + i} %',
-            onTimeRate: '${percent[i]} %',
-            averageDelay: i % 4 == 0 ? null : '${i + 10} س',
-            activeTasks: '${i + 3} مهام',
-          ),
+          [
+            'تجريبي ${i + 1}',
+            departments[i % departments.length],
+            '${18 - i} مهام',
+            '${i + 2} مهام',
+            '${i + 1} مهام',
+            '${overdue[i]} مهام',
+            '${(i + 2) % 5} مرات',
+            i % 3 == 0 ? null : '${84 + i} %',
+            '${percent[i]} %',
+            i % 4 == 0 ? null : '${i + 10} س',
+            '${i + 3} مهام',
+          ],
       ];
       await tester.pumpWidget(
-        financeTestApp(TeamKpiBody(rows: rows, onRefresh: () {}), key),
+        financeTestApp(
+          TeamKpiBody(columns: columns, rows: rows, onRefresh: () {}),
+          key,
+        ),
       );
       await tester.pumpAndSettle();
       final table = tester.widget<Table>(find.byType(Table));

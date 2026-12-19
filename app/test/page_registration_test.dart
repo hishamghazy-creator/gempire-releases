@@ -24,7 +24,11 @@ import 'package:gempire_desktop/src/screens/finance/payroll_records_page.dart';
 import 'package:gempire_desktop/src/screens/finance/transaction_pages.dart';
 import 'package:gempire_desktop/src/screens/leave_page.dart';
 import 'package:gempire_desktop/src/screens/notifications.dart';
+import 'package:gempire_desktop/src/screens/performance/kpi_performance_page.dart';
 import 'package:gempire_desktop/src/screens/performance/performance_overview_page.dart';
+import 'package:gempire_desktop/src/screens/performance/reports_page.dart';
+import 'package:gempire_desktop/src/screens/performance/sla_page.dart';
+import 'package:gempire_desktop/src/screens/performance/team_kpis_page.dart';
 import 'package:gempire_desktop/src/shell/desktop_shell.dart';
 import 'package:gempire_desktop/src/shell/desktop_workspace.dart';
 import 'package:gempire_desktop/src/shell/nav_presentation.dart';
@@ -44,7 +48,11 @@ const routes = <String, Type>{
   '/communications/policies': CommunicationPoliciesPage,
   '/communications/providers': MeetingProvidersPage,
   '/leave': LeavePage,
+  '/performance': KpiPerformancePage,
   '/performance/overview': PerformanceOverviewPage,
+  '/kpi': TeamKpisPage,
+  '/reports': ReportsPage,
+  '/sla': SlaPage,
   '/finance/overview': FinanceOverviewPage,
   '/finance/invoices': InvoicesPage,
   '/finance/payments': PaymentsPage,
@@ -75,10 +83,8 @@ void main() {
           home: Scaffold(
             body: AnimatedBuilder(
               animation: app,
-              builder: (_, _) => DesktopWorkspace(
-                app: app,
-                initialRoute: entry.key,
-              ),
+              builder: (_, _) =>
+                  DesktopWorkspace(app: app, initialRoute: entry.key),
             ),
           ),
         ),
@@ -110,15 +116,15 @@ void main() {
     app.navRail = NavRail.tryFromCurrentJson(payload('owner'))!;
     app.pageApi = PageApi.fake(const ApiResult.offline());
 
-    // /kpi is in the rail and its table body exists, but the adapter that
-    // fills it is not in this build, so it must stay a stated gap.
+    // /employees is in the rail and has no screen in this build, so it must
+    // stay a stated gap.
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: AnimatedBuilder(
             animation: app,
             builder: (_, _) =>
-                DesktopWorkspace(app: app, initialRoute: '/kpi'),
+                DesktopWorkspace(app: app, initialRoute: '/employees'),
           ),
         ),
       ),
@@ -154,7 +160,9 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 50));
 
-    final drawn = tester.widget<DesktopShell>(find.byType(DesktopShell)).manifest!;
+    final drawn = tester
+        .widget<DesktopShell>(find.byType(DesktopShell))
+        .manifest!;
     final drawnRoutes = drawn.links.map((row) => row.route).toSet();
     final expected = rail.links
         .map((row) => row.route)
@@ -172,7 +180,7 @@ void main() {
       reason: 'something must be hidden, or this test proves nothing',
     );
     // The two the verifier called out, plus the one we deliberately left out.
-    for (final hidden in ['/kpi', '/employees', '/']) {
+    for (final hidden in ['/employees', '/']) {
       expect(
         drawnRoutes,
         isNot(contains(hidden)),
