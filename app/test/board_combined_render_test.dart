@@ -66,9 +66,10 @@ const _files = [
 
 /// One card carrying everything the seven areas added.
 class _Combined extends BoardData {
-  _Combined({this.approved = true});
-
-  final bool approved;
+  /// The card stands approved: every stage done, so the lamp is the web's
+  /// green tick. The state is supplied by the details, as the mirror supplies
+  /// it; the fixture does not have to earn it.
+  static const approved = true;
 
   @override
   final projects = const [BoardProject(1, 'THE CREPE COMPANY')];
@@ -300,10 +301,16 @@ void main() {
       _shell(
         Scaffold(
           backgroundColor: const Color(0xff080809),
-          body: Center(
-            child: SizedBox(
-              width: 340,
-              child: ProductionBoardCard(
+          // A scroll view, not a Center: the card's Column is mainAxisSize.max,
+          // so a bounded box would stretch the card to the window and draw dead
+          // space under its last row. Unbounded height is how the board itself
+          // lays it out inside a column, and it is what makes the card hug its
+          // content here.
+          body: SingleChildScrollView(
+            child: Center(
+              child: SizedBox(
+                width: 340,
+                child: ProductionBoardCard(
                 task: fixture.cards.first,
                 details: fixture.details(1),
                 projectLabel: 'THE CREPE COMPANY',
@@ -316,9 +323,10 @@ void main() {
                   headers: const {},
                   save: (id, name) async => null,
                 ),
-                onOpen: () {},
-                onAssign: () {},
-                onMove: () {},
+                  onOpen: () {},
+                  onAssign: () {},
+                  onMove: () {},
+                ),
               ),
             ),
           ),

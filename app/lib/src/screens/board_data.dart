@@ -213,9 +213,18 @@ class BoardPostStage {
           (status != null && _waiting.contains(status)));
 
   /// The one word the row ends with, in the reader's language.
+  ///
+  /// The Arabic is the web's own table, verbatim: "Stage finished" is
+  /// المرحلة خلصت and "Stage finished, waiting for review" is
+  /// المرحلة خلصت، مستنية المراجعة (audit of 19 December 2026, read out of the
+  /// shipped web assembly at 1.3.148). The in-progress word is left as it is
+  /// on purpose: the table carries three keys for that idea - Running =
+  /// شغالة, In progress = قيد التنفيذ, Working on it = شغال عليه - and which of
+  /// them a stage's own state uses is a question for the owner, not a
+  /// substitution to guess.
   String stateWord(bool ar) => done
-      ? (ar ? 'خلصت' : 'Done')
+      ? (ar ? 'المرحلة خلصت' : 'Done')
       : waiting
-      ? (ar ? 'مستنية المراجعة' : 'Waiting for review')
+      ? (ar ? 'المرحلة خلصت، مستنية المراجعة' : 'Waiting for review')
       : (ar ? 'شغالة' : 'In progress');
 }
