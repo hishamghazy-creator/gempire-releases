@@ -104,10 +104,11 @@ void main() {
       expect(find.text('75.65'), findsOneWidget);
       expect(find.text('12.34'), findsOneWidget);
       expect(find.textContaining('EGP'), findsNothing);
-      expect(api.gets.map((value) => value.$1).take(3).toSet(), {
+      expect(api.gets.map((value) => value.$1).toSet(), {
         '/financial-reports/revenue',
         '/financial-reports/receivables',
         '/financial-reports/aging',
+        '/financial-reports/expenses',
       });
     },
   );
@@ -134,7 +135,9 @@ void main() {
       financeTestApp(FinancialReportsPage(api: api), GlobalKey()),
     );
     await tester.pumpAndSettle();
-    expect(find.text('تعذّر تحميل البيانات.'), findsNWidgets(2));
+    // Revenue, aging and the expenses report have no usable answer here, so
+    // each says so; the receivables figure is real and must still print.
+    expect(find.text('تعذّر تحميل البيانات.'), findsNWidgets(3));
     expect(find.text('37.11 مستحقة'), findsOneWidget);
     expect(find.text('لم يرجع الخادم تفاصيل الذمم.'), findsOneWidget);
     expect(find.text('لا توجد ذمم مدينة مستحقة.'), findsNothing);

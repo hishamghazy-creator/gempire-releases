@@ -7,6 +7,7 @@ import 'package:gempire_sync/gempire_sync.dart';
 import '../../page_api.dart';
 import '../finance/finance_reader.dart';
 import 'performance_data.dart';
+import 'kpi_setup.dart';
 import 'performance_kpi_empty_body.dart';
 import 'team_kpi_body.dart';
 
@@ -32,6 +33,19 @@ class TeamKpisPage extends StatefulWidget {
 class _TeamKpisPageState extends State<TeamKpisPage> {
   final _reader = FinanceReader<(ApiResult, List<TeamKpiPerson>?)>();
 
+  /// The configured KPI list, `GET /kpi/metrics`. Only management reads it:
+  /// everyone else is answered with the enabled rows alone, and only
+  /// management may add one or hide one.
+  final _metrics = FinanceReader<(ApiResult, List<KpiMetric>?)>();
+  int? _busyId;
+  bool _adding = false, _invalid = false;
+
+  /// True only when the team read itself succeeded. The person's own row is
+  /// also a success, but it says nothing about being allowed to change the
+  /// list, so it never turns the setup block on.
+  bool _canManage = false;
+  ApiResult? _writeFailure;
+
   @override
   void initState() {
     super.initState();
@@ -47,14 +61,19 @@ class _TeamKpisPageState extends State<TeamKpisPage> {
   @override
   void dispose() {
     _reader.dispose();
+    _metrics.dispose();
     super.dispose();
   }
 
   Future<void> _read() async {
     final api = widget.api;
+    _canManage = false;
     await _reader.load(() async {
       final team = await api.get('/kpi/employees');
-      if (team.ok) return (team, _people(team.json));
+      if (team.ok) {
+        _canManage = true;
+        return (team, _people(team.json));
+      }
       // Not management: the server refuses the team view and the person's own
       // row is the one the web shows them instead.
       if (team.status == 403 || team.kind == ApiResultKind.notFound) {
@@ -70,6 +89,111 @@ class _TeamKpisPageState extends State<TeamKpisPage> {
         _reader.value?.$1.kind == ApiResultKind.unauthorized) {
       widget.onUnauthorized?.call();
     }
+    // The team read is management-only, so its success is what says this
+    // person may change the KPI list at all. A refused read leaves the setup
+    // block out entirely rather than drawing buttons that answer 403.
+    if (mounted && identical(api, widget.api) && _canManage) {
+      await _loadMetrics();
+    }
+  }
+
+  Future<void> _loadMetrics() async {
+    final api = widget.api;
+    await _metrics.load(() async {
+      final result = await api.get('/kpi/metrics');
+      if (!result.ok) return (result, null);
+      final rows = bareRows(result.json);
+      if (rows == null) return (result, null);
+      return (result, [for (final row in rows) KpiMetric.fromJson(row)]);
+    });
+  }
+
+  /// Hides or shows one KPI. The row stays in the server's table either way, so
+  /// a hidden KPI can come back without being retyped.
+  ///
+  /// PATCH: this write waits on the shared transport accepting more than GET
+  /// and POST. The call is written as the web makes it; until that transport
+  /// patch lands it answers as a failed send, which the block reports.
+  Future<void> _toggle(KpiMetric metric, bool enabled) async {
+    if (_busyId != null) return;
+    setState(() {
+      _busyId = metric.id;
+      _writeFailure = null;
+    });
+    final result = await widget.api.patch(
+      '/kpi/metrics/${metric.id}',
+      body: {'enabled': enabled},
+    );
+    if (!mounted) return;
+    if (result.kind == ApiResultKind.unauthorized) {
+      widget.onUnauthorized?.call();
+      return;
+    }
+    setState(() {
+      _busyId = null;
+      _writeFailure = result.ok ? null : result;
+    });
+    if (result.ok) await _loadMetrics();
+  }
+
+  /// Adds a manual KPI: the name the person typed, an optional unit, and the
+  /// code the server requires derived from the name.
+  Future<void> _add(String label, String? unit) async {
+    if (label.isEmpty) {
+      setState(() {
+        _invalid = true;
+        _writeFailure = null;
+      });
+      return;
+    }
+    final known = _metrics.value?.$2 ?? const <KpiMetric>[];
+    var last = 0;
+    for (final metric in known) {
+      if (metric.sortOrder > last) last = metric.sortOrder;
+    }
+    setState(() {
+      _adding = true;
+      _invalid = false;
+      _writeFailure = null;
+    });
+    final result = await widget.api.post(
+      '/kpi/metrics',
+      body: {
+        'code': kpiCodeFor(
+          label,
+          seed: DateTime.now().millisecondsSinceEpoch,
+        ),
+        'label': label,
+        'kind': 'manual',
+        if (unit != null) 'unit': unit,
+        'sort_order': last + 1,
+      },
+    );
+    if (!mounted) return;
+    if (result.kind == ApiResultKind.unauthorized) {
+      widget.onUnauthorized?.call();
+      return;
+    }
+    setState(() {
+      _adding = false;
+      _writeFailure = result.ok ? null : result;
+    });
+    if (result.ok) await _loadMetrics();
+  }
+
+  /// The setup block, or null for someone who may not change the list.
+  Widget? _setupBlock() {
+    final metrics = _metrics.value?.$2;
+    if (metrics == null) return null;
+    return KpiSetupBlock(
+      metrics: metrics,
+      busyId: _busyId,
+      adding: _adding,
+      invalid: _invalid,
+      failed: _writeFailure != null,
+      onToggle: (metric, enabled) => _toggle(metric, enabled),
+      onAdd: (label, unit) => _add(label, unit),
+    );
   }
 
   List<TeamKpiPerson>? _people(Object? json) {
@@ -104,6 +228,7 @@ class _TeamKpisPageState extends State<TeamKpisPage> {
           columns: _flatColumns(arabic),
           rows: const [],
           onRefresh: _read,
+          after: _setupBlock(),
           message: t(
             'تعذّر تحميل بيانات الأداء.',
             'Could not load the performance data.',
@@ -124,6 +249,7 @@ class _TeamKpisPageState extends State<TeamKpisPage> {
       ];
       return TeamKpiBody(
         columns: columns,
+        after: _setupBlock(),
         rows: [
           for (final person in people)
             [

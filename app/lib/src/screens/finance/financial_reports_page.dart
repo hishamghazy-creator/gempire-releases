@@ -7,6 +7,7 @@ import '../../page_api.dart';
 import 'finance_reader.dart';
 import 'finance_snapshot.dart';
 import 'finance_widgets.dart';
+import 'report_cards.dart';
 import 'report_data.dart';
 
 class FinancialReportsPage extends StatefulWidget {
@@ -51,7 +52,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
     final api = widget.api;
     await _reader.load(
       () => Future.wait([
-        for (final part in ['revenue', 'receivables', 'aging'])
+        for (final part in ['revenue', 'receivables', 'aging', 'expenses'])
           api.get('/financial-reports/$part'),
       ]),
     );
@@ -86,6 +87,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
       final revenue = _decode(0, RevenueReportData.fromJson);
       final receivables = _decode(1, ReceivablesReportData.fromJson);
       final aging = _decode(2, AgingReportData.fromJson);
+      final expenses = _decode(3, ExpensesReportData.fromJson);
       final unavailable = t(
         'تعذّر تحميل البيانات.',
         'Could not load this data.',
@@ -107,19 +109,10 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
               child: Text(t('جارٍ تحميل التقارير...', 'Loading reports...')),
             )
           else ...[
-            FinancePanel(
-              eyebrow: t('الإيرادات', 'Revenue'),
-              title: revenue?.issued.display() ?? unavailable,
-              headingGap: 29,
-              child: _muted(
-                revenue == null
-                    ? null
-                    : t(
-                        'المُحصّل ${revenue.collected.display()} عبر ${revenue.invoiceCount} فاتورة.',
-                        'Collected ${revenue.collected.display()} across ${revenue.invoiceCount} invoices.',
-                      ),
-              ),
-            ),
+            // The web's Revenue report leads with three figures side by
+            // side; the desktop prints the same three, not a sentence that
+            // folds two of them into the third.
+            RevenueReportCard(data: revenue, unavailable: unavailable),
             FinancePanel(
               eyebrow: t('الذمم المدينة', 'Receivables'),
               title: receivables == null
@@ -182,6 +175,11 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
                           ],
                       ],
                     ),
+            ),
+            ExpensesReportCard(data: expenses, unavailable: unavailable),
+            ProjectFinancialsCard(
+              api: widget.api,
+              onUnauthorized: widget.onUnauthorized,
             ),
           ],
         ],

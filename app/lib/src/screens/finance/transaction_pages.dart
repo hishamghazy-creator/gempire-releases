@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:gempire_sync/gempire_sync.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../../page_api.dart';
 import 'finance_date_field.dart';
@@ -53,6 +54,19 @@ class ExpensesPage extends StatelessWidget {
   );
 }
 
+/// The payment methods the server's own `payment_method` catalog is seeded
+/// with (migration 026): cash, bank_transfer, card, wallet, other. No route
+/// reads that table, and the web's picker offers exactly these five with
+/// these words, so the desktop offers the same five rather than an empty list
+/// behind a "not set up yet" note.
+const _paymentMethods = <String, (String, String)>{
+  'cash': ('نقدًا', 'Cash'),
+  'bank_transfer': ('تحويل بنكي', 'Bank Transfer'),
+  'card': ('بطاقة', 'Card'),
+  'wallet': ('المحفظة', 'Wallet'),
+  'other': ('أخرى', 'Other'),
+};
+
 class _TransactionPage extends StatefulWidget {
   const _TransactionPage({
     super.key,
@@ -77,11 +91,16 @@ class _TransactionPageState extends State<_TransactionPage> {
   final _reference = TextEditingController();
   final _category = TextEditingController();
   final _description = TextEditingController();
+  final _payee = TextEditingController();
+  final _receipt = TextEditingController();
   final _reader = FinanceReader<(ApiResult, int?, List<List<String>>?)>();
   late DateTime _date;
   String _scope = 'company';
   String _status = '';
+  String? _method;
   int _revision = 0;
+  bool _saving = false, _invalid = false;
+  ApiResult? _writeFailure;
   String get _path => widget.expense ? '/expenses' : '/payments';
   String t(String ar, String en) =>
       Directionality.of(context) == TextDirection.rtl ? ar : en;
@@ -90,6 +109,9 @@ class _TransactionPageState extends State<_TransactionPage> {
   void initState() {
     super.initState();
     _date = DateUtils.dateOnly(widget.today ?? DateTime.now());
+    // The web opens the payment picker on cash; the expense picker on no
+    // method at all, which the server accepts as an unset field.
+    if (!widget.expense) _method = 'cash';
     _refresh();
   }
 
@@ -102,6 +124,8 @@ class _TransactionPageState extends State<_TransactionPage> {
       _reference,
       _category,
       _description,
+      _payee,
+      _receipt,
     ]) {
       controller.dispose();
     }
@@ -163,17 +187,98 @@ class _TransactionPageState extends State<_TransactionPage> {
     return '${amount.displayTwoDecimals()} ${financeValue<String>(row, 'currency')}';
   }
 
+  /// Records what was typed. The server takes a decimal as JSON text, so the
+  /// amount is checked here and sent exactly as written rather than through a
+  /// double; anything that is not a decimal never leaves the window.
+  Future<void> _submit() async {
+    if (_saving) return;
+    final amount = _amount.text.trim();
+    final currency = _currency.text.trim();
+    final clientId = int.tryParse(_client.text.trim());
+    final invalid = amount.isEmpty ||
+        ServerAmount.read(amount) == null ||
+        currency.length != 3 ||
+        (!widget.expense && (clientId == null || clientId < 1));
+    if (invalid) {
+      setState(() {
+        _invalid = true;
+        _writeFailure = null;
+      });
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _invalid = false;
+      _writeFailure = null;
+    });
+    final iso = DateFormat('yyyy-MM-dd', 'en_US');
+    final result = await widget.api.post(
+      _path,
+      body: widget.expense
+          ? {
+              'scope_type': _scope,
+              'amount': amount,
+              'currency': currency.toUpperCase(),
+              'expense_date': iso.format(_date),
+              'category': _category.text.trim(),
+              'description': _description.text.trim(),
+              if (_payee.text.trim().isNotEmpty) 'payee': _payee.text.trim(),
+              if (_method != null) 'payment_method': _method,
+              if (_receipt.text.trim().isNotEmpty)
+                'attachment_reference': _receipt.text.trim(),
+            }
+          : {
+              'client_id': clientId,
+              'payment_date': iso.format(_date),
+              'amount': amount,
+              'currency': currency.toUpperCase(),
+              'method': _method ?? 'cash',
+              if (_reference.text.trim().isNotEmpty)
+                'reference': _reference.text.trim(),
+              if (_payee.text.trim().isNotEmpty)
+                'payer_description': _payee.text.trim(),
+            },
+    );
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _writeFailure = result.ok ? null : result;
+    });
+    if (result.kind == ApiResultKind.unauthorized) {
+      widget.onUnauthorized?.call();
+      return;
+    }
+    if (result.ok) {
+      _amount.clear();
+      _reference.clear();
+      _receipt.clear();
+      _description.clear();
+      await _refresh();
+    }
+  }
+
   Widget _dateField() =>
       FinanceDateField(label: t('التاريخ', 'Date'), date: _date);
   Widget _amountField() => FinanceField(
     label: t('المبلغ', 'Amount'),
     controller: _amount,
-    enabled: false,
+    number: true,
   );
   Widget _currencyField() => FinanceField(
     label: t('العملة', 'Currency'),
     controller: _currency,
-    enabled: false,
+  );
+  Widget _methodField() => FinanceDropdown<String>(
+    label: t('الطريقة', 'Method'),
+    options: {
+      if (widget.expense) '': t('—', '—'),
+      for (final entry in _paymentMethods.entries)
+        entry.key: t(entry.value.$1, entry.value.$2),
+    },
+    value: _method,
+    onSelected: (method) => setState(
+      () => _method = widget.expense && method.isEmpty ? null : method,
+    ),
   );
 
   @override
@@ -213,87 +318,123 @@ class _TransactionPageState extends State<_TransactionPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  widget.expense
-                      ? t(
-                          'إرسال المصروفات غير متاح. يجب إعداد فئات المصروفات وطرق الدفع والحسابات المالية أولًا.',
-                          'Expense submission is unavailable until expense categories, payment methods and financial accounts are set up.',
-                        )
-                      : t(
-                          'تسجيل المدفوعات غير متاح. يجب إعداد طرق الدفع والحسابات المالية أولًا.',
-                          'Payment recording is unavailable until payment methods and financial accounts are set up.',
-                        ),
+                FinanceFormGrid(
+                  fields: widget.expense
+                      ? [
+                          FinanceDropdown<String>(
+                            label: t('النطاق', 'Scope'),
+                            options: {
+                              'company': t('الشركة', 'Company'),
+                              'project': t('المشروع', 'Project'),
+                              'client': t('العميل', 'Client'),
+                              'employee': t('الموظف', 'Employee'),
+                            },
+                            value: _scope,
+                            onSelected: (scope) =>
+                                setState(() => _scope = scope),
+                          ),
+                          _amountField(),
+                          _currencyField(),
+                          FinanceField(
+                            label: t('رمز الفئة', 'Category code'),
+                            controller: _category,
+                          ),
+                          _dateField(),
+                        ]
+                      : [
+                          FinanceField(
+                            label: t('معرّف العميل', 'Client ID'),
+                            controller: _client,
+                            number: true,
+                          ),
+                          _dateField(),
+                          _amountField(),
+                          _currencyField(),
+                          _methodField(),
+                          FinanceField(
+                            label: t('المرجع', 'Reference'),
+                            controller: _reference,
+                          ),
+                        ],
                 ),
-                const SizedBox(height: 18),
-                ExcludeFocus(
-                  child: IgnorePointer(
-                    child: FinanceFormGrid(
-                      fields: widget.expense
-                          ? [
-                              FinanceDropdown<String>(
-                                label: t('النطاق', 'Scope'),
-                                options: {
-                                  'company': t('الشركة', 'Company'),
-                                  'project': t('المشروع', 'Project'),
-                                  'client': t('العميل', 'Client'),
-                                  'employee': t('الموظف', 'Employee'),
-                                },
-                                value: _scope,
-                                enabled: false,
-                                onSelected: (scope) =>
-                                    setState(() => _scope = scope),
-                              ),
-                              _amountField(),
-                              _currencyField(),
-                              FinanceField(
-                                label: t('رمز الفئة', 'Category code'),
-                                controller: _category,
-                                enabled: false,
-                              ),
-                              _dateField(),
-                            ]
-                          : [
-                              FinanceField(
-                                label: t('معرّف العميل', 'Client ID'),
-                                controller: _client,
-                                enabled: false,
-                                number: true,
-                              ),
-                              _dateField(),
-                              _amountField(),
-                              _currencyField(),
-                              FinanceDropdown<String>(
-                                label: t('الطريقة', 'Method'),
-                                options: const {},
-                                value: null,
-                                onSelected: (_) {},
-                              ),
-                              FinanceField(
-                                label: t('المرجع', 'Reference'),
-                                controller: _reference,
-                                enabled: false,
-                              ),
-                            ],
-                    ),
-                  ),
-                ),
+                const SizedBox(height: 40),
                 if (widget.expense) ...[
-                  const SizedBox(height: 40),
-                  FinanceField(
-                    label: t('الوصف', 'Description'),
-                    controller: _description,
-                    enabled: false,
+                  FinanceFormGrid(
+                    fields: [
+                      FinanceField(
+                        label: t('الوصف', 'Description'),
+                        controller: _description,
+                      ),
+                      _methodField(),
+                      FinanceField(
+                        label: t('مدفوع لـ', 'Paid to'),
+                        controller: _payee,
+                      ),
+                      FinanceField(
+                        label: t('مرجع الإيصال', 'Receipt reference'),
+                        controller: _receipt,
+                      ),
+                    ],
                   ),
+                  const SizedBox(height: 40),
                 ],
-                const SizedBox(height: 20),
+                if (!widget.expense)
+                  FinanceFormGrid(
+                    fields: [
+                      FinanceField(
+                        label: t('مِن مين', 'From (payer)'),
+                        controller: _payee,
+                      ),
+                    ],
+                  ),
+                if (!widget.expense) const SizedBox(height: 40),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: FinanceButton(
-                    label: widget.expense
+                    label: _saving
+                        ? t('جارٍ التسجيل...', 'Saving...')
+                        : widget.expense
                         ? t('إرسال المصروف', 'Submit Expense')
                         : t('تسجيل الدفعة', 'Record Payment'),
+                    onPressed: _saving ? null : _submit,
                   ),
                 ),
+                if (_invalid)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      widget.expense
+                          ? t(
+                              'اكتب المبلغ ورموز العملة والفئة.',
+                              'Enter the amount, the currency code and the category.',
+                            )
+                          : t(
+                              'اكتب معرّف العميل والمبلغ والعملة.',
+                              'Enter the client id, the amount and the currency.',
+                            ),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                if (_writeFailure != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      widget.expense
+                          ? t(
+                              'تعذّر إرسال المصروف.',
+                              'Could not submit the expense.',
+                            )
+                          : t(
+                              'تعذّر تسجيل الدفعة.',
+                              'Could not record the payment.',
+                            ),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

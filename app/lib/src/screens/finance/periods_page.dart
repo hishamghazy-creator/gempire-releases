@@ -9,6 +9,7 @@ import 'finance_date_field.dart';
 import 'finance_reader.dart';
 import 'finance_snapshot.dart';
 import 'finance_widgets.dart';
+import 'payroll_people.dart';
 
 class FinancialPeriodsPage extends StatelessWidget {
   const FinancialPeriodsPage({
@@ -294,6 +295,29 @@ class _PeriodsPageState extends State<_PeriodsPage> {
                     ),
                   ),
           ),
+          // The web's Payroll section carries these four under the periods:
+          // one employee's pay, then the bonuses, the deductions and the
+          // advances that make it up.
+          if (widget.payroll) ...[
+            EmployeePayCard(
+              api: widget.api,
+              onUnauthorized: widget.onUnauthorized,
+            ),
+            PayAdjustmentCard(
+              api: widget.api,
+              bonuses: true,
+              onUnauthorized: widget.onUnauthorized,
+            ),
+            PayAdjustmentCard(
+              api: widget.api,
+              bonuses: false,
+              onUnauthorized: widget.onUnauthorized,
+            ),
+            AdvancesCard(
+              api: widget.api,
+              onUnauthorized: widget.onUnauthorized,
+            ),
+          ],
         ],
       );
     },

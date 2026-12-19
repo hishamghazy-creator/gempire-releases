@@ -20,6 +20,7 @@ class TeamKpiBody extends StatelessWidget {
     this.onRefresh,
     this.loading = false,
     this.message,
+    this.after,
   });
   final List<String> columns;
   final List<List<String?>> rows;
@@ -29,6 +30,10 @@ class TeamKpiBody extends StatelessWidget {
   /// Drawn in place of the table when the read failed. Null means the table
   /// itself is the answer.
   final String? message;
+
+  /// Drawn under the table: the KPI setup block, which only management sees.
+  /// Null leaves the page exactly as the table alone.
+  final Widget? after;
 
   @override
   Widget build(BuildContext context) {
@@ -140,6 +145,10 @@ class TeamKpiBody extends StatelessWidget {
               ),
             ),
           ),
+        if (after != null) ...[
+          const SizedBox(height: DesktopTokens.space32),
+          after!,
+        ],
       ],
     );
   }

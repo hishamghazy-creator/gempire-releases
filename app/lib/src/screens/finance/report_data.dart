@@ -85,3 +85,53 @@ class AgingReportBucket {
   final ReportAmount outstanding;
   final int invoiceCount;
 }
+
+/// `GET /financial-reports/expenses` -> `{items: [{category,
+/// total_approved, total_pending}]}`.
+///
+/// The report groups the `expense` table by category and sums approved and
+/// pending separately; neither total carries a currency of its own, so the
+/// figure is printed the way the server spells it and no currency is invented.
+class ExpensesReportData {
+  ExpensesReportData.fromJson(Map<String, Object?> json)
+    : items = financeRows(
+        json['items'],
+      ).map(ExpenseCategoryRow.fromJson).toList(growable: false);
+  final List<ExpenseCategoryRow> items;
+}
+
+class ExpenseCategoryRow {
+  ExpenseCategoryRow.fromJson(Map<String, Object?> json)
+    : category = financeValue<String>(json, 'category'),
+      approved = _sum(json, 'total_approved'),
+      pending = _sum(json, 'total_pending');
+  final String category;
+  final ServerAmount approved, pending;
+
+  static ServerAmount _sum(Map<String, Object?> json, String key) {
+    final value = ServerAmount.read(json[key]);
+    if (value == null) throw FormatException('Invalid $key');
+    return value;
+  }
+}
+
+/// `GET /financial-reports/project-financials/{project_id}` ->
+/// `{project_id, revenue, applicable_expenses, applicable_adjustments,
+/// project_financial_result}`. The result is the server's own subtraction;
+/// this type never recomputes it.
+class ProjectFinancialsData {
+  ProjectFinancialsData.fromJson(Map<String, Object?> json)
+    : projectId = financeValue<int>(json, 'project_id'),
+      revenue = _figure(json, 'revenue'),
+      expenses = _figure(json, 'applicable_expenses'),
+      adjustments = _figure(json, 'applicable_adjustments'),
+      result = _figure(json, 'project_financial_result');
+  final int projectId;
+  final ServerAmount revenue, expenses, adjustments, result;
+
+  static ServerAmount _figure(Map<String, Object?> json, String key) {
+    final value = ServerAmount.read(json[key]);
+    if (value == null) throw FormatException('Invalid $key');
+    return value;
+  }
+}
