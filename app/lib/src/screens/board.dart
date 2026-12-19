@@ -4,7 +4,6 @@ import 'package:gempire_sync/gempire_sync.dart';
 import '../app_state.dart';
 import '../board_posts.dart';
 import '../strings.dart';
-import '../design/desktop_tokens.dart';
 import '../theme.dart';
 import '../widgets/status_banner.dart';
 import '../widgets/leave_request.dart';
