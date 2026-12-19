@@ -193,11 +193,14 @@ class _ReportsPageState extends State<ReportsPage> {
               scrollDirection: Axis.horizontal,
               child: DataTable(
                 columns: [
+                  // Four columns, as the web draws them: the period is one
+                  // range cell rather than a From and a To, and the third
+                  // column is the scope rather than the recipient
+                  // (performance parity, 19 December 2026).
                   for (final name in [
                     t('النوع', 'Type'),
-                    t('من', 'From'),
-                    t('إلى', 'To'),
-                    t('المستلم', 'Recipient'),
+                    t('الفترة', 'Period'),
+                    t('النطاق', 'Scope'),
                     t('تم الإنشاء', 'Generated at'),
                   ])
                     DataColumn(label: Text(name)),
@@ -207,9 +210,13 @@ class _ReportsPageState extends State<ReportsPage> {
                     DataRow(
                       cells: [
                         DataCell(Text(_typeLabel(row.type, arabic))),
-                        DataCell(Text(_date(row.periodStart, arabic))),
-                        DataCell(Text(_date(row.periodEnd, arabic))),
-                        DataCell(Text(_recipient(row, t))),
+                        DataCell(
+                          Text(
+                            '${_date(row.periodStart, arabic)} – '
+                            '${_date(row.periodEnd, arabic)}',
+                          ),
+                        ),
+                        DataCell(Text(_scope(row, t, arabic))),
                         DataCell(Text(_moment(row.generatedAt, arabic))),
                       ],
                     ),
@@ -341,14 +348,20 @@ class _ReportsPageState extends State<ReportsPage> {
   String _role(int? id, String Function(String, String) t) =>
       id == null ? t('كل الأدوار', 'All roles') : '\u2066$id\u2069';
 
-  String _recipient(ReportEntry row, String Function(String, String) t) {
-    if (row.recipientClientId case final id?) {
-      return '\u2066client $id\u2069';
+  /// The scope in words, with a Latin digit: العميل 7، الموظف 12، كل المؤسسة
+  /// on the Arabic side and Client 7 / Employee 12 / Org-wide in English.
+  /// The payload carries the ids only - the names need a join the server does
+  /// not do yet (reporting.py joins the client row already; the employee name
+  /// would come off a join on recipient_user_id).
+  String _scope(ReportEntry row, String Function(String, String) t, bool ar) {
+    String id(int value) => '\u2066$value\u2069';
+    if (row.recipientClientId case final value?) {
+      return ar ? 'العميل ${id(value)}' : 'Client ${id(value)}';
     }
-    if (row.recipientUserId case final id?) {
-      return '\u2066employee $id\u2069';
+    if (row.recipientUserId case final value?) {
+      return ar ? 'الموظف ${id(value)}' : 'Employee ${id(value)}';
     }
-    return t('على مستوى الشركة', 'Organization-wide');
+    return ar ? 'كل المؤسسة' : 'Org-wide';
   }
 
   /// The report type in words. The server sends an identifier and the web has
