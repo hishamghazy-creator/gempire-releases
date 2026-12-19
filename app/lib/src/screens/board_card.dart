@@ -4,6 +4,7 @@ import '../board_posts.dart';
 
 import '../strings.dart';
 import 'board_data.dart';
+import 'board_pipeline.dart';
 
 /// Board surface treatments sampled from the signed-in web reference. Kept
 /// inside the board until the design owner lands the matching shared tokens.
@@ -92,6 +93,7 @@ class ProductionBoardCard extends StatefulWidget {
     this.projectLabel,
     required this.ar,
     required this.isContent,
+    this.stages = const [],
     this.onOpen,
     this.onAssign,
     this.onMove,
@@ -101,6 +103,10 @@ class ProductionBoardCard extends StatefulWidget {
   final String? projectLabel;
   final bool ar;
   final bool isContent;
+
+  /// The post's own stage rows, in stage order: the subtask list under the
+  /// card. Empty is drawn as nothing at all.
+  final List<BoardPostStage> stages;
   final VoidCallback? onOpen;
   final VoidCallback? onAssign;
   final VoidCallback? onMove;
@@ -329,6 +335,11 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                     ),
                   ),
                 ),
+              BoardStageRows(
+                rows: widget.stages,
+                ar: widget.ar,
+                postId: task.postId,
+              ),
               if (widget.onAssign != null || widget.onMove != null)
                 Wrap(
                   spacing: 4,

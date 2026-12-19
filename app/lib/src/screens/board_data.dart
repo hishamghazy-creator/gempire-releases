@@ -29,6 +29,18 @@ abstract class BoardData extends ChangeNotifier {
   Future<void> drop(BoardPost snapshot, BoardDropTarget target) async =>
       throw UnsupportedError('No verified board drop');
   BoardCardDetails? details(int postId);
+
+  /// The stage rows this post actually carries, in stage order, with the
+  /// status each one holds. This is the card's subtask list: the phone draws
+  /// one row per stage (`v2_board_screen.dart`, "مراحل الكارت") and the web
+  /// draws the same rows inside the opened card. The board itself does not
+  /// derive them from the columns: a post that skipped a stage has no row for
+  /// it, and a row that exists but is not the card's column still belongs on
+  /// the card.
+  ///
+  /// Empty means the mirror has no stage rows for this post, which is drawn as
+  /// nothing rather than as "no stages".
+  List<BoardPostStage> stagesOf(int postId) => const [];
   bool canCreate(int stageId);
   bool canAssign(int postId);
   bool canMove(int postId);
@@ -120,4 +132,67 @@ class BoardCardDetails {
   final String? monthLabel;
   final BoardAssignment? assignment;
   final BoardCardSignal? signal;
+}
+
+
+/// One stage row of one post: the subtask under a card.
+///
+/// The status words and the three marks are the phone's, not invented here:
+/// `_doneStage` is {Completed, Approved, Cancelled} and `_waitingStatuses` is
+/// {Submitted, In Review, Pending Review, Pending Approval}
+/// (`gempire-mobile`, lib/features/v2/v2_board_screen.dart). Reading one field
+/// only would move a live stage into the wrong mark, so both the row's
+/// `stage_status` and its `status` are honoured, exactly as the phone does.
+class BoardPostStage {
+  const BoardPostStage({
+    required this.stageInstanceId,
+    required this.number,
+    required this.name,
+    this.status,
+    this.stageStatus,
+    this.performerName,
+  });
+
+  final int stageInstanceId;
+
+  /// `stage_number`, the row's own order inside its post.
+  final int number;
+  final String name;
+
+  /// The row's `status` as the feed sends it.
+  final String? status;
+
+  /// The row's `stage_status`, when the feed sends it as well.
+  final String? stageStatus;
+
+  /// The person working this stage, when the source can name them. The mirror
+  /// carries no employee directory, so this is null there and the row simply
+  /// says the stage and its state instead of guessing a name.
+  final String? performerName;
+
+  static const _done = {'Completed', 'Approved', 'Cancelled'};
+  static const _waiting = {
+    'Submitted',
+    'In Review',
+    'Pending Review',
+    'Pending Approval',
+  };
+
+  /// Finished: every status field the row carries has to agree.
+  bool get done =>
+      (stageStatus != null && _done.contains(stageStatus)) ||
+      (status != null && _done.contains(status));
+
+  /// Handed in and waiting for a decision.
+  bool get waiting =>
+      !done &&
+      ((stageStatus != null && _waiting.contains(stageStatus)) ||
+          (status != null && _waiting.contains(status)));
+
+  /// The one word the row ends with, in the reader's language.
+  String stateWord(bool ar) => done
+      ? (ar ? 'خلصت' : 'Done')
+      : waiting
+      ? (ar ? 'مستنية المراجعة' : 'Waiting for review')
+      : (ar ? 'شغالة' : 'In progress');
 }
