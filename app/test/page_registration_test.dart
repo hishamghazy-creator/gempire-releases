@@ -11,6 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/src/app_state.dart';
 import 'package:gempire_desktop/src/page_api.dart';
 import 'package:gempire_desktop/src/screens/attendance.dart';
+import 'package:gempire_desktop/src/screens/communication/communication_center_page.dart';
+import 'package:gempire_desktop/src/screens/communication/communication_pages.dart';
+import 'package:gempire_desktop/src/screens/communication/mail_page.dart';
 import 'package:gempire_desktop/src/screens/finance/expense_categories_page.dart';
 import 'package:gempire_desktop/src/screens/finance/finance_overview_page.dart';
 import 'package:gempire_desktop/src/screens/finance/financial_reports_page.dart';
@@ -31,7 +34,13 @@ import 'nav_manifest_test.dart' show payload;
 /// The routes this build draws a real page for, and the page each one is.
 const routes = <String, Type>{
   '/attendance': AttendanceScreen,
-  '/communications/notifications': NotificationsScreen,
+  '/communications': CommunicationCenterPage,
+  '/communications/mail': InternalMailPage,
+  '/notifications': NotificationsScreen,
+  '/communications/notifications': CommunicationNotificationsPage,
+  '/communications/archived': ArchivedRoomsPage,
+  '/communications/policies': CommunicationPoliciesPage,
+  '/communications/providers': MeetingProvidersPage,
   '/leave': LeavePage,
   '/performance/overview': PerformanceOverviewPage,
   '/finance/overview': FinanceOverviewPage,
