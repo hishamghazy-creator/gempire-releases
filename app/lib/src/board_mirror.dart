@@ -284,7 +284,7 @@ class MirrorBoardData extends BoardData {
     final planRows = live == null
         ? store.entitiesOfType('monthly_plan')
         : _rows(live['plans']);
-    final plans = <int, ({String label, int period})>{};
+    final plans = <int, ({String label, int period, int? year, int? month})>{};
     for (final row in planRows) {
       if (_id(row['project_id']) != project || row['is_archived'] == true) {
         continue;
@@ -295,14 +295,24 @@ class MirrorBoardData extends BoardData {
       final month = _id(row['period_month']);
       final label = _monthLabel(row);
       if (label.isNotEmpty) {
-        plans[id] = (label: label, period: (year ?? 0) * 12 + (month ?? 0));
+        plans[id] = (
+          label: label,
+          period: (year ?? 0) * 12 + (month ?? 0),
+          year: year,
+          month: month,
+        );
       }
     }
     final sortedPlans = plans.entries.toList()
       ..sort((a, b) => b.value.period.compareTo(a.value.period));
     _months = [
       for (final entry in sortedPlans)
-        BoardMonth('${entry.key}', entry.value.label),
+        BoardMonth(
+          '${entry.key}',
+          entry.value.label,
+          year: entry.value.year,
+          month: entry.value.month,
+        ),
     ];
     if (!_months.any((m) => m.id == _monthId)) {
       _monthId = _months.firstOrNull?.id;
@@ -734,4 +744,33 @@ class MirrorBoardData extends BoardData {
   @override
   Future<void> createContent(int stageId, String title) async =>
       throw UnsupportedError('Board creation unavailable');
+
+  // The web creates a plan with POST projects/{id}/monthly-plans carrying the
+  // plan's period (MonthlyPlanCreate in the web bundle). The button is drawn
+  // only while this adapter can actually do it.
+  @override
+  bool get canCreatePlan =>
+      _sameAccount && _api != null && _projectId != null;
+
+  @override
+  Future<void> createPlan(int year, int month) async {
+    final api = _api;
+    final project = _projectId;
+    if (!_sameAccount || api == null || project == null) {
+      throw StateError('No monthly plan creation');
+    }
+    final result = await api.post(
+      '/projects/$project/monthly-plans',
+      body: {'period_year': year, 'period_month': month},
+    );
+    if (result.kind != ApiResultKind.ok) {
+      throw StateError(result.message ?? 'Plan was not created');
+    }
+    _reload();
+    notifyListeners();
+    // The new plan reaches this board twice over: the live payload re-read
+    // below, and the mirror's own sync, which reloads again when it lands.
+    unawaited(_refreshLive());
+    unawaited(_app.syncNow().catchError((Object _) {}));
+  }
 }
