@@ -454,7 +454,7 @@ void main() {
 
     await tester.tap(find.text('تسجيل حضور'));
     await tester.pumpAndSettle();
-    expect(find.text('تأكيد الحضور دلوقتي؟'), findsOneWidget);
+    expect(find.text('تأكيد تسجيل حضورك دلوقتي؟'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(AlertDialog),
@@ -462,7 +462,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('أيوه أكد'), findsOneWidget);
+    expect(find.text('أيوه، أكد'), findsOneWidget);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/hr_punch_confirm.png'),

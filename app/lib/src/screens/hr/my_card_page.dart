@@ -120,10 +120,12 @@ class _MyCardPageState extends State<MyCardPage> {
                         ),
                       ),
                       const SizedBox(height: 4),
+                      // One label, one value, both the table's own words:
+                      // `Hire date` and `Not assigned yet`. A third sentence
+                      // saying the same thing is a string nobody can match.
                       Text(
-                        card.joinedAt.isEmpty
-                            ? t('تاريخ التعيين مش مسجل', 'No hire date')
-                            : '${t('انضم في', 'Joined')} ${hrLongDay(card.joinedAt)}',
+                        '${t('تاريخ التعيين', 'Hire date')}: '
+                        '${card.joinedAt.isEmpty ? t('لم يتم التعيين بعد', 'Not assigned yet') : hrLongDay(card.joinedAt)}',
                         style: const TextStyle(
                           color: DesktopTokens.meta,
                           fontSize: 12.5,
@@ -135,7 +137,7 @@ class _MyCardPageState extends State<MyCardPage> {
                 HrPill(
                   card.isActive
                       ? t('نشط', 'active')
-                      : t('موقوف', 'inactive'),
+                      : t('غير نشط', 'inactive'),
                   color: card.isActive
                       ? DesktopTokens.success
                       : DesktopTokens.danger,
@@ -148,7 +150,7 @@ class _MyCardPageState extends State<MyCardPage> {
           HrPanel(
             title: t('الراتب الحالي', 'Current salary'),
             child: card.salary == null
-                ? HrEmpty(t('لم تسجل راتب بعد.', 'No salary recorded yet.'))
+                ? HrEmpty(t('لم يُسجَّل راتب بعد.', 'No salary recorded yet.'))
                 : Text(
                     card.salary!,
                     style: const TextStyle(
@@ -167,7 +169,7 @@ class _MyCardPageState extends State<MyCardPage> {
                     t('لا توجد كشوف رواتب بعد.', 'No payslips yet.'),
                   )
                 : HrRow(
-                    title: t('كشوف رواتب', 'Payslips'),
+                    title: t('كشوف الرواتب', 'Payslips'),
                     trailing: '${card.payrollCount}',
                   ),
           ),

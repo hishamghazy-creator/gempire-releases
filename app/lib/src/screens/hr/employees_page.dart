@@ -155,7 +155,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
               onChanged: (_) => setState(() {}),
               style: const TextStyle(fontSize: 14.5),
               decoration: InputDecoration(
-                hintText: t('ابحث بالاسم...', 'Search by name...'),
+                hintText: t('البحث بالاسم...', 'Search by name...'),
                 hintStyle: const TextStyle(color: DesktopTokens.meta),
                 prefixIcon: const Icon(
                   Icons.search,
@@ -233,7 +233,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
                           pill: HrPill(
                             employee.isActive
                                 ? t('نشط', 'active')
-                                : t('موقوف', 'inactive'),
+                                : t('غير نشط', 'inactive'),
                             color: employee.isActive
                                 ? DesktopTokens.success
                                 : DesktopTokens.danger,

@@ -180,7 +180,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           borderRadius: BorderRadius.circular(DesktopTokens.radiusSheet),
         ),
         title: Text(
-          checkIn ? 'تأكيد الحضور دلوقتي؟' : 'تأكيد الانصراف دلوقتي؟',
+          checkIn ? 'تأكيد تسجيل حضورك دلوقتي؟' : 'تأكيد تسجيل انصرافك دلوقتي؟',
           style: const TextStyle(
             color: DesktopTokens.ink,
             fontSize: 18,
@@ -223,7 +223,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               foregroundColor: DesktopTokens.onAccent,
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('أيوه أكد'),
+            child: const Text('أيوه، أكد'),
           ),
         ],
       ),
@@ -360,7 +360,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                             int.tryParse('${row['minutes'] ?? 0}') ?? 0,
                           ),
                           pill: HrPill(
-                            t('في الانتظار', 'Waiting'),
+                            t('قيد الانتظار', 'Waiting'),
                             color: DesktopTokens.warning,
                           ),
                         ),
@@ -424,7 +424,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                             ),
                             pill: row.lateMonthMinutes > 0
                                 ? HrPill(
-                                    '${t('تأخير', 'late')} ${hrMinutes(row.lateMonthMinutes)}',
+                                    '${t('التأخير', 'late')} ${hrMinutes(row.lateMonthMinutes)}',
                                     color: DesktopTokens.warning,
                                   )
                                 : null,
@@ -774,7 +774,7 @@ class _SettingsPanel extends StatelessWidget {
         children: [
           HrKeyValue(label: t('شبكة الشركة', 'Office network'), value: network),
           HrKeyValue(
-            label: t('عدد الشبكات المحفوظة', 'Saved networks'),
+            label: t('الشبكات المحفوظة', 'Saved networks'),
             value: '${settings.networkCount}',
           ),
           HrKeyValue(

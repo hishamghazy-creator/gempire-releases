@@ -109,7 +109,7 @@ class _HrOverviewPageState extends State<HrOverviewPage> {
               HrTile(
                 title: t('الأقسام', 'Departments'),
                 description: t(
-                  'الهيكل التنظيمي — مين بيتبع لمين، وأي الأدوار تنتمي لأي قسم.',
+                  'الهيكل التنظيمي — من يتبع لمن، وأي الأدوار تنتمي إلى أي قسم.',
                   'The structure - who reports where, and which roles belong to which department.',
                 ),
                 footer: departmentCount == null
@@ -129,7 +129,7 @@ class _HrOverviewPageState extends State<HrOverviewPage> {
               HrTile(
                 title: t('إدارة الصلاحيات', 'Permission management'),
                 description: t(
-                  'عرض موحد لدور الموظف ومستواه، والأدوات المالية، وتجاوزات مساحة العمل.',
+                  'عرض موحّد لدور/مستوى الموظف، وحالة المسؤول التقني، والأذونات المالية، وتجاوزات مساحة العمل.',
                   'One view of a person\u2019s role and level, the money tools, and workspace overrides.',
                 ),
                 footer: t(
@@ -140,7 +140,7 @@ class _HrOverviewPageState extends State<HrOverviewPage> {
               HrTile(
                 title: t('الحسابات وصلاحيات النظام', 'Accounts and system access'),
                 description: t(
-                  'أي الموظفين بيملكون اعتماد الدخول، وحالة المسؤول التقني عبر الشركة.',
+                  'أي الموظفين يملكون بيانات اعتماد للدخول، وحالة المسؤول التقني عبر الشركة.',
                   'Who holds a sign-in, and the technical administrator state across the company.',
                 ),
                 footer: count(_people, 'موظف', 'people'),

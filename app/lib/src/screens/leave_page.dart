@@ -367,7 +367,7 @@ class _LeaveCard extends StatelessWidget {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: Text(
-                '${t('اتبعت', 'Sent')}: ${hrLongDay(entry.requestedAt)}، ${hrClock(entry.requestedAt)}',
+                '${t('اتبعت:', 'Sent:')}: ${hrLongDay(entry.requestedAt)}، ${hrClock(entry.requestedAt)}',
                 style: const TextStyle(
                   color: DesktopTokens.meta,
                   fontSize: 12.5,

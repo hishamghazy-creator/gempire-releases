@@ -131,7 +131,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
                           pill: HrPill(
                             department.isActive
                                 ? t('نشط', 'active')
-                                : t('موقوف', 'inactive'),
+                                : t('غير نشط', 'inactive'),
                             color: department.isActive
                                 ? DesktopTokens.success
                                 : DesktopTokens.danger,
@@ -157,7 +157,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
               children: [
                 HrNote(
                   t(
-                    'المالك ← مدير العمليات ← منسق العمليات ← مدير الحساب ← قائد الفريق ← عضو الفريق. المسؤول التقني وحده يقدر يغيّر التسلسل.',
+                    'المالك ← مدير العمليات ← منسق العمليات ← مدير الحساب ← قائد الفريق ← عضو الفريق (المخطط §2.1). لا يوجد مستوى «الإدارة العليا». المسؤول التقني وحده يمكنه تغيير هذا التعيين.',
                     'Owner ← operations manager ← operations coordinator ← account manager ← team leader ← team member. Only the technical administrator can change the chain.',
                   ),
                 ),
