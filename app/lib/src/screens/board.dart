@@ -34,7 +34,6 @@ class _BoardScreenState extends State<BoardScreen> {
   static const _columnWidth = 344.0;
   static const _gap = 12.0;
   static const _monthWidth = 44.0;
-  static const _monthPanelWidth = 392.0;
   static const _monthGap = 8.0;
   // The signed-in web reference draws every column at one height and scrolls
   // the cards inside it, so the board does not grow with the longest column.
@@ -855,6 +854,18 @@ class _BoardScreenState extends State<BoardScreen> {
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(ar ? 'إنشاء' : 'Create'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || !identical(data, gateway)) return;
+    try {
+      await gateway.createPlan(year, month);
+    } catch (_) {
+      if (mounted) _tell(_failed);
+    }
+  }
+
   /// One post in the plan: its title, the stage it stands on, and its circles.
   ///
   /// Kept from the subtasks worker's panel (area 4): the plan is where a post's
@@ -931,17 +942,6 @@ class _BoardScreenState extends State<BoardScreen> {
         ],
       ),
     );
-  }
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted || !identical(data, gateway)) return;
-    try {
-      await gateway.createPlan(year, month);
-    } catch (_) {
-      if (mounted) _tell(_failed);
-    }
   }
 
   Widget _column(

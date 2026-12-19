@@ -225,7 +225,7 @@ void main() {
     // The two faces the shipped app now names (2026-12-19): the brand's Latin
     // face and the Arabic face, loaded from the app's own assets so the
     // picture is the program's type, not a system stand-in.
-    for (final (weight, file) in const [
+    for (final (_, file) in const [
       ('Thin', 'ProximaNova-Thin.otf'),
       ('Regular', 'ProximaNova-Regular.otf'),
       ('Semibold', 'ProximaNova-Semibold.otf'),

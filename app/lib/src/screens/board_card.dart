@@ -161,11 +161,6 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
     final project = widget.details?.projectLabel ?? widget.projectLabel;
     final assigned = widget.details?.assignment;
     final month = widget.details?.monthLabel;
-    final color = switch (widget.details?.signal) {
-      BoardCardSignal.warning || BoardCardSignal.finished => BoardPaint.amber,
-      BoardCardSignal.approved => BoardPaint.green,
-      BoardCardSignal.active || null => BoardPaint.red,
-    };
     // The dot is the lamp (web .pcard-lamp-*), the word is a badge
     // (web .pcard-badge-*): two palettes on purpose, because that is what the
     // browser draws.
@@ -206,27 +201,10 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
           children: [
             Row(
               children: [
-                if (widget.details?.signal == BoardCardSignal.warning)
-                  const Icon(
-                    Icons.warning_amber_rounded,
-                    size: 12,
-                    color: BoardPaint.brightGold,
-                  )
-                else
-                  Container(
-                    height: 12,
-                    width: 12,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: color.withValues(alpha: .15),
-                          spreadRadius: 4,
-                        ),
-                      ],
-                    ),
-                  ),
+                BoardLamp(
+                  key: ValueKey('board-lamp-${task.postId}'),
+                  signal: widget.details?.signal,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -425,6 +403,143 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
             ],
           ],
         ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The card's status lamp, drawn the way the web draws it.
+///
+/// app.css `.pcard-lamp-*`: a 12px circle, a green tick when every stage is
+/// done, an amber warning mark when a stage moved without a name, a pulsing
+/// amber dot while a stage waits for review, a pulsing red dot while somebody
+/// is working, and an empty ring when nothing is known. The pulse is the web's
+/// own 1.8s ease-in-out - scale to 1.3 with a 4px halo and 75% opacity at the
+/// midpoint - and it stops when the platform asks for reduced motion.
+class BoardLamp extends StatefulWidget {
+  const BoardLamp({super.key, required this.signal});
+  final BoardCardSignal? signal;
+
+  @override
+  State<BoardLamp> createState() => _BoardLampState();
+}
+
+class _BoardLampState extends State<BoardLamp>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+
+  bool get _pulses =>
+      widget.signal == BoardCardSignal.active ||
+      widget.signal == BoardCardSignal.finished;
+
+  void _sync() {
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (_pulses && !reduce) {
+      if (!_pulse.isAnimating) _pulse.repeat(reverse: true);
+    } else if (_pulse.isAnimating) {
+      _pulse.stop();
+      _pulse.value = 0;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(covariant BoardLamp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final signal = widget.signal;
+    if (signal == BoardCardSignal.approved) {
+      return const _LampMark('\u2713', BoardPaint.green);
+    }
+    if (signal == BoardCardSignal.warning) {
+      return const _LampMark('!', BoardPaint.amber);
+    }
+    if (signal == null) {
+      return SizedBox(
+        width: 12,
+        height: 12,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: BoardPaint.cardBorder),
+          ),
+        ),
+      );
+    }
+    final colour = signal == BoardCardSignal.finished
+        ? BoardPaint.amber
+        : BoardPaint.red;
+    return AnimatedBuilder(
+      animation: _pulse,
+      builder: (context, _) {
+        final t = Curves.easeInOut.transform(_pulse.value);
+        return SizedBox(
+          width: 12,
+          height: 12,
+          child: Transform.scale(
+            scale: 1 + .3 * t,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colour.withValues(alpha: 1 - .25 * t),
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: colour.withValues(alpha: .2 * t),
+                    spreadRadius: 4 * t,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A glyph inside the 12px lamp box, clipped the way the web clips it so the
+/// mark never runs into the first letters of the title (the web fixed exactly
+/// that on Dec 17 2026).
+class _LampMark extends StatelessWidget {
+  const _LampMark(this.glyph, this.colour);
+  final String glyph;
+  final Color colour;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 12,
+      height: 12,
+      child: ClipOval(
+        child: Center(
+          child: Text(
+            glyph,
+            style: TextStyle(
+              fontSize: 11,
+              height: 1,
+              fontWeight: FontWeight.w900,
+              color: colour,
+            ),
+          ),
         ),
       ),
     );

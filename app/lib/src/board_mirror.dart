@@ -425,6 +425,10 @@ class MirrorBoardData extends BoardData {
       _details[post.postId] = BoardCardDetails(
         projectLabel: activeProject?.name,
         monthLabel: plans[post.monthlyPlanId]?.label,
+        // The lamp and the pill are two fields, as they are on the web: the
+        // dot comes from here, the words stay the post's own status, which the
+        // card already reads (`arStatus(post.status)`).
+        signal: _signalOf(post),
       );
     }
   }
@@ -502,6 +506,39 @@ class MirrorBoardData extends BoardData {
   static bool _done(Map<String, dynamic> row) {
     const done = {'Completed', 'Approved', 'Cancelled'};
     return done.contains('${row['stage_status'] ?? row['status'] ?? ''}');
+  }
+
+  /// The card's lamp, from the two things this adapter actually holds: the
+  /// post's own status and its stage rows.
+  ///
+  /// The web draws a green tick when every stage is done, an amber warning when
+  /// a stage moved without a name, an amber pulse while a stage waits for
+  /// review, a red pulse while somebody is working, and an empty ring when
+  /// nothing is known (app.css, `.pcard-lamp-*`). Four of those five are
+  /// decidable from the rows below. The fifth - moved but not assigned - needs
+  /// the payload's `is_moved_not_assigned`, which nothing in this tree reads or
+  /// supplies, so it is not guessed here: a card in that state keeps whatever
+  /// the rows say and the gap is named in the report rather than invented into
+  /// the picture.
+  ///
+  /// A post with no status and no stage rows answers null, and the card draws
+  /// its empty ring: an absent answer is not a red card.
+  BoardCardSignal? _signalOf(BoardPost post) {
+    final status = post.status;
+    if (status == 'Completed' || status == 'Published') {
+      return BoardCardSignal.approved;
+    }
+    final rows = _postStages[post.postId] ?? const <BoardPostStage>[];
+    if (rows.isNotEmpty && rows.every(_rowFinished)) {
+      return BoardCardSignal.finished;
+    }
+    if (status == 'In Progress') return BoardCardSignal.active;
+    return null;
+  }
+
+  bool _rowFinished(BoardPostStage row) {
+    const done = {'Completed', 'Approved', 'Cancelled'};
+    return done.contains(row.stageStatus ?? row.status ?? '');
   }
 
   static bool _isReview(String name) {
