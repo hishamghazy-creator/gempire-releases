@@ -58,3 +58,23 @@ flutter:
     - family: Cairo
       fonts:
         - asset: assets/fonts/cairo-variable.ttf
+    # The brand's Latin face, the same six files the phone and the web ship
+    # (Proxima Nova, 2026-09-24 branding delivery). Until 2026-12-19 the
+    # desktop program had no Latin face of its own and drew every English
+    # word in Flutter's bundled Roboto -- a third typeface in a two-typeface
+    # system. The card, the rail and every screen now name this family and
+    # fall back to Cairo for Arabic.
+    - family: Proxima Nova
+      fonts:
+        - asset: assets/fonts/ProximaNova-Thin.otf
+          weight: 100
+        - asset: assets/fonts/ProximaNova-Regular.otf
+          weight: 400
+        - asset: assets/fonts/ProximaNova-Semibold.otf
+          weight: 600
+        - asset: assets/fonts/ProximaNova-Bold.otf
+          weight: 700
+        - asset: assets/fonts/ProximaNova-Extrabold.otf
+          weight: 800
+        - asset: assets/fonts/ProximaNova-Black.otf
+          weight: 900

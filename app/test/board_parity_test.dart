@@ -222,6 +222,20 @@ void main() {
       '/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf',
     );
     await _font('MaterialIcons', '$fonts/MaterialIcons-Regular.otf');
+    // The two faces the shipped app now names (2026-12-19): the brand's Latin
+    // face and the Arabic face, loaded from the app's own assets so the
+    // picture is the program's type, not a system stand-in.
+    for (final (weight, file) in const [
+      ('Thin', 'ProximaNova-Thin.otf'),
+      ('Regular', 'ProximaNova-Regular.otf'),
+      ('Semibold', 'ProximaNova-Semibold.otf'),
+      ('Bold', 'ProximaNova-Bold.otf'),
+      ('Extrabold', 'ProximaNova-Extrabold.otf'),
+      ('Black', 'ProximaNova-Black.otf'),
+    ]) {
+      await _font('Proxima Nova', 'assets/fonts/$file');
+    }
+    await _font('Cairo', 'assets/fonts/cairo-variable.ttf');
   });
 
   Future<void> mount(WidgetTester tester, _Fixture fixture) async {
@@ -235,8 +249,8 @@ void main() {
       MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: ErpTheme.build(
-          fontFamily: 'Roboto',
-          fontFamilyFallback: const ['NotoKufiArabic'],
+          fontFamily: 'Proxima Nova',
+          fontFamilyFallback: const ['Cairo'],
         ),
         home: Directionality(
           textDirection: fixture.ar ? TextDirection.rtl : TextDirection.ltr,

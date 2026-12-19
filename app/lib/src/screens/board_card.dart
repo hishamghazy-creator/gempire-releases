@@ -14,13 +14,23 @@ abstract final class BoardPaint {
   static const border = Color(0xff363736);
   static const cardBorder = Color(0xff3d4048);
   static const gold = Color(0xffc9a961);
-  static const brightGold = Color(0xffdfb443);
-  static const text = Color(0xfff0f0f3);
-  static const dim = Color(0xff868990);
-  static const blue = Color(0xff7997b6);
-  static const red = Color(0xffd8454f);
-  static const amber = Color(0xffbb811e);
-  static const green = Color(0xff519d70);
+  static const brightGold = Color(0xffd4af37); // --accent-strong
+  static const text = Color(0xfff4f4f6); // --text-primary
+  static const dim = Color(0xff7f838c); // --text-muted
+  static const blue = Color(0xff6e8aa8); // --info (badge)
+  static const red = Color(0xffe5484d); // web .pcard-lamp-work
+  static const amber = Color(0xffe5a100); // web .pcard-lamp-wait / -unassigned
+  static const green = Color(0xff2e9e5b); // web .pcard-lamp-done
+  /// The web's --edge-light: one light hairline on the card's top edge. This
+  /// is what makes the dark card read as a raised pane instead of a hole.
+  static const edgeLight = Color(0x0effffff);
+  /// The web's --shadow-sm, 0 1px 2px rgba(0,0,0,.45).
+  static const cardShadow = Color(0x73000000);
+  /// Badge colours are the web's semantic tokens, not the lamp's brighter
+  /// dots: on the web a status word is --success/--warning/--info.
+  static const badgeSuccess = Color(0xff4a9b7a);
+  static const badgeWarning = Color(0xffc2872f);
+  static const badgeInfo = Color(0xff6e8aa8);
 }
 
 class BoardPill extends StatelessWidget {
@@ -135,24 +145,40 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
       BoardCardSignal.approved => BoardPaint.green,
       BoardCardSignal.active || null => BoardPaint.red,
     };
-    final statusColor = widget.details?.signal == BoardCardSignal.warning
-        ? BoardPaint.amber
-        : BoardPaint.blue;
+    // The dot is the lamp (web .pcard-lamp-*), the word is a badge
+    // (web .pcard-badge-*): two palettes on purpose, because that is what the
+    // browser draws.
+    final statusColor = switch (widget.details?.signal) {
+      BoardCardSignal.warning => BoardPaint.badgeWarning,
+      BoardCardSignal.finished || BoardCardSignal.approved =>
+        BoardPaint.badgeSuccess,
+      BoardCardSignal.active || null => BoardPaint.badgeInfo,
+    };
     final status = _statusLabel();
     final stage = assigned?.stageLabel;
     final assignmentLine = assigned == null
         ? null
         : '${widget.ar ? 'مُسند إلى' : 'Assigned to'} ${assigned.name}${stage == null || stage.isEmpty ? '' : ' · $stage'}';
     final title = task.title;
-    final titleArabic = RegExp(r'^[\s\d]*[\u0600-\u06ff]').hasMatch(title);
 
+    // The web's card: --surface-raised on a hairline, 18px corners (the
+    // token's --radius-md; the card used to carry its own 13), one light line
+    // on the top edge and a 1px lift. Nothing sharp, nothing flat.
     return Material(
       color: BoardPaint.card,
+      clipBehavior: Clip.antiAlias,
+      elevation: 1,
+      shadowColor: BoardPaint.cardShadow,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(18),
         side: const BorderSide(color: BoardPaint.cardBorder),
       ),
-      child: Padding(
+      child: Container(
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          border: const Border(top: BorderSide(color: BoardPaint.edgeLight)),
+        ),
+        child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -186,8 +212,11 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                     project ?? '',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
+                    // Web .pcard-project: --fs-label (12/13 in Arabic),
+                    // 800, --accent-strong.
+                    style: TextStyle(
+                      fontSize: widget.ar ? 13 : 12,
+                      height: widget.ar ? 1.5 : 1.35,
                       fontWeight: FontWeight.w800,
                       color: BoardPaint.brightGold,
                     ),
@@ -237,19 +266,25 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
             ),
             Padding(
               padding: const EdgeInsetsDirectional.only(start: 20, end: 49),
+              // The title used to be re-aligned and re-directed per card by
+              // guessing the script from the first letter: an English title
+              // on an Arabic board jumped to the left edge while its own
+              // status chip stayed on the right, and a title that started
+              // with a number was guessed wrong. The web never does this --
+              // the card is one right-to-left paragraph and the bidi
+              // algorithm places an embedded Latin run inside it. So does
+              // this card now (2026-12-19).
               child: Align(
-                alignment: titleArabic
-                    ? Alignment.centerRight
-                    : Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   title,
-                  textDirection: titleArabic
-                      ? TextDirection.rtl
-                      : TextDirection.ltr,
                   maxLines: _expanded ? null : 1,
                   overflow: _expanded ? null : TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
+                  style: TextStyle(
+                    // Web .pcard-title: --fs-card-title (14/15 in Arabic),
+                    // 700, --lh-card-title (1.45/1.65).
+                    fontSize: widget.ar ? 15 : 14,
+                    height: widget.ar ? 1.65 : 1.45,
                     fontWeight: FontWeight.w700,
                     color: BoardPaint.text,
                   ),
@@ -268,15 +303,17 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                       horizontal: 9,
                       vertical: 1,
                     ),
+                    // Web .pcard-badge: 1.5px outline, a 999px pill,
+                    // --fs-label at 700.
                     decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: .08),
-                      border: Border.all(color: statusColor),
-                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: statusColor, width: 1.5),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       status,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: widget.ar ? 13 : 12,
+                        height: widget.ar ? 1.5 : 1.35,
                         fontWeight: FontWeight.w700,
                         color: statusColor,
                       ),
@@ -295,9 +332,11 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                     key: ValueKey('board-assign-line-${task.postId}'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                    // Web .pcard-who: --fs-label, the name at 800.
+                    style: TextStyle(
+                      fontSize: widget.ar ? 13 : 12,
+                      height: widget.ar ? 1.5 : 1.35,
+                      fontWeight: FontWeight.w800,
                       color: BoardPaint.text,
                     ),
                   ),
@@ -349,6 +388,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                 ),
             ],
           ],
+        ),
         ),
       ),
     );
