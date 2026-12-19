@@ -539,7 +539,7 @@ class _InternalMailPageState extends State<InternalMailPage> {
       'starred': _t('المميّزة بنجمة', 'Starred'),
       'sent': _t('المرسل', 'Sent'),
       'drafts': _t('المسودات', 'Drafts'),
-      'trash': _t('المهملات', 'Trash'),
+      'trash': _t('سلة المحذوفات', 'Trash'),
     };
     return DecoratedBox(
       decoration: BoxDecoration(

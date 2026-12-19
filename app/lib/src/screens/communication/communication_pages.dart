@@ -326,7 +326,7 @@ class _CommunicationPoliciesPageState extends State<CommunicationPoliciesPage> {
       trailing: [
         ..._siblingLinks(context, const [
           (label: 'مزودو الاجتماعات', route: '/communications/providers'),
-          (label: 'تغييرها', route: '/control-panel/communication'),
+          (label: 'عدّلها', route: '/control-panel/communication'),
         ]),
         CommChip('${_items.length}', tone: CommTone.neutral),
         CommIconButton(
