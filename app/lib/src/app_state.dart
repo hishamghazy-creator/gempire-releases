@@ -160,6 +160,19 @@ class AppState extends ChangeNotifier {
   bool get ready => _engine != null;
   String get userName => (account?['name'] as String?) ?? '';
 
+  /// The signed-in person's canonical tier (owner, operations_manager,
+  /// operations_coordinator, account_manager, team_leader, team_member), as
+  /// the server resolved it at login. Null on an account saved by an older
+  /// build: a missing role is an absent answer, never a guess.
+  String? get canonicalTier => (account?['canonical_tier'] as String?);
+
+  /// Coordinator and above: the same set the web and the server call
+  /// "management" (r24's ranking).
+  bool get isCoordinatorPlus =>
+      (account?['is_technical_administrator'] as bool? ?? false) ||
+      const {'owner', 'operations_manager', 'operations_coordinator'}
+          .contains(canonicalTier);
+
   /// Where this PC keeps the local database. On Windows that is
   /// `%LOCALAPPDATA%\G-Empire\ERP\data`, not the program folder and not
   /// Roaming - see data_location.dart for why. The legacy location is migrated
@@ -208,10 +221,17 @@ class AppState extends ChangeNotifier {
       await secure.setToken(transport.sessionToken);
       await secure.setServer(serverAddress);
       server = serverAddress;
+      // The role is on the wire already: the login reply carries
+      // canonical_tier and is_technical_administrator, and this map used to
+      // drop both, which is why the client could not tell an owner from a
+      // designer (worker 6, 2026-12-19). They are kept with the account so a
+      // PIN unlock still knows the role without a fresh login.
       account = {
         'user_id': session['user_id'],
         'name': session['name'],
         'email': session['email'],
+        'canonical_tier': session['canonical_tier'],
+        'is_technical_administrator': session['is_technical_administrator'] == true,
       };
       await secure.setAccount(account!);
       // The PIN and the database key are per account: two people on one PC must

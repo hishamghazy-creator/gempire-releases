@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/status_banner.dart';
 import '../widgets/leave_request.dart';
 import 'board_card.dart';
+import 'board_role_gate.dart';
 import 'board_data.dart';
 
 class BoardScreen extends StatefulWidget {
@@ -37,6 +38,8 @@ class _BoardScreenState extends State<BoardScreen> {
   bool _monthsOpen = false;
   int? _activeStage;
   AppState get app => widget.app;
+  BoardRoleGate get role =>
+      BoardRoleGate(tier: app.canonicalTier, coordinatorPlus: app.isCoordinatorPlus);
   BoardData? get data => widget.data;
   bool get ar => Directionality.of(context) == TextDirection.rtl;
   String get _boardTitle => ar ? 'خط السير' : 'Pipeline';
@@ -213,7 +216,10 @@ class _BoardScreenState extends State<BoardScreen> {
 
   Future<void> _create(BoardStage stage) async {
     final gateway = data;
-    if (!stage.isContent || gateway == null || !gateway.canCreate(stage.id)) {
+    if (!stage.isContent ||
+        gateway == null ||
+        !role.canCreateContent ||
+        !gateway.canCreate(stage.id)) {
       return;
     }
     final scope = (gateway.activeProject?.id, gateway.activeMonth?.id);
@@ -245,6 +251,7 @@ class _BoardScreenState extends State<BoardScreen> {
         !mounted ||
         !identical(data, gateway) ||
         scope != (gateway.activeProject?.id, gateway.activeMonth?.id) ||
+        !role.canCreateContent ||
         !gateway.canCreate(stage.id)) {
       return;
     }
@@ -805,7 +812,8 @@ class _BoardScreenState extends State<BoardScreen> {
                       text: '+',
                       squared: true,
                       highlight: true,
-                      onTap: data?.canCreate(stage!.id) == true
+                      onTap: role.canCreateContent &&
+                              data?.canCreate(stage!.id) == true
                           ? () => _create(stage!)
                           : null,
                     ),
@@ -827,7 +835,8 @@ class _BoardScreenState extends State<BoardScreen> {
                   itemCount: tasks.length,
                   itemBuilder: (_, index) {
                     final task = tasks[index];
-                    final canMove = data?.canMove(task.postId) ?? false;
+                    final canMove =
+                        role.canMove && (data?.canMove(task.postId) ?? false);
                     final card = ProductionBoardCard(
                       key: ValueKey('board-card-${task.postId}'),
                       task: task,
@@ -836,7 +845,8 @@ class _BoardScreenState extends State<BoardScreen> {
                       ar: ar,
                       isContent: content,
                       onOpen: () => _open(task),
-                      onAssign: data?.canAssign(task.postId) == true
+                      onAssign: role.canAssign &&
+                              data?.canAssign(task.postId) == true
                           ? () => _assign(task)
                           : null,
                       onMove: canMove ? () => _move(task) : null,
