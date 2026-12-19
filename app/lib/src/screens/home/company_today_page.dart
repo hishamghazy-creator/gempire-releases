@@ -206,11 +206,17 @@ class _CompanyTodayPageState extends State<CompanyTodayPage> {
       if (key.isEmpty) continue;
       stages[key] = (stages[key] ?? 0) + 1;
     }
+    // The publishing path counts the posts the board draws: a workflow that
+    // belongs to a monthly plan, not cancelled, not purged. A workflow with no
+    // plan is a post the board never shows, and the web leaves it out too -
+    // that is the one row that separates its 15 from the 16 a plain count of
+    // In Progress workflows gives on the same payload.
     final publishing = <String, int>{};
     for (final row in _list(chartAnswers[1].json)) {
       if (_bool(row['is_purged'])) continue;
+      if (_intOrNull(row['monthly_plan_id']) == null) continue;
       final key = _str(row['status']);
-      if (key.isEmpty) continue;
+      if (key.isEmpty || key == 'Cancelled') continue;
       publishing[key] = (publishing[key] ?? 0) + 1;
     }
     setState(() {

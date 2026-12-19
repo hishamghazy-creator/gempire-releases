@@ -130,4 +130,110 @@ void main() {
     expect(find.text('مفيش حد ظاهر دلوقتي.'), findsOneWidget);
     app.dispose();
   });
+
+  _chartTests();
+}
+
+/// A transport that answers each path from a fixture, so a test can hand the
+/// page the same payloads the server sends.
+class _Scripted implements ApiTransport {
+  _Scripted(this.routes);
+  final Map<String, Object?> routes;
+
+  @override
+  Future<ApiResult> send(ApiRequest request) async {
+    final body = routes[request.path];
+    return body == null
+        ? const ApiResult.ok(<dynamic>[])
+        : ApiResult.ok(body);
+  }
+}
+
+void _chartTests() {
+  testWidgets('the three charts come out as the web\'s own bars', (
+    tester,
+  ) async {
+    // The payload below is the shape the live server sends, with the counts it
+    // carried on 19 Dec 2026: 36 tasks whose stage states split 0/13/2/17/4,
+    // and 43 workflows of which 16 are In Progress but only 15 belong to a
+    // monthly plan - the one the web leaves out of the publishing path.
+    final tasks = <Map<String, Object?>>[
+      for (var i = 0; i < 17; i++)
+        {'task_id': 400 + i, 'title': 't', 'status': 'In Progress', 'performer_user_id': 20, 'due_date': null},
+      for (var i = 0; i < 10; i++)
+        {'task_id': 500 + i, 'title': 't', 'status': 'Task', 'performer_user_id': 21, 'due_date': null},
+      for (var i = 0; i < 3; i++)
+        {'task_id': 600 + i, 'title': 't', 'status': 'Modification Required', 'performer_user_id': 22, 'due_date': null},
+      for (var i = 0; i < 2; i++)
+        {'task_id': 700 + i, 'title': 't', 'status': 'Task Under Review', 'performer_user_id': 23, 'due_date': null},
+      for (var i = 0; i < 4; i++)
+        {'task_id': 800 + i, 'title': 't', 'status': 'Closed & Published', 'performer_user_id': 24, 'due_date': null},
+    ];
+    final workStates = <Map<String, Object?>>[
+      for (var i = 0; i < 17; i++) {'stage_status': 'Approved'},
+      for (var i = 0; i < 10; i++) {'stage_status': 'Assigned'},
+      for (var i = 0; i < 3; i++) {'stage_status': 'Revision Required'},
+      for (var i = 0; i < 2; i++) {'stage_status': 'Pending Review'},
+      for (var i = 0; i < 4; i++) {'stage_status': 'Completed'},
+    ];
+    final workflows = <Map<String, Object?>>[
+      for (var i = 0; i < 15; i++)
+        {'status': 'In Progress', 'is_purged': false, 'monthly_plan_id': 80},
+      // The orphan: In Progress, no monthly plan.
+      {'status': 'In Progress', 'is_purged': false, 'monthly_plan_id': null},
+      {'status': 'Completed', 'is_purged': false, 'monthly_plan_id': 76},
+      for (var i = 0; i < 24; i++)
+        {'status': 'Cancelled', 'is_purged': true, 'monthly_plan_id': 80},
+      for (var i = 0; i < 2; i++)
+        {'status': 'Draft', 'is_purged': false, 'monthly_plan_id': 80},
+    ];
+    final app = AppState()..seed(userName: 'HISHAM GHAZY');
+    final api = PageApi(
+      app: app,
+      transport: _Scripted(<String, Object?>{
+        '/internal/tasks': {'items': tasks, 'total': 36},
+        '/internal/projects': {
+          'items': [
+            for (var i = 0; i < 12; i++)
+              {'project_id': 25 + i, 'name': 'p', 'status': 'Active'},
+          ],
+          'total': 12,
+        },
+        '/internal/clients': {'items': <Object?>[], 'total': 18},
+        '/task-work-states': workStates,
+        '/projects/workflows/by-ids': workflows,
+      }),
+    );
+    await _pump(tester, api, app);
+
+    final texts = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data)
+        .whereType<String>()
+        .toList();
+
+    final workflow = texts.indexOf('مسار العمل');
+    expect(workflow, isNonNegative);
+    expect(texts.sublist(workflow + 1, workflow + 11), <String>[
+      'جديدة / مُسندة', '0',
+      'قيد التنفيذ', '13',
+      'قيد المراجعة', '2',
+      'معتمد', '17',
+      'منشورة', '4',
+    ]);
+
+    final publishing = texts.indexOf('مسار النشر');
+    expect(publishing, isNonNegative);
+    expect(texts.sublist(publishing + 1, publishing + 9), <String>[
+      'قيد التنفيذ', '15',
+      'جاهز للنشر', '0',
+      'محطة النشر', '0',
+      'منشورة', '1',
+    ]);
+
+    // The headline totals over the same payload.
+    expect(find.text('الإجمالي 18'), findsOneWidget);
+    expect(find.text('الإجمالي 12'), findsOneWidget);
+    app.dispose();
+  });
 }
