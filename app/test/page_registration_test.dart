@@ -38,6 +38,7 @@ import 'package:gempire_desktop/src/screens/performance/reports_page.dart';
 import 'package:gempire_desktop/src/screens/performance/sla_page.dart';
 import 'package:gempire_desktop/src/screens/performance/team_kpis_page.dart';
 import 'package:gempire_desktop/src/screens/projects/projects_list_page.dart';
+import 'package:gempire_desktop/src/screens/settings/settings_page.dart';
 import 'package:gempire_desktop/src/shell/desktop_shell.dart';
 import 'package:gempire_desktop/src/shell/desktop_workspace.dart';
 import 'package:gempire_desktop/src/shell/nav_presentation.dart';
@@ -51,6 +52,7 @@ const pageRoutes = <String, Type>{
   '/': CompanyTodayPage,
   '/clients': ClientsListPage,
   '/projects': ProjectsListPage,
+  '/settings': SettingsScreen,
   '/attendance': AttendanceScreen,
   // No rail row of its own: the attendance page opens it, as the web does.
   '/attendance/register': AttendanceRegisterScreen,
@@ -113,7 +115,6 @@ const gapRoutes = <String>{
   '/follow-ups',
   '/my-day',
   '/production-board',
-  '/settings',
   '/employee-logins',
 };
 

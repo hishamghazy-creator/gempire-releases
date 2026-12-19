@@ -54,9 +54,9 @@ class ApiRequest {
   const ApiRequest.post(String path, {Object? body, Map<String, String> query = const {}})
       : this(method: 'POST', path: path, query: query, body: body);
 
-  /// 'GET' or 'POST'. Anything else is refused by the transport rather than
-  /// half-supported: a page that needs another verb has a design problem to
-  /// bring back, not a header to add.
+  /// The HTTP verb. The transport sends it as given: the API layer above
+  /// already builds PATCH, PUT and DELETE requests, and a transport that
+  /// silently refused them turned a working page into "failed (0)".
   final String method;
 
   /// Path from the API root, with a leading slash, for example
@@ -156,18 +156,34 @@ class HttpApiTransport implements ApiTransport {
 
   @override
   Future<ApiResult> send(ApiRequest request) async {
-    if (request.method != 'GET' && request.method != 'POST') {
-      return ApiResult.failed(0, message: 'Unsupported method ${request.method}.');
-    }
     final uri = Uri.parse('$baseUrl${request.path}').replace(queryParameters: request.query.isEmpty ? null : request.query);
     try {
       final http.Response response;
       if (request.method == 'GET') {
         response = await _client.get(uri, headers: _headers).timeout(timeout);
-      } else {
+      } else if (request.method == 'POST' && request.body != null) {
         response = await _client
             .post(uri, headers: {..._headers, 'content-type': 'application/json'}, body: jsonEncode(request.body))
             .timeout(timeout);
+      } else if (const {'PATCH', 'PUT', 'DELETE'}.contains(request.method)) {
+        // The three verbs the API layer above actually builds. An allowlist,
+        // not "anything": a typo'd or invented verb still fails here, before
+        // it reaches the network, the way it always has. This class used to
+        // answer "Unsupported method" for everything but GET and POST, which
+        // made PageApi.patch and PageApi.delete fail at runtime as failed(0) -
+        // a network-shaped answer to a bug in here.
+        final outbound = http.Request(request.method, uri)
+          ..headers.addAll({
+            ..._headers,
+            if (request.body != null) 'content-type': 'application/json',
+          })
+          ..body = request.body == null ? '' : jsonEncode(request.body);
+        response = await _client
+            .send(outbound)
+            .then(http.Response.fromStream)
+            .timeout(timeout);
+      } else {
+        return ApiResult.failed(0, message: 'Unsupported method ${request.method}.');
       }
       return _interpret(response);
     } on TimeoutException {

@@ -38,6 +38,13 @@ class PageApi {
   Future<ApiResult> post(String path, {Object? body, Map<String, String> query = const {}}) =>
       _send(ApiRequest.post(path, body: body, query: query));
 
+  /// PUT, for a call the server defines as a whole-record update with no
+  /// partial form: the account's own username
+  /// (PUT /internal-auth/username) is the one this build needs. Same shape as
+  /// [patch]: the engine's transport carries the verb and the body.
+  Future<ApiResult> put(String path, {Object? body, Map<String, String> query = const {}}) =>
+      _send(ApiRequest(method: 'PUT', path: path, body: body, query: query));
+
   /// PATCH, for a write that updates an existing row rather than creating one:
   /// naming the performer of a stage the card already carries (the board's
   /// PATCH /workflow-stage-instances/{id}), and the ERP staff API's save edit

@@ -109,6 +109,7 @@ class _PinGateScreenState extends State<PinGateScreen> {
                   TextField(
                     controller: _pin,
                     obscureText: true,
+                    obscuringCharacter: '*',  // the bundled Arabic face has no bullet (U+2022)
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(labelText: Ar.pin),
                     onSubmitted: (_) => _creating ? null : _submit(),
@@ -118,6 +119,7 @@ class _PinGateScreenState extends State<PinGateScreen> {
                     TextField(
                       controller: _confirm,
                       obscureText: true,
+                      obscuringCharacter: '*',  // the bundled Arabic face has no bullet (U+2022)
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(labelText: Ar.pinRepeat),
                       onSubmitted: (_) => _submit(),

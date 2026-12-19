@@ -18,8 +18,12 @@ class IdleLock {
     this.suspendGap = const Duration(minutes: 2),
   });
 
-  /// How long without activity before locking.
-  final Duration timeout;
+  /// How long without activity before locking. Not final: the settings page
+  /// sets it from the person's own choice (متوقف / 1..60 دقيقة) and the next
+  /// tick reads the new value. Zero or negative means the idle rule is off and
+  /// only the moon button, the window losing focus, or a suspended process
+  /// locks the screen.
+  Duration timeout;
 
   /// A tick that arrives later than this means the process was suspended, not
   /// that the timer was slow. It is checked before [timeout] so a machine that
@@ -47,9 +51,15 @@ class IdleLock {
     if (lastActivity == null) return false;
     _lastTick = now;
 
+    if (timeout <= Duration.zero) return false;
+    // A process that slept locks whatever the idle choice says: the lid was
+    // closed and the machine was away, which is the case this rule is for.
     if (lastTick != null && now.difference(lastTick) > suspendGap) {
       return true;
     }
+    // The person chose "متوقف": only the moon button and the window going
+    // away lock it, and the idle rule stays quiet.
+    if (timeout <= Duration.zero) return false;
     return now.difference(lastActivity) >= timeout;
   }
 }

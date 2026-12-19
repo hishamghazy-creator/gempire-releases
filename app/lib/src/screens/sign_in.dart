@@ -65,6 +65,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   TextField(
                     controller: _password,
                     obscureText: true,
+                    obscuringCharacter: '*',  // the bundled Arabic face has no bullet (U+2022)
                     decoration: const InputDecoration(labelText: Ar.password),
                     onSubmitted: (_) => _submit(),
                   ),

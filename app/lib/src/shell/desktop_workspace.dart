@@ -35,6 +35,10 @@ import '../screens/performance/sla_page.dart';
 import '../screens/performance/team_kpis_page.dart';
 import '../screens/projects/project_page.dart';
 import '../screens/projects/projects_list_page.dart';
+import '../screens/settings/settings_kit.dart' show settingsWhen;
+import '../screens/settings/settings_page.dart';
+import '../screens/settings/settings_strings.dart';
+import '../settings/display_prefs.dart';
 import '../strings.dart';
 import 'board_mount.dart';
 import 'desktop_shell.dart';
@@ -94,6 +98,9 @@ const kScreenRoutes = <String>{
   '/finance/payroll/records',
   '/finance/periods',
   '/finance/reports',
+  // الإعدادات. A rail row on the web too: the group and the row are both
+  // الإعدادات, so it must open and appear.
+  '/settings',
 };
 
 /// The routes that belong to one record: `/clients/{id}`, `/projects/{id}`.
@@ -152,6 +159,10 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     _bindBoard();
     unawaited(app.refreshWebRailVersion());
     unawaited(_refreshMailBadge());
+    // The display choices this PC keeps are read before the first frame that
+    // can animate or lock, so a person who turned motion off does not see one
+    // animation while the setting loads.
+    unawaited(_applyDisplayPrefs());
     // The web refreshes the mail count on navigation; a desktop window stays
     // open for hours, so it asks again on a slow timer instead. Two minutes is
     // a courtesy badge, not a poll of the mailbox.
@@ -213,8 +224,41 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     );
   }
 
+  /// Reads the two display choices and the idle timeout from this PC's store.
+  /// A store that refuses leaves the defaults in place; nothing here can take
+  /// the window down.
+  ///
+  /// Deliberately no setState: `DisplayPrefs` is a notifier the build already
+  /// listens to, and forcing a rebuild from here would re-run the shell's
+  /// `didUpdateWidget` before the first frame settles - which resets a route
+  /// the rail does not carry (`/employee-logins` and the like) back to the
+  /// first row, and the placeholder that route is supposed to draw would
+  /// never appear.
+  Future<void> _applyDisplayPrefs() async {
+    final prefs = DisplayPrefs.instance;
+    await prefs.load();
+    if (!mounted) return;
+    final minutes = prefs.idleMinutes;
+    if (minutes != null) app.idleLock.timeout = Duration(minutes: minutes);
+  }
+
   @override
-  Widget build(BuildContext context) => DesktopShell(
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: DisplayPrefs.instance,
+    // تقليل الحركة في مساحة العمل: one switch, applied around the whole
+    // workspace, so every screen that asks the framework for a duration gets
+    // zero - including pages that never heard of the setting.
+    builder: (context, child) {
+      final media = MediaQuery.of(context);
+      return MediaQuery(
+        data: media.copyWith(
+          disableAnimations:
+              media.disableAnimations || DisplayPrefs.instance.reduceMotion,
+        ),
+        child: child!,
+      );
+    },
+    child: DesktopShell(
     manifest: _visibleRail,
     arabic: _arabic,
     onLanguage: () {
@@ -253,16 +297,25 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     onSyncDetails: () => unawaited(_syncDetails(context)),
     loadProjects: () => readScopedProjects(app.pageApi),
     version: app.webRailVersion,
+    ),
   );
 
   String get _syncLabel {
-    if (app.queued > 0)
-      return _arabic
-          ? '${app.queued} ${Ar.queued}'
-          : '${app.queued} waiting to sync';
-    if (app.lastSync == null)
-      return _arabic ? 'المزامنة لسه ما تمتّش' : 'Not synced yet';
-    return _arabic ? 'تمت مزامنة كل التغييرات' : 'All changes synced';
+    final base = app.queued > 0
+        ? (_arabic
+              ? '${app.queued} ${Ar.queued}'
+              : '${app.queued} waiting to sync')
+        : app.lastSync == null
+        ? (_arabic ? 'المزامنة لسه ما تمتّش' : 'Not synced yet')
+        : (_arabic ? 'تمت مزامنة كل التغييرات' : 'All changes synced');
+    if (!DisplayPrefs.instance.syncDiagnostics) return base;
+    // عرض تشخيصات المزامنة: the same line, plus when it last landed and what
+    // is still queued. The bar carries it, so the switch has a visible effect
+    // on every screen rather than only on the page that set it.
+    final when = app.lastSync == null ? '—' : settingsWhen(app.lastSync!);
+    return _arabic
+        ? '$base · ${Ar.lastSync} $when · ${ArSettings.inQueue(app.queued)}'
+        : '$base · last sync $when · ${app.queued} waiting';
   }
 
   Widget _body(
@@ -302,6 +355,10 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
           }
         case '/notifications':
           return NotificationsScreen(app: app, onBack: onBack);
+        case '/settings':
+          // Every card on this page that lives on this PC works without a
+          // session; the two that read the server say so when `api` is null.
+          return SettingsScreen(app: app, api: api);
       }
       // Everything below reads the server, so it needs a session. Without one
       // the placeholder says so, instead of a page drawing its own error.
