@@ -65,8 +65,8 @@ class TeamKpiBody extends StatelessWidget {
             ),
           )
         else
-          FinanceSurface(
-            child: LayoutBuilder(
+          // The web draws this table flat on the page, not inside a card.
+          LayoutBuilder(
               builder: (context, constraints) => SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: SizedBox(
@@ -144,7 +144,6 @@ class TeamKpiBody extends StatelessWidget {
                 ),
               ),
             ),
-          ),
         if (after != null) ...[
           const SizedBox(height: DesktopTokens.space32),
           after!,

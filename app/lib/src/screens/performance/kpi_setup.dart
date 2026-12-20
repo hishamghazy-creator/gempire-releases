@@ -202,24 +202,16 @@ class _KpiSetupBlockState extends State<KpiSetupBlock> {
     );
   }
 
-  Widget _grid(String Function(String, String) t) => LayoutBuilder(
-    builder: (context, box) {
-      final columns = box.maxWidth >= 960
-          ? 3
-          : box.maxWidth >= 620
-          ? 2
-          : 1;
-      const gap = DesktopTokens.space16;
-      final width = (box.maxWidth - gap * (columns - 1)) / columns;
-      return Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        children: [
-          for (final metric in widget.metrics)
-            SizedBox(width: width, child: _card(context, metric, t)),
-        ],
-      );
-    },
+  /// The web's setup block is one flat column of definition rows, each with
+  /// its own hide control - not a grid of cards.
+  Widget _grid(String Function(String, String) t) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < widget.metrics.length; i++) ...[
+        if (i > 0) const SizedBox(height: DesktopTokens.space12),
+        _card(context, widget.metrics[i], t),
+      ],
+    ],
   );
 
   Widget _card(

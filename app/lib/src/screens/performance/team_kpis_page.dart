@@ -325,7 +325,8 @@ class _TeamKpisPageState extends State<TeamKpisPage> {
     return unit == '%' ? '$text %' : '$text $unit';
   }
 
-  /// Arabic counts read "مهمة واحدة" for one and "مهام" from two up.
+  /// Arabic counts keep the numeral in the singular too, as the web prints
+  /// them: "1 مهمة واحدة" and "1 مرة واحدة", then "0 مهام" and "N مهام".
   String _tasks(int? count, {required bool arabic, bool reviews = false}) {
     if (count == null) return '-';
     if (!arabic) {
@@ -334,7 +335,7 @@ class _TeamKpisPageState extends State<TeamKpisPage> {
           : (count == 1 ? 'task' : 'tasks');
       return '$count $noun';
     }
-    if (count == 1) return reviews ? 'مرة واحدة' : 'مهمة واحدة';
+    if (count == 1) return reviews ? '1 مرة واحدة' : '1 مهمة واحدة';
     return reviews ? '$count مرات' : '$count مهام';
   }
 }
