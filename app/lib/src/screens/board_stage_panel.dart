@@ -14,7 +14,7 @@ import 'package:flutter/material.dart';
 
 import '../strings.dart';
 import '../board_posts.dart';
-import 'board_card.dart' show BoardPaint;
+import '../design/desktop_tokens.dart';
 import 'board_data.dart';
 import 'post_files.dart';
 
@@ -43,7 +43,7 @@ class BoardCardLine extends StatelessWidget {
           if (icon != null) ...[
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Icon(icon, size: 13, color: BoardPaint.dim),
+              child: Icon(icon, size: 13, color: DesktopTokens.meta),
             ),
             const SizedBox(width: 5),
           ],
@@ -55,7 +55,7 @@ class BoardCardLine extends StatelessWidget {
               style: TextStyle(
                 fontSize: ar ? 13 : 12,
                 height: ar ? 1.5 : 1.35,
-                color: gold ? BoardPaint.gold : BoardPaint.secondary,
+                color: gold ? DesktopTokens.accent : DesktopTokens.secondary,
               ),
             ),
           ),
@@ -77,16 +77,16 @@ class BoardChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: BoardPaint.overlay,
+        color: DesktopTokens.overlay,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: BoardPaint.border),
+        border: Border.all(color: DesktopTokens.hairline),
       ),
       child: Text(
         text,
         style: TextStyle(
           fontSize: ar ? 13 : 12,
           height: ar ? 1.5 : 1.35,
-          color: BoardPaint.secondary,
+          color: DesktopTokens.secondary,
         ),
       ),
     );
@@ -122,20 +122,20 @@ class BoardActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final ar = Directionality.of(context) == TextDirection.rtl;
     final ink = primary
-        ? BoardPaint.onGold
+        ? DesktopTokens.onAccent
         : danger
-        ? BoardPaint.red
-        : BoardPaint.text;
+        ? DesktopTokens.lampWork
+        : DesktopTokens.ink;
     return Material(
-      color: primary ? BoardPaint.gold : BoardPaint.sunken,
+      color: primary ? DesktopTokens.accent : DesktopTokens.sunken,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(
           color: primary
-              ? BoardPaint.gold
+              ? DesktopTokens.accent
               : danger
-              ? BoardPaint.red
-              : BoardPaint.border,
+              ? DesktopTokens.lampWork
+              : DesktopTokens.hairline,
         ),
       ),
       child: InkWell(
@@ -232,9 +232,9 @@ class _BoardStagePanelState extends State<BoardStagePanel> {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: BoardPaint.overlay,
+        color: DesktopTokens.overlay,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: BoardPaint.border),
+        border: Border.all(color: DesktopTokens.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -250,7 +250,7 @@ class _BoardStagePanelState extends State<BoardStagePanel> {
                     fontSize: ar ? 14 : 13,
                     height: ar ? 1.5 : 1.35,
                     fontWeight: FontWeight.w700,
-                    color: BoardPaint.text,
+                    color: DesktopTokens.ink,
                   ),
                 ),
               ),
@@ -268,7 +268,7 @@ class _BoardStagePanelState extends State<BoardStagePanel> {
                 fontSize: ar ? 13 : 12,
                 height: ar ? 1.5 : 1.35,
                 fontWeight: FontWeight.w800,
-                color: BoardPaint.dim,
+                color: DesktopTokens.meta,
               ),
             ),
             const SizedBox(height: 6),
@@ -302,7 +302,7 @@ class _BoardStagePanelState extends State<BoardStagePanel> {
                       controller: _link,
                       style: TextStyle(
                         fontSize: ar ? 13 : 12,
-                        color: BoardPaint.text,
+                        color: DesktopTokens.ink,
                       ),
                       decoration: InputDecoration(
                         isDense: true,
@@ -311,10 +311,10 @@ class _BoardStagePanelState extends State<BoardStagePanel> {
                             : BoardEn.addLinkHint,
                         hintStyle: const TextStyle(
                           fontSize: 12,
-                          color: BoardPaint.dim,
+                          color: DesktopTokens.meta,
                         ),
                         filled: true,
-                        fillColor: BoardPaint.sunken,
+                        fillColor: DesktopTokens.sunken,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 10,
                           vertical: 8,
@@ -322,13 +322,13 @@ class _BoardStagePanelState extends State<BoardStagePanel> {
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
                           borderSide: const BorderSide(
-                            color: BoardPaint.border,
+                            color: DesktopTokens.hairline,
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
                           borderSide: const BorderSide(
-                            color: BoardPaint.border,
+                            color: DesktopTokens.hairline,
                           ),
                         ),
                       ),

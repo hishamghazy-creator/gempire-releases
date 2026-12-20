@@ -1,59 +1,46 @@
 import 'package:flutter/material.dart';
 
+import 'design/desktop_theme.dart';
 import 'strings.dart';
 
-/// The ERP's look: dark surfaces, gold accent. Kept deliberately close to the
-/// web and the phone so the desktop build does not look like a fourth product.
+/// The ERP's look: dark surfaces, gold accent, one palette.
+///
+/// Every value here is a [DesktopTokens] token, the same tokens the workspace
+/// chrome and the board already draw from. The class keeps its name and its
+/// constants because call sites across the app read `ErpTheme.card` and
+/// `ErpTheme.dim`; what changed is where the values come from. The old literals
+/// (a warmer page, a darker card, a duller gold, an 8px button) were a second
+/// palette beside the web's, which is what made the desktop read as a
+/// different product from the site.
 class ErpTheme {
-  static const gold = Color(0xFFC8A24A);
-  static const bg = Color(0xFF0E0E10);
-  static const card = Color(0xFF17171A);
-  static const line = Color(0xFF26262B);
-  static const text = Color(0xFFECE9E2);
-  static const dim = Color(0xFF9A958A);
-  static const red = Color(0xFFE0574F);
-  static const amber = Color(0xFFD9A441);
-  static const green = Color(0xFF4FA86B);
+  static const gold = DesktopTokens.accent;
+  static const bg = DesktopTokens.canvas;
+  static const card = DesktopTokens.raised;
+  static const line = DesktopTokens.hairline;
+  static const text = DesktopTokens.ink;
+  static const dim = DesktopTokens.secondary;
+  static const red = DesktopTokens.danger;
+  static const amber = DesktopTokens.warning;
+  static const green = DesktopTokens.success;
+
+  /// The unread badge on the bell and the mail icon. The web paints it
+  /// #FF2D2D with a ring in the bar colour and a slow pulse. It is an
+  /// indicator rather than text, so it is the one colour here the contrast
+  /// floor does not lift.
+  static const attention = Color(0xFFFF2D2D);
 
   static ThemeData build({String? fontFamily, List<String>? fontFamilyFallback}) {
-    final base = ThemeData.dark(useMaterial3: true);
+    // The chrome and the board already draw from DesktopTheme; this makes the
+    // rest of the app draw from it too, instead of from a second set of
+    // literals. The fonts stay the app's own choice: Proxima Nova for Latin
+    // with Cairo behind it for Arabic.
+    final base = DesktopTheme.dark(arabic: true);
+    if (fontFamily == null && fontFamilyFallback == null) return base;
     return base.copyWith(
-      scaffoldBackgroundColor: bg,
-      colorScheme: base.colorScheme.copyWith(primary: gold, surface: card, error: red),
       textTheme: base.textTheme.apply(
-        bodyColor: text,
-        displayColor: text,
         fontFamily: fontFamily,
         fontFamilyFallback: fontFamilyFallback,
       ),
-      appBarTheme: const AppBarTheme(backgroundColor: bg, elevation: 0, foregroundColor: gold),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0xFF101013),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: line),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: line),
-        ),
-        labelStyle: const TextStyle(color: dim),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: gold,
-          foregroundColor: const Color(0xFF141414),
-          textStyle: TextStyle(
-            fontWeight: FontWeight.w600,
-            fontFamily: fontFamily,
-            fontFamilyFallback: fontFamilyFallback,
-          ),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        ),
-      ),
-      snackBarTheme: const SnackBarThemeData(backgroundColor: card, contentTextStyle: TextStyle(color: text)),
     );
   }
 }

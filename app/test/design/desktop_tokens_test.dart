@@ -106,7 +106,7 @@ void main() {
           resolved,
           disabled || accessible
               ? Duration.zero
-              : const Duration(milliseconds: 380),
+              : const Duration(milliseconds: 160),
         );
       }
     },

@@ -1,42 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../board_posts.dart';
+import '../design/desktop_tokens.dart';
 import '../strings.dart';
 import 'board_data.dart';
 import 'board_stage_panel.dart';
 import 'post_files.dart';
 
-/// Board surface treatments sampled from the signed-in web reference. Kept
-/// inside the board until the design owner lands the matching shared tokens.
-abstract final class BoardPaint {
-  static const background = Color(0xff080809);
-  static const column = Color(0xff16171a);
-  static const card = Color(0xff1f2024);
-  static const border = Color(0xff363736);
-  static const cardBorder = Color(0xff3d4048);
-  static const gold = Color(0xffc9a961);
-  static const brightGold = Color(0xffd4af37); // --accent-strong
-  static const text = Color(0xfff4f4f6); // --text-primary
-  static const dim = Color(0xff7f838c); // --text-muted
-  static const secondary = Color(0xff8a8d93); // --text-secondary
-  static const overlay = Color(0xff2a2b30); // --surface-overlay
-  static const sunken = Color(0xff050506); // --surface-sunken
-  static const onGold = Color(0xff14110a); // --accent-text-on
-  static const blue = Color(0xff6e8aa8); // --info (badge)
-  static const red = Color(0xffe5484d); // web .pcard-lamp-work
-  static const amber = Color(0xffe5a100); // web .pcard-lamp-wait / -unassigned
-  static const green = Color(0xff2e9e5b); // web .pcard-lamp-done
-  /// The web's --edge-light: one light hairline on the card's top edge. This
-  /// is what makes the dark card read as a raised pane instead of a hole.
-  static const edgeLight = Color(0x0effffff);
-  /// The web's --shadow-sm, 0 1px 2px rgba(0,0,0,.45).
-  static const cardShadow = Color(0x73000000);
-  /// Badge colours are the web's semantic tokens, not the lamp's brighter
-  /// dots: on the web a status word is --success/--warning/--info.
-  static const badgeSuccess = Color(0xff4a9b7a);
-  static const badgeWarning = Color(0xffc2872f);
-  static const badgeInfo = Color(0xff6e8aa8);
-}
 
 class BoardPill extends StatelessWidget {
   const BoardPill({
@@ -62,16 +32,16 @@ class BoardPill extends StatelessWidget {
       padding: const EdgeInsetsDirectional.only(end: 6),
       child: Material(
         color: active
-            ? BoardPaint.gold
+            ? DesktopTokens.accent
             : squared
-            ? const Color(0xff050506)
+            ? DesktopTokens.sunken
             : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: border,
           side: BorderSide(
             color: active || highlight
-                ? BoardPaint.gold
-                : BoardPaint.cardBorder,
+                ? DesktopTokens.accent
+                : DesktopTokens.cardEdge,
           ),
         ),
         child: InkWell(
@@ -90,12 +60,12 @@ class BoardPill extends StatelessWidget {
                 fontSize: highlight ? 16 : 12,
                 fontWeight: FontWeight.w700,
                 color: active
-                    ? BoardPaint.background
+                    ? DesktopTokens.canvas
                     : highlight
-                    ? BoardPaint.gold
+                    ? DesktopTokens.accent
                     : squared
-                    ? BoardPaint.text
-                    : BoardPaint.dim,
+                    ? DesktopTokens.ink
+                    : DesktopTokens.meta,
               ),
             ),
           ),
@@ -213,10 +183,10 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
     // (web .pcard-badge-*): two palettes on purpose, because that is what the
     // browser draws.
     final statusColor = switch (widget.details?.signal) {
-      BoardCardSignal.warning => BoardPaint.badgeWarning,
+      BoardCardSignal.warning => DesktopTokens.warning,
       BoardCardSignal.finished || BoardCardSignal.approved =>
-        BoardPaint.badgeSuccess,
-      BoardCardSignal.active || null => BoardPaint.badgeInfo,
+        DesktopTokens.success,
+      BoardCardSignal.active || null => DesktopTokens.info,
     };
     final status = _statusLabel();
     final stage = assigned?.stageLabel;
@@ -227,23 +197,28 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
     final column = widget.columnLabel?.trim() ?? '';
     final planned = _plannedLabel();
 
-    // The web's card: --surface-raised on a hairline, 18px corners (the
-    // token's --radius-md; the card used to carry its own 13), one light line
-    // on the top edge and a 1px lift. Nothing sharp, nothing flat.
-    return Material(
-      color: BoardPaint.card,
-      clipBehavior: Clip.antiAlias,
-      elevation: 1,
-      shadowColor: BoardPaint.cardShadow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: BoardPaint.cardBorder),
+    // The web's board card: --surface-raised on a --border-strong rim, 12px
+    // corners (`.pcard`'s own radius, narrower than the 18px card token the
+    // other pages use), one light line on the top edge and the --shadow-sm
+    // lift. The corners were 18px, which is the radius of a card on a page,
+    // not of a card in a column.
+    return Container(
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(12)),
+        boxShadow: [DesktopTokens.cardLift],
       ),
-      child: Container(
-        foregroundDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          border: const Border(top: BorderSide(color: BoardPaint.edgeLight)),
+      child: Material(
+        color: DesktopTokens.raised,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: DesktopTokens.cardEdge),
         ),
+        child: Container(
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: const Border(top: BorderSide(color: DesktopTokens.topEdge)),
+          ),
         child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
         child: Column(
@@ -267,7 +242,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                       fontSize: widget.ar ? 13 : 12,
                       height: widget.ar ? 1.5 : 1.35,
                       fontWeight: FontWeight.w800,
-                      color: BoardPaint.brightGold,
+                      color: DesktopTokens.accentStrong,
                     ),
                   ),
                 ),
@@ -281,7 +256,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                       : (widget.ar ? 'وسّع الكارت' : 'Expand card'),
                   key: ValueKey('board-expand-${task.postId}'),
                   iconSize: 14,
-                  color: BoardPaint.dim,
+                  color: DesktopTokens.meta,
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(
@@ -305,14 +280,14 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                   style: IconButton.styleFrom(
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(9),
-                      side: const BorderSide(color: BoardPaint.border),
+                      side: const BorderSide(color: DesktopTokens.hairline),
                     ),
                   ),
                   onPressed: widget.onOpen,
                   icon: const Icon(
                     Icons.open_in_full,
                     size: 11,
-                    color: BoardPaint.text,
+                    color: DesktopTokens.ink,
                   ),
                 ),
               ],
@@ -339,7 +314,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                     fontSize: widget.ar ? 15 : 14,
                     height: widget.ar ? 1.65 : 1.45,
                     fontWeight: FontWeight.w700,
-                    color: BoardPaint.text,
+                    color: DesktopTokens.ink,
                   ),
                 ),
               ),
@@ -397,7 +372,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                       fontSize: widget.ar ? 13 : 12,
                       height: widget.ar ? 1.5 : 1.35,
                       fontWeight: FontWeight.w800,
-                      color: BoardPaint.text,
+                      color: DesktopTokens.ink,
                     ),
                   ),
                 ),
@@ -406,6 +381,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
           ],
         ),
         ),
+      ),
       ),
     );
   }
@@ -522,7 +498,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Divider(height: 1, color: BoardPaint.border),
+          const Divider(height: 1, color: DesktopTokens.hairline),
           const SizedBox(height: 8),
           Text(
             ar ? BoardAr.content : BoardEn.content,
@@ -530,7 +506,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
               fontSize: ar ? 13 : 12,
               height: ar ? 1.5 : 1.35,
               fontWeight: FontWeight.w800,
-              color: BoardPaint.dim,
+              color: DesktopTokens.meta,
             ),
           ),
           if (content.isNotEmpty)
@@ -542,7 +518,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                 style: TextStyle(
                   fontSize: ar ? 15 : 14,
                   height: ar ? 1.7 : 1.55,
-                  color: BoardPaint.text,
+                  color: DesktopTokens.ink,
                 ),
               ),
             )
@@ -555,7 +531,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                 style: TextStyle(
                   fontSize: ar ? 13 : 12,
                   height: ar ? 1.5 : 1.35,
-                  color: BoardPaint.dim,
+                  color: DesktopTokens.meta,
                 ),
               ),
             ),
@@ -567,7 +543,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                   const Icon(
                     Icons.calendar_today_outlined,
                     size: 12,
-                    color: BoardPaint.dim,
+                    color: DesktopTokens.meta,
                   ),
                   const SizedBox(width: 5),
                   Expanded(
@@ -579,7 +555,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: BoardPaint.gold,
+                          color: DesktopTokens.accent,
                           fontSize: 12,
                         ),
                       ),
@@ -604,7 +580,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                   fontSize: ar ? 13 : 12,
                   height: ar ? 1.5 : 1.35,
                   fontWeight: FontWeight.w800,
-                  color: BoardPaint.dim,
+                  color: DesktopTokens.meta,
                 ),
               ),
             ),
@@ -616,7 +592,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                 style: TextStyle(
                   fontSize: ar ? 13 : 12,
                   height: ar ? 1.6 : 1.45,
-                  color: BoardPaint.secondary,
+                  color: DesktopTokens.secondary,
                 ),
               ),
             ),
@@ -665,7 +641,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
               style: TextStyle(
                 fontSize: ar ? 13 : 12,
                 fontWeight: FontWeight.w800,
-                color: BoardPaint.dim,
+                color: DesktopTokens.meta,
               ),
             ),
             const SizedBox(height: 6),
@@ -771,10 +747,10 @@ class _BoardLampState extends State<BoardLamp>
   Widget build(BuildContext context) {
     final signal = widget.signal;
     if (signal == BoardCardSignal.approved) {
-      return const _LampMark('\u2713', BoardPaint.green);
+      return const _LampMark('\u2713', DesktopTokens.lampDone);
     }
     if (signal == BoardCardSignal.warning) {
-      return const _LampMark('!', BoardPaint.amber);
+      return const _LampMark('!', DesktopTokens.lampWait);
     }
     if (signal == null) {
       return SizedBox(
@@ -783,14 +759,14 @@ class _BoardLampState extends State<BoardLamp>
         child: DecoratedBox(
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: BoardPaint.cardBorder),
+            border: Border.all(color: DesktopTokens.cardEdge),
           ),
         ),
       );
     }
     final colour = signal == BoardCardSignal.finished
-        ? BoardPaint.amber
-        : BoardPaint.red;
+        ? DesktopTokens.lampWait
+        : DesktopTokens.lampWork;
     return AnimatedBuilder(
       animation: _pulse,
       builder: (context, _) {

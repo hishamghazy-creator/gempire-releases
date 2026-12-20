@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/src/board_posts.dart';
+import 'package:gempire_desktop/src/design/desktop_tokens.dart';
 import 'package:gempire_desktop/src/screens/board_data.dart';
 import 'package:gempire_desktop/src/screens/board_card.dart';
 import 'package:gempire_desktop/src/screens/post_files.dart';
@@ -90,7 +91,7 @@ void main() {
 
     await tester.runAsync(() async {
       await tester.pumpWidget(_shell(Scaffold(
-      backgroundColor: BoardPaint.background,
+      backgroundColor: DesktopTokens.canvas,
       body: Padding(
         padding: const EdgeInsets.all(14),
         child: ProductionBoardCard(
@@ -132,7 +133,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(_shell(Scaffold(
-      backgroundColor: BoardPaint.background,
+      backgroundColor: DesktopTokens.canvas,
       body: Builder(
         builder: (context) => Center(
           child: ElevatedButton(

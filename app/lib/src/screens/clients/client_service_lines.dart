@@ -303,9 +303,10 @@ class _ClientServiceLinesCardState extends State<ClientServiceLinesCard> {
     return Container(
       padding: const EdgeInsets.all(DesktopTokens.space20),
       decoration: BoxDecoration(
-        border: Border.all(color: DesktopTokens.hairline),
+        border: Border.all(color: DesktopTokens.cardRim),
         borderRadius: BorderRadius.circular(DesktopTokens.radiusSmall),
-        color: DesktopTokens.column,
+        color: DesktopTokens.raised,
+        boxShadow: const [DesktopTokens.cardLift],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

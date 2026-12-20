@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../board_posts.dart';
-import 'board_card.dart' show BoardPaint;
+import '../design/desktop_tokens.dart';
 
 /// What a file tile needs from the signed-in account: where the bytes are, the
 /// session that may read them, and a way to hand a file to the operating
@@ -109,7 +109,7 @@ class PostFilesStrip extends StatelessWidget {
           Text(
             title!,
             style: const TextStyle(
-              color: BoardPaint.dim,
+              color: DesktopTokens.meta,
               fontSize: 11,
               fontWeight: FontWeight.w800,
             ),
@@ -160,13 +160,13 @@ class PostFilesStrip extends StatelessWidget {
                     image: access.imageOf(f),
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => const Center(
-                      child: Icon(Icons.broken_image_outlined, color: BoardPaint.dim, size: 22),
+                      child: Icon(Icons.broken_image_outlined, color: DesktopTokens.meta, size: 22),
                     ),
                   )
                 : Center(
                     child: Icon(
                       video ? Icons.play_circle_outline : Icons.attach_file,
-                      color: video ? BoardPaint.gold : BoardPaint.dim,
+                      color: video ? DesktopTokens.accent : DesktopTokens.meta,
                       size: video ? 30 : 22,
                     ),
                   ),
@@ -259,9 +259,8 @@ class _PostFilesGalleryState extends State<PostFilesGallery> {
             end: Alignment.bottomCenter,
             colors: [Color(0xF0222328), Color(0xF7141518)],
           ),
-          boxShadow: const [
-            BoxShadow(color: Color(0x99000000), blurRadius: 70, offset: Offset(0, 28)),
-          ],
+          // The web's --shadow-lg: the lift a sheet leaves the page with.
+          boxShadow: const [DesktopTokens.sheetLift],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -281,7 +280,7 @@ class _PostFilesGalleryState extends State<PostFilesGallery> {
                         : TextDirection.ltr,
                     textAlign: TextAlign.start,
                     style: const TextStyle(
-                      color: BoardPaint.text,
+                      color: DesktopTokens.ink,
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                     ),
@@ -293,14 +292,14 @@ class _PostFilesGalleryState extends State<PostFilesGallery> {
                     child: Text(
                       '${_at + 1} / ${widget.files.length}',
                       key: const ValueKey('post-file-count'),
-                      style: const TextStyle(color: BoardPaint.dim, fontSize: 12),
+                      style: const TextStyle(color: DesktopTokens.meta, fontSize: 12),
                     ),
                   ),
                 IconButton(
                   key: const ValueKey('post-file-close'),
                   tooltip: widget.ar ? 'إغلاق' : 'Close',
                   onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const Icon(Icons.close, size: 18, color: BoardPaint.text),
+                  icon: const Icon(Icons.close, size: 18, color: DesktopTokens.ink),
                   style: IconButton.styleFrom(
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(99),
@@ -354,7 +353,7 @@ class _PostFilesGalleryState extends State<PostFilesGallery> {
             side: const BorderSide(color: Color(0x1AFFFFFF)),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
-          child: Text(previous ? '‹' : '›', style: const TextStyle(fontSize: 22, color: BoardPaint.text)),
+          child: Text(previous ? '‹' : '›', style: const TextStyle(fontSize: 22, color: DesktopTokens.ink)),
         ),
       ),
     );
@@ -370,7 +369,7 @@ class _PostFilesGalleryState extends State<PostFilesGallery> {
             image: widget.access.imageOf(f),
             fit: BoxFit.contain,
             errorBuilder: (_, _, _) => const Center(
-              child: Icon(Icons.broken_image_outlined, color: BoardPaint.dim, size: 42),
+              child: Icon(Icons.broken_image_outlined, color: DesktopTokens.meta, size: 42),
             ),
           ),
         ),
@@ -383,14 +382,14 @@ class _PostFilesGalleryState extends State<PostFilesGallery> {
         children: [
           Icon(
             video ? Icons.play_circle_outline : Icons.insert_drive_file_outlined,
-            color: video ? BoardPaint.gold : BoardPaint.dim,
+            color: video ? DesktopTokens.accent : DesktopTokens.meta,
             size: 56,
           ),
           const SizedBox(height: 10),
           Text(
             f.filename,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: BoardPaint.dim, fontSize: 12),
+            style: const TextStyle(color: DesktopTokens.meta, fontSize: 12),
           ),
           const SizedBox(height: 14),
           FilledButton.icon(

@@ -636,8 +636,9 @@ class _ProjectsListPageState extends State<ProjectsListPage> {
   Widget _table(ProjectsListData data, List<ErpProject> rows) => Container(
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
-      border: Border.all(color: DesktopTokens.hairline),
-      color: DesktopTokens.column,
+      border: Border.all(color: DesktopTokens.cardRim),
+      color: DesktopTokens.raised,
+      boxShadow: const [DesktopTokens.cardLift],
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

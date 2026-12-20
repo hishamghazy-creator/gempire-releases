@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../design/desktop_tokens.dart';
 import 'sidebar_rail.dart';
 
 typedef BellPreview = ({String kind, String title, String time});
@@ -67,9 +68,10 @@ class DesktopTopBar extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     color: surface,
     child: Container(
-      height: 52,
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: border)),
+      // The web's bar is 48 tall with a white 7% rim, not 52 with a grey one.
+      height: 48,
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: DesktopTokens.cardRim)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: LayoutBuilder(

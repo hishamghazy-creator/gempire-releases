@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../design/desktop_surface.dart';
 import '../../design/desktop_tokens.dart';
 
 /// The card: a raised panel with a hairline edge and the web's own order -
@@ -39,15 +40,15 @@ class SettingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // The web's card surface, drawn by the one widget that owns it: raised
+    // fill, a lit rim, the top highlight and the 1px lift. DesktopSurface was
+    // written for exactly this and had no callers.
+    return SizedBox(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-      decoration: BoxDecoration(
-        color: DesktopTokens.column,
-        border: Border.all(color: DesktopTokens.hairline),
-        borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
-      ),
-      child: Column(
+      child: DesktopSurface(
+        tier: DesktopSurfaceTier.card,
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -70,6 +71,7 @@ class SettingsCard extends StatelessWidget {
           if (trailingBody != null) ...[const SizedBox(height: 10), trailingBody!],
           for (final child in children) ...[const SizedBox(height: 14), child],
         ],
+        ),
       ),
     );
   }

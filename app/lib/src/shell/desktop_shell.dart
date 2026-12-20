@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../design/desktop_ground.dart';
 import 'nav_presentation.dart';
 import 'sidebar_rail.dart';
 import 'top_bar.dart';
@@ -213,7 +214,8 @@ class _DesktopShellState extends State<DesktopShell> {
     final home = manifest?.links.where((link) => link.route == '/').firstOrNull;
     return Directionality(
       textDirection: arabic ? TextDirection.rtl : TextDirection.ltr,
-      child: Column(
+      child: DesktopGround(
+        child: Column(
         children: [
           Theme(
             data: theme,
@@ -308,6 +310,7 @@ class _DesktopShellState extends State<DesktopShell> {
             ),
           ),
         ],
+        ),
       ),
     );
   }
