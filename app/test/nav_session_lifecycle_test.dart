@@ -19,6 +19,24 @@ class _Secure extends FakeSecureStore {
       accountValue = value;
 }
 
+/// A transport that answers the sign-in itself and has no line for anything
+/// else. `signIn` reaches the login through the same factory the engine uses,
+/// so the two have to coexist here.
+class _LoginTransport extends HttpSyncTransport {
+  _LoginTransport({required super.baseUrl, super.sessionToken, required this.reply});
+
+  Map<String, dynamic> reply;
+
+  @override
+  Future<Map<String, dynamic>> login(String email, String password) async {
+    sessionToken = 'fresh-session';
+    return reply;
+  }
+
+  @override
+  Future<bool> ping() async => false;
+}
+
 class _NavigationTransport implements ApiTransport {
   final List<Completer<ApiResult>> requests = [];
   @override
@@ -115,7 +133,7 @@ void main() {
   );
 
   test(
-    'offline restore is origin scoped; explicit 401 purges the encrypted cache',
+    'offline restore is origin scoped; an explicit 401 drops the session and keeps the page',
     () async {
       await openAccount(1);
       final fetch = app.refreshNavigation();
@@ -136,16 +154,131 @@ void main() {
       final revoked = app.refreshNavigation();
       transport(1).requests.last.complete(const ApiResult.unauthorized());
       await revoked;
-      expect(app.locked, isTrue);
-      expect(app.signedIn, isFalse);
-      expect(await secure.token, isNull);
-      expect(count(), 0);
-      await openAccount(1);
-      expect(
-        count(),
-        0,
-        reason: '401 cleared the actual store before closing it',
+      // A refused session used to lock the app, close the database and empty
+      // the menu, which is how the person lost the page he was working on and
+      // got the PIN gate back. It no longer does: the file stays open, the
+      // page and the menu stay, and only the dead session goes.
+      expect(app.locked, isFalse, reason: 'one sign-in per run: the gate does not come back');
+      expect(app.ready, isTrue, reason: 'the database is still open');
+      expect(app.signedIn, isTrue);
+      expect(app.sessionExpired, isTrue);
+      expect(await secure.token, isNull, reason: 'nothing keeps retrying with a dead session');
+      expect(count(), 57, reason: 'the menu he was using is still there');
+    },
+  );
+
+  test(
+    'signing in again after a refused session keeps the file, the page and the queue, and asks no PIN',
+    () async {
+      final store = _Secure();
+      final channel = <String, _NavigationTransport>{};
+      final login = AppState(
+        secure: store,
+        transportFactory: (base, token) => _LoginTransport(
+          baseUrl: base,
+          sessionToken: token,
+          reply: {'user_id': 1, 'name': 'Fixture 1', 'email': 'f1@example.invalid'},
+        ),
+        pageTransportFactory: (base, token) =>
+            channel.putIfAbsent('$base:$token', _NavigationTransport.new),
+        storeOpener: (user, _) async => LocalStore.openForAccount(
+          directory: temp.path,
+          userId: user,
+          key: null,
+        ),
       );
+      addTearDown(login.dispose);
+
+      await store.setServer(origin);
+      await store.setAccount({'user_id': 1, 'name': 'Fixture 1'});
+      await store.setToken('fixture-1');
+      await login.load();
+      expect(await login.choosePin('1234'), isTrue);
+
+      // Work that cannot be sent yet: it lives in the encrypted file.
+      await login.addComment(1, 'written with no line');
+      expect(login.queued, 1);
+
+      final first = login.refreshNavigation();
+      channel['$origin:fixture-1']!.requests.last.complete(ApiResult.ok(payload('owner')));
+      await first;
+
+      // The server refuses the session.
+      final revoked = login.refreshNavigation();
+      channel['$origin:fixture-1']!.requests.last.complete(const ApiResult.unauthorized());
+      await revoked;
+      expect(login.sessionExpired, isTrue);
+      expect(login.locked, isFalse);
+      final openFile = login.store;
+      expect(openFile, isNotNull);
+
+      // He presses "sign in again" on the bar.
+      login.requestSignIn();
+      expect(login.signingIn, isTrue);
+      expect(await login.signIn(email: 'f1@example.invalid', password: 'x', serverAddress: origin), isTrue);
+
+      expect(login.signingIn, isFalse);
+      expect(login.sessionExpired, isFalse);
+      expect(login.locked, isFalse, reason: 'the PIN is not asked twice in one run');
+      expect(login.ready, isTrue);
+      expect(identical(login.store, openFile), isTrue, reason: 'the same file, never reopened');
+      expect(login.queued, 1, reason: 'the queue never left the file');
+
+      // The new session is the one in use: the menu is fetched with it.
+      final again = login.refreshNavigation();
+      final fresh = channel['$origin:fresh-session'];
+      expect(fresh, isNotNull);
+      expect(fresh!.requests, isNotEmpty);
+      fresh.requests.last.complete(ApiResult.ok(payload('owner')));
+      await again;
+      expect(
+        login.navRail.groups.fold<int>(
+          login.navRail.standalone.length,
+          (sum, g) => sum + g.rows.length,
+        ),
+        57,
+      );
+    },
+  );
+
+  test(
+    'a different person signing in on this PC does not inherit the open file',
+    () async {
+      final store = _Secure();
+      final channel = <String, _NavigationTransport>{};
+      AppState build(Map<String, dynamic> reply) => AppState(
+        secure: store,
+        transportFactory: (base, token) =>
+            _LoginTransport(baseUrl: base, sessionToken: token, reply: reply),
+        pageTransportFactory: (base, token) =>
+            channel.putIfAbsent('$base:$token', _NavigationTransport.new),
+        storeOpener: (user, _) async => LocalStore.openForAccount(
+          directory: temp.path,
+          userId: user,
+          key: null,
+        ),
+      );
+
+      final first = build({'user_id': 1, 'name': 'Fixture 1'});
+      addTearDown(first.dispose);
+      await store.setServer(origin);
+      await store.setAccount({'user_id': 1, 'name': 'Fixture 1'});
+      await store.setToken('fixture-1');
+      await first.load();
+      expect(await first.choosePin('1234'), isTrue);
+      expect(first.store, isNotNull);
+
+      // Someone else, in the same run, while this PC has a file open.
+      final second = build({'user_id': 21, 'name': 'Fixture 21'});
+      addTearDown(second.dispose);
+      await second.load();
+      expect(await second.signIn(email: 'f21@example.invalid', password: 'x', serverAddress: origin), isTrue);
+
+      expect(second.account?['user_id'], 21);
+      expect(second.store, isNull, reason: 'the previous person\'s file is not this person\'s to open');
+      expect(second.ready, isFalse);
+      expect(second.locked, isTrue, reason: 'a different person gets the gate and their own PIN');
+      expect(second.sessionExpired, isFalse);
     },
   );
 

@@ -6,9 +6,9 @@
 /// line instead of drawing a control that does nothing.
 ///
 /// Everything the page can drive is wired to something that already exists in
-/// the desktop: `AppState.lockNow` and `IdleLock` for the sleep screen, the
-/// page seam for the account writes and the session table, and the workspace's
-/// own `MediaQuery` for reduced motion.
+/// the desktop: `AppState.lockNow` for the sleep screen, the page seam for the
+/// account writes and the session table, and the workspace's own `MediaQuery`
+/// for reduced motion.
 library;
 
 import 'package:flutter/material.dart';

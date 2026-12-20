@@ -5,8 +5,15 @@ import '../strings.dart';
 import '../theme.dart';
 
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key, required this.app});
+  const SignInScreen({super.key, required this.app, this.onBack});
+
   final AppState app;
+
+  /// Shown only when there is somewhere to go back to: the session expired
+  /// under a file that is still open, and the page behind this screen is still
+  /// there. Null on the first sign-in on this PC, where there is nothing behind
+  /// it and the way forward is the PIN gate.
+  final VoidCallback? onBack;
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -74,6 +81,13 @@ class _SignInScreenState extends State<SignInScreen> {
                     onPressed: widget.app.busy ? null : _submit,
                     child: Text(widget.app.busy ? '...' : Ar.signIn),
                   ),
+                  if (widget.onBack != null) ...[
+                    const SizedBox(height: 6),
+                    TextButton(
+                      onPressed: widget.app.busy ? null : widget.onBack,
+                      child: const Text(Ar.stay, style: TextStyle(color: ErpTheme.dim, fontSize: 12)),
+                    ),
+                  ],
                 ],
               ),
             ),

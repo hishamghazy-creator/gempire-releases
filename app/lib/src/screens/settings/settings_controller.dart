@@ -94,8 +94,6 @@ class SettingsController extends ChangeNotifier {
   /// True when the last local save reached the device's key-value store.
   bool prefsKept = true;
 
-  int get idleMinutes => app.idleLock.timeout.inMinutes;
-  bool get idleEnabled => app.idleLock.timeout > Duration.zero;
 
   Future<void> loadAll() async {
     await Future.wait([loadSessions(), loadPolicy(), loadSleepStyle()]);
@@ -249,15 +247,6 @@ class SettingsController extends ChangeNotifier {
   Future<void> saveDisplay({required bool reduceMotion, required bool syncDiagnostics}) async {
     prefsKept = await prefs.saveDisplay(reduceMotion: reduceMotion, syncDiagnostics: syncDiagnostics);
     prefsNote = prefsKept ? ArSettings.prefsSaved : ArSettings.prefsNotKept;
-    notifyListeners();
-  }
-
-  /// The idle choice, applied to the lock the app already runs and stored for
-  /// the next start. Zero means the moon button only.
-  Future<void> setIdleMinutes(int minutes) async {
-    app.idleLock.timeout = Duration(minutes: minutes);
-    final kept = await prefs.saveIdleMinutes(minutes);
-    prefsNote = kept ? ArSettings.idleSaved : ArSettings.idleNotKept;
     notifyListeners();
   }
 

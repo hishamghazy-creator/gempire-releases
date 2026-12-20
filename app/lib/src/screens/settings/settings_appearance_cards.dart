@@ -133,95 +133,31 @@ class _Swatch extends StatelessWidget {
   }
 }
 
-/// شاشة السكون. سكون الآن and the idle timer are wired to `AppState.lockNow`
-/// and `IdleLock`; the password-on-wake line is the PIN, which cannot be turned
+/// شاشة السكون. سكون الآن is `AppState.lockNow`, the one lock the person asks
+/// for himself; the password-on-wake line is the PIN, which cannot be turned
 /// off; the company's screen style is drawn from the server's own choice.
+///
+/// There is no "lock after N minutes" choice any more, and no dropdown for one.
+/// The program asks for the PIN once when it starts and does not put itself
+/// back behind the gate afterwards, so a setting that promised otherwise would
+/// be a control that does nothing - worse than no control at all.
 class SettingsSleepCard extends StatelessWidget {
   const SettingsSleepCard({super.key, required this.controller});
 
   final SettingsController controller;
 
-  static const _options = <int, String>{
-    0: ArSettings.sleepOff,
-    1: ArSettings.sleepMinutes1,
-    2: ArSettings.sleepMinutes2,
-    5: ArSettings.sleepMinutes5,
-    10: ArSettings.sleepMinutes10,
-    15: ArSettings.sleepMinutes15,
-    30: ArSettings.sleepMinutes30,
-    60: ArSettings.sleepHour,
-  };
-
   @override
   Widget build(BuildContext context) {
-    final current = _options.containsKey(controller.idleMinutes)
-        ? controller.idleMinutes
-        : DisplayPrefs.defaultIdleMinutes;
     return SettingsCard(
       eyebrow: ArSettings.sleepEyebrow,
       title: ArSettings.sleepTitle,
       action: SettingsButton(ArSettings.sleepNow, onPressed: controller.app.lockNow),
       trailingBody: const SettingsBody(ArSettings.sleepBody),
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: 3,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    ArSettings.sleepAfterLabel,
-                    style: TextStyle(color: DesktopTokens.meta, fontSize: 12, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    height: 40,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: DesktopTokens.sunken,
-                      border: Border.all(color: DesktopTokens.hairline),
-                      borderRadius: BorderRadius.circular(DesktopTokens.radiusSmall),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<int>(
-                        key: const ValueKey('settings-idle-minutes'),
-                        value: current,
-                        isExpanded: true,
-                        dropdownColor: DesktopTokens.overlay,
-                        icon: const Icon(Icons.expand_more, size: 18, color: DesktopTokens.meta),
-                        // Built from the theme's own body style: a bare
-                        // TextStyle here replaces the family, and an Arabic
-                        // item then draws as empty boxes on Windows.
-                        style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
-                            .copyWith(color: DesktopTokens.ink, fontSize: 13),
-                        items: [
-                          for (final entry in _options.entries)
-                            DropdownMenuItem(value: entry.key, child: Text(entry.value)),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) controller.setIdleMinutes(value);
-                        },
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 16),
-            const Expanded(
-              flex: 2,
-              child: Padding(
-                padding: EdgeInsets.only(top: 24),
-                child: SettingsCheck(
-                  label: ArSettings.sleepAskPassword,
-                  value: true,
-                  onChanged: null,
-                ),
-              ),
-            ),
-          ],
+        const SettingsCheck(
+          label: ArSettings.sleepAskPassword,
+          value: true,
+          onChanged: null,
         ),
         const SettingsBody(ArSettings.sleepSavedHere, tone: DesktopTokens.meta),
         const Divider(height: 22, color: DesktopTokens.hairline),

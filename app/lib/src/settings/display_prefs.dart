@@ -1,10 +1,10 @@
-/// The three display choices a person makes on this PC, and where they live.
+/// The display choices a person makes on this PC, and where they live.
 ///
 /// The web keeps its own in the browser (`gempire-theme`, and the sleep timer
 /// in the app's own storage). A Windows program has no browser storage, so the
 /// only key-value store this app already ships is the one behind the PIN
 /// record: `flutter_secure_storage`, reached through [KeyValueStore]. It is
-/// used here for two booleans and one number, never for a secret, and a device
+/// used here for two booleans and one word, never for a secret, and a device
 /// whose store refuses the write keeps working with the choice applied for this
 /// session and says it was not saved.
 ///
@@ -26,18 +26,14 @@ class DisplayPrefs extends ChangeNotifier {
 
   static const _kReduceMotion = 'settings.display.reduce_motion';
   static const _kSyncDiagnostics = 'settings.display.sync_diagnostics';
-  static const _kIdleMinutes = 'settings.display.idle_minutes';
-
-  /// The desktop's own default before anyone chooses: five minutes, the rule
-  /// `IdleLock` has always carried.
-  static const defaultIdleMinutes = 5;
+  static const _kArabic = 'settings.display.arabic';
 
   final KeyValueStore _store;
 
   bool _loaded = false;
   bool _reduceMotion = false;
   bool _syncDiagnostics = false;
-  int? _idleMinutes;
+  bool _arabic = false;
 
   /// True once the store has been read (or has refused to answer). Until then
   /// the defaults above are what the app runs with.
@@ -50,12 +46,10 @@ class DisplayPrefs extends ChangeNotifier {
   /// Carry the queue count and the last sync time in the top bar's sync line.
   bool get syncDiagnostics => _syncDiagnostics;
 
-  /// Minutes of no activity before the PIN gate comes back. Null means nobody
-  /// has chosen here yet, and [defaultIdleMinutes] applies.
-  int? get idleMinutes => _idleMinutes;
-
-  /// The value to apply right now: the stored choice, or the default.
-  int get effectiveIdleMinutes => _idleMinutes ?? defaultIdleMinutes;
+  /// The workspace's language. False is English, and English is the desktop's
+  /// default: a fresh install, and a PC whose store will not answer, opens in
+  /// English. The choice is the person's from then on, kept on this PC.
+  bool get arabic => _arabic;
 
   /// Reads the store once. A store that throws (no plugin on this device, a
   /// locked keychain) leaves the defaults in place instead of taking the
@@ -66,9 +60,7 @@ class DisplayPrefs extends ChangeNotifier {
     try {
       _reduceMotion = await _store.read(_kReduceMotion) == '1';
       _syncDiagnostics = await _store.read(_kSyncDiagnostics) == '1';
-      final raw = await _store.read(_kIdleMinutes);
-      final minutes = raw == null ? null : int.tryParse(raw);
-      _idleMinutes = (minutes != null && minutes >= 0) ? minutes : null;
+      _arabic = await _store.read(_kArabic) == '1';
     } catch (_) {
       // keep the defaults
     }
@@ -91,12 +83,14 @@ class DisplayPrefs extends ChangeNotifier {
     return kept;
   }
 
-  /// Applies and stores the idle choice. Zero means "only the moon button".
-  Future<bool> saveIdleMinutes(int minutes) async {
-    _idleMinutes = minutes;
+  /// Applies and stores the language. Returns false when the choice is in force
+  /// for this session but the device would not keep it: the next start then
+  /// comes back in the default, English.
+  Future<bool> saveArabic(bool arabic) async {
+    _arabic = arabic;
     notifyListeners();
     try {
-      await _store.write(_kIdleMinutes, '$minutes');
+      await _store.write(_kArabic, arabic ? '1' : '0');
       return true;
     } catch (_) {
       return false;

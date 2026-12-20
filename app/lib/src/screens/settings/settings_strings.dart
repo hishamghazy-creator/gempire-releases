@@ -50,16 +50,8 @@ abstract final class ArSettings {
   static const sleepTitle = 'شاشة السكون';
   static const sleepNow = 'سكون الآن';
   static const sleepBody =
-      'تغطي التطبيق أثناء غيابك حتى لا يرى من حولك بياناتك. متاحة أيضاً من زر القمر في الشريط العلوي.';
-  static const sleepAfterLabel = 'السكون بعد عدم النشاط';
-  static const sleepOff = 'متوقف (زر القمر فقط)';
-  static const sleepMinutes1 = '1 دقائق';
-  static const sleepMinutes2 = '2 دقائق';
-  static const sleepMinutes5 = '5 دقائق';
-  static const sleepMinutes10 = '10 دقائق';
-  static const sleepMinutes15 = '15 دقائق';
-  static const sleepMinutes30 = '30 دقائق';
-  static const sleepHour = 'ساعة';
+      'تغطي التطبيق فوراً حتى لا يرى من حولك بياناتك. متاحة أيضاً من زر القمر في الشريط العلوي. '
+      'الرقم السري يُطلب مرة واحدة عند فتح البرنامج، وبعدها لا يقفل البرنامج نفسه من تلقاء نفسه.';
   static const sleepAskPassword = 'اطلب كلمة المرور للاستيقاظ';
   static const sleepSavedHere = 'محفوظ على هذا الجهاز.';
   static const sleepStyleTitle = 'شكل شاشة السكون (لكل الموظفين)';
@@ -190,8 +182,6 @@ abstract final class ArSettings {
   static const sessionsNone = 'مفيش جلسات تانية مفتوحة.';
   static const prefsSaved = 'اتحفظت التفضيلات على الجهاز ده.';
   static const prefsNotKept = 'التفضيلات شغالة دلوقتي، بس الجهاز ما حفظهاش.';
-  static const idleSaved = 'اتحفظ وقت السكون على الجهاز ده.';
-  static const idleNotKept = 'وقت السكون شغال دلوقتي، بس الجهاز ما حفظهوش.';
 
   // Failures, in the same words the communication pages use.
   static const noConnection = 'مفيش اتصال بالسيرفر.';
