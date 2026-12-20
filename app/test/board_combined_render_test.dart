@@ -18,6 +18,8 @@ import 'package:gempire_desktop/src/board_posts.dart';
 import 'package:gempire_desktop/src/screens/board_card.dart';
 import 'package:gempire_desktop/src/screens/board_data.dart';
 import 'package:gempire_desktop/src/screens/post_files.dart';
+import 'package:gempire_desktop/src/secure_store.dart';
+import 'package:gempire_desktop/src/settings/display_prefs.dart';
 import 'package:gempire_desktop/src/shell/desktop_workspace.dart';
 import 'package:gempire_desktop/src/theme.dart';
 import 'package:gempire_sync/gempire_sync.dart';
@@ -185,8 +187,15 @@ class _Combined extends BoardData {
   Future<void> createPlan(int year, int month) async {}
 }
 
+/// The frames in test/goldens were cut in Arabic, and they still are: the
+/// program's default is English now, so the test states the language it draws.
+late final DisplayPrefs _arabicPrefs;
+
 void main() {
   setUpAll(() async {
+    final store = _GoldenStore()..map['settings.display.arabic'] = '1';
+    _arabicPrefs = DisplayPrefs(store: store);
+    await _arabicPrefs.load();
     await _loadFont(
       'Roboto',
       '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
@@ -232,6 +241,7 @@ void main() {
           app: app,
           initialRoute: '/production-board',
           boardDataFactory: (_) => fixture,
+          prefs: _arabicPrefs,
         ),
       ),
     );
@@ -348,4 +358,14 @@ void main() {
       matchesGoldenFile('goldens/board_combined_card_only.png'),
     );
   });
+}
+
+class _GoldenStore implements KeyValueStore {
+  final Map<String, String> map = {};
+  @override
+  Future<String?> read(String key) async => map[key];
+  @override
+  Future<void> write(String key, String value) async => map[key] = value;
+  @override
+  Future<void> delete(String key) async => map.remove(key);
 }

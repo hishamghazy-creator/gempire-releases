@@ -114,7 +114,14 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
       // is built: the language it opens in and the motion it draws with come
       // from them, and a language read after the first frame would mean the
       // program opened in one language and switched to another in front of him.
-      await DisplayPrefs.instance.load();
+      //
+      // Bounded on purpose. This is a display preference, and the startup
+      // screen must not wait on it: a key store that never answers would leave
+      // the window spinning on a spinner forever. After the bound the defaults
+      // stand - English, no reduced motion - and the program opens.
+      await DisplayPrefs.instance
+          .load()
+          .timeout(const Duration(seconds: 2), onTimeout: () {});
     } catch (_) {
       // No exception details: secure-storage failures can contain private data.
       unawaited(_startupDiagnostics.record(StartupIssue.storageReadFailed));
