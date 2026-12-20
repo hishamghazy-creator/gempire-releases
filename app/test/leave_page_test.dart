@@ -166,7 +166,7 @@ void main() {
     expect(find.textContaining('17 ديسمبر 2026'), findsNothing);
   });
 
-  testWidgets('the page as it draws: balance first, then asking, then the record', (tester) async {
+  testWidgets('the page as it draws: balance first, then the record', (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -188,7 +188,10 @@ void main() {
     await _settle(tester);
 
     expect(find.textContaining(Ar.leaveBalanceLabel), findsOneWidget);
-    expect(find.text(Ar.sendLeaveRequest), findsOneWidget);
+    // The web draws no request form and no "طلباتي" heading on this route, so
+    // the desktop does not either: what is left is the balance and the record.
+    expect(find.text(Ar.sendLeaveRequest), findsNothing);
+    expect(find.text('طلباتي'), findsNothing);
     expect(find.text(Ar.leaveNone), findsOneWidget);
     await expectLater(find.byType(LeavePage), matchesGoldenFile('goldens/leave_page.png'));
   });

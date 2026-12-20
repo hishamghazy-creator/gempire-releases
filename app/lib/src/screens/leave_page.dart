@@ -21,9 +21,9 @@ import 'hr/hr_widgets.dart';
 ///
 /// The web's page is a rule line, a notice when the person has no HR file yet,
 /// then one card per request: the range, the state, the days and the number,
-/// and the moment it was sent. Asking for leave is a panel under the same
-/// heading rather than a dialog, so the rule the page states and the form that
-/// follows it are read together.
+/// and the moment it was sent. The web draws no request form and no "طلباتي"
+/// heading on this route, so neither does this page: asking for leave is the
+/// dialog the rest of the desktop opens, not a second form printed here.
 ///
 /// The balance is still the reason a person opens this page, so it keeps the
 /// first panel - but it is drawn as one line of the same family as the rest of
@@ -183,17 +183,17 @@ class _LeavePageState extends State<LeavePage> {
           ),
           const SizedBox(height: DesktopTokens.space20),
         ],
+        // The web prints this as one plain line above the list, not as a
+        // bordered panel.
         if (_noProfile) ...[
-          HrPanel(
-            child: HrNote(
-              t(
-                'لسه مفيش ملف موارد بشرية ليك. اطلب من منسقة العمليات تضيف تاريخ تعيينك.',
-                'There is no HR file for you yet. Ask the operations coordinator to add your hire date.',
-              ),
-              size: 14,
+          HrNote(
+            t(
+              'لسه مفيش ملف موارد بشرية ليك. اطلب من منسقة العمليات تضيف تاريخ تعيينك.',
+              'There is no HR file for you yet. Ask the operations coordinator to add your hire date.',
             ),
+            size: 13.5,
           ),
-          const SizedBox(height: DesktopTokens.space32),
+          const SizedBox(height: DesktopTokens.space20),
         ],
         if (balance != null) ...[
           HrPanel(
@@ -278,21 +278,6 @@ class _LeavePageState extends State<LeavePage> {
               child: CircularProgressIndicator(color: DesktopTokens.accent),
             ),
           ),
-        HrPanel(
-          child: LeaveRequestPanel(
-            app: app,
-            submitLabel: Ar.sendLeaveRequest,
-            showRequests: false,
-          ),
-        ),
-        const SizedBox(height: DesktopTokens.space32),
-        HrSectionHeading(
-          t('طلباتي', 'My requests'),
-          trailing: Text(
-            '${_requests.length}',
-            style: const TextStyle(color: DesktopTokens.meta, fontSize: 13),
-          ),
-        ),
         if (_requests.isEmpty && app.leaveRequests.isEmpty && app.leaves.isEmpty)
           HrPanel(child: HrEmpty(Ar.leaveNone))
         else ...[
@@ -329,9 +314,10 @@ class _LeaveCard extends StatelessWidget {
       'cancelled' => Ar.leaveCancelled,
       _ => Ar.leaveRequested,
     };
-    final range = entry.startDate == entry.endDate
-        ? hrLongDay(entry.startDate)
-        : '${hrLongDay(entry.startDate)} - ${hrLongDay(entry.endDate)}';
+    // The web prints the range as two dates even when it is one day:
+    // "20 ديسمبر 2026 - 20 ديسمبر 2026".
+    final range =
+        '${hrLongDay(entry.startDate)} - ${hrLongDay(entry.endDate)}';
     return Padding(
       padding: const EdgeInsets.only(bottom: DesktopTokens.space12),
       child: HrPanel(

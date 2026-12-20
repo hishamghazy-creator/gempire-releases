@@ -259,7 +259,7 @@ class Ar {
   static const leaveRequested = 'في الانتظار';
   static const leaveApproved = 'تمت الموافقة';
   static const leaveDeclined = 'مرفوض';
-  static const leaveCancelled = 'ملغي';
+  static const leaveCancelled = 'ملغية';
   static const spanFrom = 'من';
   static const spanTo = 'إلى';
 
