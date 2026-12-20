@@ -68,56 +68,23 @@ class _Api extends PageApi {
 
 const _employees = {
   'items': [
-    {
-      'user_id': 1,
-      'name': 'HISHAM GHAZY',
-      'organizational_role_id': 1,
-      'department_id': 2,
-      'job_title': 'CEO',
-      'is_active': true,
-      'is_technical_administrator': true,
-      'created_at': '2026-09-16T23:40:44',
-    },
-    {
-      'user_id': 3,
-      'name': 'MOSTAPHA GHAZY',
-      'organizational_role_id': 1,
-      'department_id': 2,
-      'job_title': null,
-      'is_active': true,
-      'is_technical_administrator': true,
-      'created_at': '2026-09-17T00:08:07',
-    },
-    {
-      'user_id': 2,
-      'name': 'الاء ابو النجا',
-      'organizational_role_id': 12,
-      'department_id': 2,
-      'job_title': 'OPERATION CO-ORDENATOR',
-      'is_active': true,
-      'is_technical_administrator': false,
-      'created_at': '2026-09-17T00:00:53',
-    },
-    {
-      'user_id': 4,
-      'name': 'حسن ابو النور',
-      'organizational_role_id': 8,
-      'department_id': 5,
-      'job_title': 'Designer',
-      'is_active': true,
-      'is_technical_administrator': false,
-      'created_at': '2026-09-25T16:40:58',
-    },
-    {
-      'user_id': 8,
-      'name': 'شادى',
-      'organizational_role_id': 8,
-      'department_id': 5,
-      'job_title': 'DESIGNER',
-      'is_active': true,
-      'is_technical_administrator': false,
-      'created_at': '2026-10-01T10:00:00',
-    },
+    {'user_id': 1, 'name': 'HISHAM GHAZY', 'organizational_role_id': 1, 'department_id': 2, 'job_title': 'CEO', 'is_active': true, 'is_technical_administrator': true, 'created_at': '2026-09-16T23:40:44'},
+    {'user_id': 34, 'name': 'Instinct Review - not staff', 'organizational_role_id': 18, 'department_id': null, 'job_title': null, 'is_active': true, 'is_technical_administrator': false, 'created_at': '2026-12-19T20:38:00'},
+    {'user_id': 3, 'name': 'MOSTAPHA GHAZY', 'organizational_role_id': 1, 'department_id': 2, 'job_title': null, 'is_active': true, 'is_technical_administrator': true, 'created_at': '2026-09-17T00:08:07'},
+    {'user_id': 33, 'name': 'Play Review - not a staff account', 'organizational_role_id': 18, 'department_id': null, 'job_title': "Google Play reviewer (read only)", 'is_active': true, 'is_technical_administrator': false, 'created_at': '2026-12-08T10:00:00'},
+    {'user_id': 31, 'name': 'Play Reviewer — Demo', 'organizational_role_id': null, 'department_id': null, 'job_title': null, 'is_active': true, 'is_technical_administrator': false, 'created_at': '2026-12-08T09:00:00'},
+    {'user_id': 5, 'name': 'ابراهيم الجوهرى', 'organizational_role_id': 8, 'department_id': 5, 'job_title': 'Designer', 'is_active': true, 'is_technical_administrator': false, 'created_at': '2026-09-20T10:00:00'},
+    {'user_id': 6, 'name': 'احمد عجاج', 'organizational_role_id': 10, 'department_id': 6, 'job_title': 'photographer', 'is_active': true, 'is_technical_administrator': false, 'created_at': '2026-09-20T10:05:00'},
+    {'user_id': 2, 'name': 'الاء ابو النجا', 'organizational_role_id': 12, 'department_id': 2, 'job_title': 'OPERATION CO-ORDENATOR', 'is_active': true, 'is_technical_administrator': false, 'created_at': '2026-09-17T00:00:53'},
+    {'user_id': 7, 'name': 'بسنت', 'organizational_role_id': 13, 'department_id': 3, 'job_title': 'Account manager', 'is_active': true, 'is_technical_administrator': false, 'created_at': '2026-09-20T10:10:00'},
+    {'user_id': 9, 'name': 'تقى', 'organizational_role_id': 13, 'department_id': 3, 'job_title': 'Account manager', 'is_active': true, 'is_technical_administrator': false, 'created_at': '2026-09-20T10:15:00'},
+    {'user_id': 4, 'name': 'حسن ابو النور', 'organizational_role_id': 8, 'department_id': 5, 'job_title': 'Designer', 'is_active': true, 'is_technical_administrator': false, 'created_at': '2026-09-25T16:40:58'},
+    {'user_id': 10, 'name': 'حسن الغرباوي', 'organizational_role_id': 18, 'department_id': 7, 'job_title': 'videographer', 'is_active': true, 'is_technical_administrator': false, 'created_at': '2026-09-25T17:00:00'},
+    {'user_id': 19, 'name': 'سلمى محمود', 'organizational_role_id': 13, 'department_id': 3, 'job_title': 'Account manager', 'is_active': true, 'is_technical_administrator': false, 'created_at': '2026-10-01T10:00:00'},
+    {'user_id': 8, 'name': 'شادى', 'organizational_role_id': 8, 'department_id': 5, 'job_title': 'DESIGNER', 'is_active': true, 'is_technical_administrator': false, 'created_at': '2026-10-01T10:00:00'},
+    {'user_id': 20, 'name': 'عبد الرحمن قاسم', 'organizational_role_id': 18, 'department_id': 7, 'job_title': 'videographer', 'is_active': true, 'is_technical_administrator': false, 'created_at': '2026-10-02T10:00:00'},
+    {'user_id': 21, 'name': 'مهاب', 'organizational_role_id': 13, 'department_id': 3, 'job_title': 'Account manager', 'is_active': true, 'is_technical_administrator': false, 'created_at': '2026-10-03T10:00:00'},
+    {'user_id': 22, 'name': 'نغم', 'organizational_role_id': 18, 'department_id': 7, 'job_title': 'videographer', 'is_active': true, 'is_technical_administrator': false, 'created_at': '2026-10-04T10:00:00'},
   ],
 };
 
@@ -668,7 +635,9 @@ void main() {
   setUpAll(_loadFonts);
 
   testWidgets('frame: لوحة التحكم', (tester) async {
-    tester.view.physicalSize = const Size(1440, 2400);
+    // The web's content column is 1180 wide beside its rail, so the page is
+    // rendered at that width: the same cards across, the same proportions.
+    tester.view.physicalSize = const Size(1180, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(

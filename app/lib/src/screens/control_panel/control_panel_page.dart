@@ -180,27 +180,26 @@ class _ControlPanelPageState extends State<ControlPanelPage> {
     String figure(int? value) =>
         value == null ? t('غير متاح', 'Unavailable') : '$value';
 
+    // The web opens this page on its own gold band, not on the shared page
+    // header: the band carries the mark, the eyebrow, the title and the
+    // description on the gold, and the whole page is built around it. That is
+    // this page's identity, so it is drawn here rather than inherited.
     return Material(
       color: DesktopTokens.canvas,
-      child: FinancePageBody(
-        eyebrow: t('إدارة النظام', 'System administration'),
-        title: t('لوحة التحكم', 'Control Panel'),
-        description: t(
-          'المؤسسة والأدوار والأقسام وحسابات الموظفين والأمان والتدقيق — طبقة الإدارة المميزة في G-Empire، المنفصلة عن شاشات التشغيل اليومية. كل إجراء هنا يُطبَّق ويُدقَّق على مستوى الخادم.',
-          'The organization, roles, departments, employee accounts, security and audit — the privileged administration layer of G-Empire, separate from the day-to-day screens. Every action here is applied and audited on the server.',
-        ),
-        descriptionLines: 3,
-        refreshLabel: _loading ? t('جارٍ التحديث...', 'Refreshing...') : t('تحديث', 'Refresh'),
-        onRefresh: _loading ? null : () => unawaited(_load()),
-        // The web draws its own ⌘ mark here. The bundled face has no glyph for
-        // it, so the mark is the nearest Material icon at the same weight: a
-        // visible mark rather than a box.
-        headingAction: const Icon(
-          Icons.grid_view_rounded,
-          size: 40,
-          color: DesktopTokens.accent,
-        ),
-        children: [
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(DesktopTokens.space32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Banner(
+              eyebrow: t('إدارة النظام', 'System administration'),
+              title: t('لوحة التحكم', 'Control Panel'),
+              description: t(
+                'المؤسسة والأدوار والأقسام وحسابات الموظفين والأمان والتدقيق — طبقة الإدارة المميزة في G-Empire، المنفصلة عن شاشات التشغيل اليومية. كل إجراء هنا يُطبَّق ويُدقَّق على مستوى الخادم.',
+                'The organization, roles, departments, employee accounts, security and audit — the privileged administration layer of G-Empire, separate from the day-to-day screens. Every action here is applied and audited on the server.',
+              ),
+            ),
+            const SizedBox(height: DesktopTokens.space20),
           if (_failure != null) ...[
             HrNote(_failure!, color: DesktopTokens.warning),
             const SizedBox(height: DesktopTokens.space16),
@@ -470,7 +469,8 @@ class _ControlPanelPageState extends State<ControlPanelPage> {
             ),
             child: _AuditTable(rows: _audit, loading: _loading, t: t),
           ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -544,8 +544,147 @@ class _Group extends StatelessWidget {
   Widget build(BuildContext context) => FinancePanel(
     eyebrow: eyebrow,
     title: title,
-    child: HrTileGrid(tiles: tiles),
+    // The web lays every group on three equal columns and starts at the right
+    // edge: a group of two cards fills the first two columns and leaves the
+    // third empty, a group of one fills one. The cards are that column wide,
+    // not a fixed narrow width, and the row is as tall as its tallest card.
+    child: IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var column = 0; column < 3; column++) ...[
+            if (column > 0) const SizedBox(width: DesktopTokens.space20),
+            Expanded(
+              child: column < tiles.length ? tiles[column] : const SizedBox(),
+            ),
+          ],
+        ],
+      ),
+    ),
   );
+}
+
+/// The gold band the web opens لوحة التحكم on: the eyebrow, the title and the
+/// description printed on the gold, with the ⌘ mark at the band's far edge.
+class _Banner extends StatelessWidget {
+  const _Banner({
+    required this.eyebrow,
+    required this.title,
+    required this.description,
+  });
+
+  final String eyebrow;
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFD8BC74), Color(0xFFC9A961), Color(0xFFAE8C42)],
+      ),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                eyebrow,
+                style: const TextStyle(
+                  color: Color(0xFF5B4413),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Color(0xFF17130A),
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
+                  height: 1.2,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                description,
+                style: const TextStyle(
+                  color: Color(0xFF3B2F13),
+                  fontSize: 14.5,
+                  height: 1.7,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 28),
+        const _CommandMark(size: 78),
+      ],
+    ),
+  );
+}
+
+/// The ⌘ mark, drawn as a shape rather than typed: the bundled Cairo face has
+/// no glyph for it, and a box in the middle of the band is worse than a mark
+/// drawn by hand.
+class _CommandMark extends StatelessWidget {
+  const _CommandMark({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: CustomPaint(
+      painter: const _CommandPainter(Color(0xFF6B501A)),
+      isComplex: false,
+    ),
+  );
+}
+
+class _CommandPainter extends CustomPainter {
+  const _CommandPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = size.width * 0.08;
+    final radius = size.width * 0.19;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    final left = radius + stroke / 2;
+    final right = size.width - radius - stroke / 2;
+    final top = radius + stroke / 2;
+    final bottom = size.height - radius - stroke / 2;
+    for (final centre in [
+      Offset(left, top),
+      Offset(right, top),
+      Offset(left, bottom),
+      Offset(right, bottom),
+    ]) {
+      canvas.drawCircle(centre, radius, paint);
+    }
+    canvas.drawLine(Offset(left, top), Offset(right, top), paint);
+    canvas.drawLine(Offset(left, bottom), Offset(right, bottom), paint);
+    canvas.drawLine(Offset(left, top), Offset(left, bottom), paint);
+    canvas.drawLine(Offset(right, top), Offset(right, bottom), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CommandPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _AuditTable extends StatelessWidget {
