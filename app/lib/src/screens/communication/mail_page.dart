@@ -470,18 +470,10 @@ class _InternalMailPageState extends State<InternalMailPage> {
                   subtitle: counts?.myAddress == null
                       ? _t('بريد بين الموظفين، بمسودات ومرفقات وسلة مهملات.', 'Mail between employees, with drafts, attachments and a Trash.')
                       : _t('عنوانك: ${counts?.myAddress}', 'Your address: ${counts?.myAddress}'),
-                  trailing: [
-                    CommChip(
-                      _t('${counts?.inboxUnread ?? 0} غير مقروء', '${counts?.inboxUnread ?? 0} unread'),
-                      tone: (counts?.inboxUnread ?? 0) > 0 ? CommTone.accent : CommTone.neutral,
-                      icon: Icons.mark_email_unread_outlined,
-                    ),
-                    CommIconButton(
-                      icon: Icons.refresh,
-                      tooltip: _t('تحديث', 'Refresh'),
-                      onPressed: _loading ? null : () => _load(),
-                    ),
-                  ],
+                  // The web's header is the title and the address line, and
+                  // nothing else: the unread count is the Inbox badge on the
+                  // rail, and Refresh is the first button of the list toolbar.
+                  trailing: const [],
                 ),
               ),
               const Divider(height: 1, color: DesktopTokens.hairline),
@@ -534,10 +526,11 @@ class _InternalMailPageState extends State<InternalMailPage> {
       'drafts': Icons.drafts_outlined,
       'trash': Icons.delete_outline,
     };
+    // The web's own folder names, word for word.
     final labels = {
-      'inbox': _t('الوارد', 'Inbox'),
-      'starred': _t('المميّزة بنجمة', 'Starred'),
-      'sent': _t('المرسل', 'Sent'),
+      'inbox': _t('البريد الوارد', 'Inbox'),
+      'starred': _t('المعلّمة بنجمة', 'Starred'),
+      'sent': _t('اتبعت', 'Sent'),
       'drafts': _t('المسودات', 'Drafts'),
       'trash': _t('سلة المحذوفات', 'Trash'),
     };
@@ -639,6 +632,12 @@ class _InternalMailPageState extends State<InternalMailPage> {
                   _selected.addAll(items.map((m) => m.messageId));
                 }
               }),
+      ),
+      const SizedBox(width: 4),
+      CommIconButton(
+        icon: Icons.refresh,
+        tooltip: _t('تحديث', 'Refresh'),
+        onPressed: _loading ? null : () => _load(),
       ),
       const SizedBox(width: 4),
       if (_selected.isNotEmpty) ...[
