@@ -375,13 +375,13 @@ class _AccessAccountsPageState extends State<AccessAccountsPage> {
                       // so they are taller than the framework's default row.
                       dataRowMinHeight: 64,
                       dataRowMaxHeight: 88,
-                      columnSpacing: 36,
+                      columnSpacing: 12,
                       columns: [
-                        DataColumn(label: CpWide(Text(t('الموظف', 'Employee')))),
+                        DataColumn(label: CpWide(Text(t('الموظف', 'Employee')), width: 190)),
                         DataColumn(
                           label: CpWide(
                             Text(t('القسم', 'Department')),
-                            width: 190,
+                            width: 120,
                           ),
                         ),
                         DataColumn(label: Text(t('تسجيل الدخول', 'Sign-in'))),
@@ -407,12 +407,12 @@ class _AccessAccountsPageState extends State<AccessAccountsPage> {
                               DataCell(
                                 CpWide(
                                   Text(_departmentName(employee.departmentId, t)),
-                                  width: 190,
+                                  width: 120,
                                 ),
                               ),
                               DataCell(
                                 ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: 420),
+                                  constraints: const BoxConstraints(maxWidth: 240),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     mainAxisSize: MainAxisSize.min,
