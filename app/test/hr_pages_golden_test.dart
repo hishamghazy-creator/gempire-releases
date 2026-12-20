@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gempire_desktop/src/settings/display_prefs.dart';
 import 'package:gempire_desktop/src/app_state.dart';
 import 'package:gempire_desktop/src/design/desktop_theme.dart';
 import 'package:gempire_desktop/src/page_api.dart';
@@ -392,6 +393,16 @@ Future<void> _render(
 }
 
 void main() {
+  // These frames are the Arabic ones: the punch button the test taps is
+  // 'تسجيل حضور'. English is the program's default now, so the test states the
+  // language it draws instead of inheriting one.
+  setUp(() {
+    uiLanguage = () => true;
+  });
+  tearDown(() {
+    uiLanguage = () => DisplayPrefs.instance.arabic;
+  });
+
   setUpAll(() async {
     await _loadFont(
       'Roboto',

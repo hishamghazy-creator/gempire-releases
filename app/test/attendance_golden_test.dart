@@ -14,6 +14,8 @@ import 'package:gempire_desktop/src/app_state.dart';
 import 'package:gempire_desktop/src/strings.dart';
 import 'package:gempire_desktop/src/screens/attendance.dart';
 import 'package:gempire_desktop/src/screens/board.dart';
+import 'package:gempire_desktop/src/shell/desktop_workspace.dart';
+import 'package:gempire_desktop/src/screens/home/company_today_page.dart';
 import 'package:gempire_desktop/src/theme.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
@@ -174,8 +176,11 @@ void main() {
     await tester.pumpWidget(GempireDesktopApp(app: app));
     await tester.pumpAndSettle();
 
-    // Open Attendance through the permission-resolved HR rail.
-    expect(find.byType(BoardScreen), findsOneWidget);
+    // This test used to assert the shell's old landing page. The launch route
+    // changed (main.dart now opens on '/'), so what it states instead is the
+    // thing it actually needs: the shell drew, with the rail this walk uses.
+    expect(find.byType(DesktopWorkspace), findsOneWidget);
+    expect(find.byKey(const ValueKey('rail-group-human_resources')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('rail-group-human_resources')));
     await tester.pumpAndSettle();
     final attendance = app.navRail.groups
