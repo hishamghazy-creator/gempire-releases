@@ -192,13 +192,13 @@ class _ControlPanelPageState extends State<ControlPanelPage> {
         descriptionLines: 3,
         refreshLabel: _loading ? t('جارٍ التحديث...', 'Refreshing...') : t('تحديث', 'Refresh'),
         onRefresh: _loading ? null : () => unawaited(_load()),
-        headingAction: const Text(
-          '⌘',
-          style: TextStyle(
-            color: DesktopTokens.accent,
-            fontSize: 44,
-            height: 1,
-          ),
+        // The web draws its own ⌘ mark here. The bundled face has no glyph for
+        // it, so the mark is the nearest Material icon at the same weight: a
+        // visible mark rather than a box.
+        headingAction: const Icon(
+          Icons.grid_view_rounded,
+          size: 40,
+          color: DesktopTokens.accent,
         ),
         children: [
           if (_failure != null) ...[
@@ -254,7 +254,7 @@ class _ControlPanelPageState extends State<ControlPanelPage> {
             title: t('المستخدمون والموظفون', 'Users and employees'),
             tiles: [
               HrTile(
-                title: t('⚇ الموظفون والحسابات', '⚇ Employees and accounts'),
+                title: t('الموظفون والحسابات', 'Employees and accounts'),
                 description: t(
                   'دليل الموظفين والهوية وبيانات الدخول والجلسات وحالة المسؤول التقني.',
                   'The employee directory, identity, sign-in details, sessions and technical-administrator state.',
@@ -270,7 +270,7 @@ class _ControlPanelPageState extends State<ControlPanelPage> {
                     : null,
               ),
               HrTile(
-                title: t('⚿ الوصول', '⚿ Access'),
+                title: t('الوصول', 'Access'),
                 description: t(
                   'هوية الدخول والأدوار والقسم لكل موظف في مكان واحد -- للمسؤول التقني فقط.',
                   'Sign-in identity, role and department for every employee in one place — for the technical administrator only.',
@@ -286,7 +286,7 @@ class _ControlPanelPageState extends State<ControlPanelPage> {
             title: t('الهيكل التنظيمي', 'Organization'),
             tiles: [
               HrTile(
-                title: t('▦ الأقسام والأدوار', '▦ Departments and roles'),
+                title: t('الأقسام والأدوار', 'Departments and roles'),
                 description: t(
                   'إعداد الأقسام وتعيين التسلسل الأساسي من المالك إلى عضو الفريق.',
                   'Set up departments and the basic chain from the owner down to the team member.',
@@ -302,7 +302,7 @@ class _ControlPanelPageState extends State<ControlPanelPage> {
                     : null,
               ),
               HrTile(
-                title: t('◉ خطوط الخدمة', '◉ Service lines'),
+                title: t('خطوط الخدمة', 'Service lines'),
                 description: t(
                   'قائمة خطوط الخدمة الأساسية والأقسام/أنواع سير العمل ذات الصلة بكل منها.',
                   'The company’s service lines and the departments or workflow types each one relates to.',
@@ -318,7 +318,7 @@ class _ControlPanelPageState extends State<ControlPanelPage> {
                     : null,
               ),
               HrTile(
-                title: t('⚖ المسميات الوظيفية', '⚖ Job titles'),
+                title: t('المسميات الوظيفية', 'Job titles'),
                 description: t(
                   'الوظائف التي يمكن أن يشغلها الأشخاص. ضع الشخص في وظيفة من صفحة الموظف.',
                   'The jobs a person can hold. Put a person in a job from the employee page.',
@@ -338,7 +338,7 @@ class _ControlPanelPageState extends State<ControlPanelPage> {
             title: t('الإسناد والنطاق', 'Assignment and scope'),
             tiles: [
               HrTile(
-                title: t('⚠ استثناءات الإسناد', '⚠ Assignment exceptions'),
+                title: t('استثناءات الإسناد', 'Assignment exceptions'),
                 description: t(
                   'تكليفات مهام تُركت مفتوحة بسبب موظف معطَّل، بانتظار إعادة الإسناد يدويًا.',
                   'Task assignments left open by a deactivated employee, waiting for manual reassignment.',
@@ -360,7 +360,7 @@ class _ControlPanelPageState extends State<ControlPanelPage> {
             title: t('صلاحيات المالية', 'Financial permissions'),
             tiles: [
               HrTile(
-                title: t(r'$ الصلاحيات المالية', r'$ Financial permissions'),
+                title: t(r'الصلاحيات المالية', 'Financial permissions'),
                 description: t(
                   'صلاحية المالية مستقلة عن الدور التشغيلي -- امنح كل مستخدم ما يحتاجه فقط.',
                   'Financial permission is separate from the operational role — give each user only what they need.',
@@ -378,7 +378,7 @@ class _ControlPanelPageState extends State<ControlPanelPage> {
             title: t('مساحة العمل والتواصل', 'Workspace and communication'),
             tiles: [
               HrTile(
-                title: t('◎ إعدادات التواصل', '◎ Communication settings'),
+                title: t('إعدادات التواصل', 'Communication settings'),
                 description: t(
                   'مزودو الاجتماعات وسياسة التواصل على مستوى الشركة -- تفعيل الميزات والمرفقات والتسجيل والاحتفاظ والحذف.',
                   'Meeting providers and the company-wide communication policy — features, attachments, recording, retention and deletion.',
@@ -396,7 +396,7 @@ class _ControlPanelPageState extends State<ControlPanelPage> {
             title: t('الأمان والبيانات', 'Security and data'),
             tiles: [
               HrTile(
-                title: t('⟲ النسخ الاحتياطي والاستعادة', '⟲ Backup and restore'),
+                title: t('النسخ الاحتياطي والاستعادة', 'Backup and restore'),
                 description: t(
                   'نسخ احتياطي يدوي ومجدول لقاعدة البيانات، والسجل، واسترجاع موثّق مشروط بالتأكيد -- للمالك فقط.',
                   'Manual and scheduled database backups, the log, and a restore that requires confirmation — owner only.',
@@ -407,7 +407,7 @@ class _ControlPanelPageState extends State<ControlPanelPage> {
                     : null,
               ),
               HrTile(
-                title: t('◈ النظام والبيانات', '◈ System and data'),
+                title: t('النظام والبيانات', 'System and data'),
                 description: t(
                   'قاعدة البيانات المتصلة بها هذه البيئة، وحالة الترحيلات، وأعداد صفوف جداول الأعمال الفعلية.',
                   'The database this environment is connected to, the state of the migrations, and the real row counts.',
@@ -425,7 +425,7 @@ class _ControlPanelPageState extends State<ControlPanelPage> {
             title: t('المساءلة', 'Accountability'),
             tiles: [
               HrTile(
-                title: t('▥ سجل التدقيق', '▥ Audit log'),
+                title: t('سجل التدقيق', 'Audit log'),
                 description: t(
                   'السجل الكامل غير القابل للتغيير والمعتمد من الخادم لكل إجراء ذي صلاحية في النظام.',
                   'The full, immutable, server-certified record of every privileged action in the system.',
@@ -448,7 +448,7 @@ class _ControlPanelPageState extends State<ControlPanelPage> {
             title: t('تفضيلاتك', 'Your preferences'),
             tiles: [
               HrTile(
-                title: t('⚙ أماني', '⚙ My security'),
+                title: t('أماني', 'My security'),
                 description: t(
                   'كلمة مرورك وجلساتك النشطة.',
                   'Your password and your active sessions.',

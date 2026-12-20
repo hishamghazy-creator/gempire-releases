@@ -209,18 +209,18 @@ void main() {
 
     // The twelve cards, each with the web's own title.
     for (final title in [
-      '⚇ الموظفون والحسابات',
-      '⚿ الوصول',
-      '▦ الأقسام والأدوار',
-      '◉ خطوط الخدمة',
-      '⚖ المسميات الوظيفية',
-      '⚠ استثناءات الإسناد',
-      r'$ الصلاحيات المالية',
-      '◎ إعدادات التواصل',
-      '⟲ النسخ الاحتياطي والاستعادة',
-      '◈ النظام والبيانات',
-      '▥ سجل التدقيق',
-      '⚙ أماني',
+      'الموظفون والحسابات',
+      'الوصول',
+      'الأقسام والأدوار',
+      'خطوط الخدمة',
+      'المسميات الوظيفية',
+      'استثناءات الإسناد',
+      r'الصلاحيات المالية',
+      'إعدادات التواصل',
+      'النسخ الاحتياطي والاستعادة',
+      'النظام والبيانات',
+      'سجل التدقيق',
+      'أماني',
     ]) {
       expect(find.text(title), findsOneWidget, reason: '$title is missing');
     }
@@ -258,11 +258,11 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 50));
 
-    await tester.tap(find.text('◉ خطوط الخدمة'));
+    await tester.tap(find.text('خطوط الخدمة'));
     await tester.pump();
     expect(opened, ['/control-panel/service-lines']);
 
-    await tester.tap(find.text('⚿ الوصول'));
+    await tester.tap(find.text('الوصول'));
     await tester.pump();
     expect(opened, ['/control-panel/service-lines'], reason: 'a card with no screen must not open');
   });
@@ -281,7 +281,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('Control Panel'), findsOneWidget);
     expect(find.text('Employees'), findsOneWidget);
-    expect(find.text('⚇ Employees and accounts'), findsOneWidget);
+    expect(find.text('Employees and accounts'), findsOneWidget);
   });
 
   testWidgets('خطوط الخدمة lists the lines and writes with the server’s bodies', (
