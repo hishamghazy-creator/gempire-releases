@@ -57,6 +57,7 @@ proven; the server half is the five entries in the next section.
 |---|---|---|---|
 | Saves a post's own fields | `PATCH /workflows/{id}` | `workflow` / `update` | `changes` + `base_values` on `title, content_text, planned_date, expected_output, content_links` |
 | Moves a card, or sends it to review | `POST /production-board/posts/{id}/move` | `workflow` / `move` | `body: {stage_name, approve_current, stage_instance_id?, performer_user_id?}` |
+| Returns a card one stage ("رجّع للتنفيذ") | `POST /production-board/posts/{id}/return-to` | `workflow` / `return` | `body: {}` |
 | Names the person on a stage the card does not carry yet | `POST /workflows/{id}/stages` | `workflow` / `add_stage` | `body: {stage_number, stage_name, status, performer_user_id}` |
 | Names the person on a stage the card already carries | `PATCH /workflow-stage-instances/{id}` | `stage` / `assign` | `changes` + `base_values` on `performer_user_id` |
 | Hands a stage in ("المرحلة خلصت", and the second half of "البوست خلص") | `POST /production-board/stages/{id}/act` | `stage` / `submit` | `body: {action: "submit", comments}` |
@@ -82,19 +83,19 @@ Two of these cannot be drawn exactly offline, and the screen says so rather than
 | `POST/PATCH/DELETE /internal/clients/*`, `/internal/projects/*`, `/internal/services/*` | Admin authority over records that other people are editing at the same time, with server-computed fields. Queueable in principle, not tonight: they are not the screen he works on, and each needs its own merge rules. |
 | `POST /internal/employees`, `/departments`, `/kpi/*` | HR and performance authority; a delayed promotion or KPI change is worse than a refused one. |
 | `POST /internal-auth/change-password`, `PUT /internal-auth/username`, `/sessions/*/revoke` | Credentials and sessions. These are security decisions with a clock on them. |
-| `POST /production-board/posts/{id}/return-to` | Same shape as a move, so it can be queued the same way once the server declares it. Not wired in this change: it needs one more entry in the capabilities list and one line in the adapter. |
 
 ## The exact server change
 
 Two things, both in the ERP server (not this repository).
 
-**1. `GET /sync/capabilities` must declare the five mutations:**
+**1. `GET /sync/capabilities` must declare the six mutations:**
 
 ```json
 "mutations": [
   {"entity_type": "workflow", "action": "update"},
   {"entity_type": "workflow", "action": "move"},
   {"entity_type": "workflow", "action": "add_stage"},
+  {"entity_type": "workflow", "action": "return"},
   {"entity_type": "stage",    "action": "assign"},
   {"entity_type": "stage",    "action": "submit"}
 ]
@@ -108,6 +109,7 @@ already does for `task.update` and the rest:
 | `workflow` / `update` | `PATCH /workflows/{entity_id}` with `payload.changes`, merged three-way against `payload.base_values` |
 | `workflow` / `move` | `POST /production-board/posts/{entity_id}/move` with `payload.body` |
 | `workflow` / `add_stage` | `POST /workflows/{entity_id}/stages` with `payload.body` |
+| `workflow` / `return` | `POST /production-board/posts/{entity_id}/return-to` with `payload.body` |
 | `stage` / `assign` | `PATCH /workflow-stage-instances/{entity_id}` with `payload.changes`, merged against `payload.base_values` |
 | `stage` / `submit` | `POST /production-board/stages/{entity_id}/act` with `payload.body` |
 

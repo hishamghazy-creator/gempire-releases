@@ -88,6 +88,7 @@ class BoardServer implements SyncTransport {
     MutationType(entityType: 'workflow', action: 'update'),
     MutationType(entityType: 'workflow', action: 'move'),
     MutationType(entityType: 'workflow', action: 'add_stage'),
+    MutationType(entityType: 'workflow', action: 'return'),
     MutationType(entityType: 'stage', action: 'assign'),
     MutationType(entityType: 'stage', action: 'submit'),
   ];
@@ -174,6 +175,8 @@ class BoardServer implements SyncTransport {
         return _submit(op, row);
       case 'workflow.add_stage':
         return _addStage(op, row);
+      case 'workflow.return':
+        return _returnToWork(op, row);
       default:
         seenOperations.add(op.operationId);
         return MutationOutcome(
@@ -255,6 +258,38 @@ class BoardServer implements SyncTransport {
     target['stage_status'] = 'InProgress';
     post['current_stage_instance_id'] = target['stage_instance_id'];
     post['status'] = 'In Progress';
+    versions['workflow:${post['workflow_instance_id']}'] =
+        (versions['workflow:${post['workflow_instance_id']}'] ?? 1) + 1;
+    applications[op.operationId] = (applications[op.operationId] ?? 0) + 1;
+    seenOperations.add(op.operationId);
+    return MutationOutcome(
+      operationId: op.operationId,
+      status: 'applied',
+      serverVersion: versions['workflow:${post['workflow_instance_id']}'],
+      data: Map<String, dynamic>.from(post),
+    );
+  }
+
+  /// One stage back: the server owns which row that is, and it is the same
+  /// shape of answer as a move.
+  MutationOutcome _returnToWork(OutboxOp op, Map<String, dynamic> post) {
+    Map<String, dynamic>? previous;
+    for (final row in rows['stage']!.values) {
+      if (row['workflow_instance_id'] != post['workflow_instance_id']) continue;
+      if (previous == null || (row['stage_number'] as int) < (previous['stage_number'] as int)) {
+        previous = row;
+      }
+    }
+    if (previous == null) {
+      seenOperations.add(op.operationId);
+      return MutationOutcome(
+        operationId: op.operationId,
+        status: 'rejected',
+        error: {'code': 'business_rule', 'message': 'There is no stage to go back to.'},
+      );
+    }
+    previous['stage_status'] = 'InProgress';
+    post['current_stage_instance_id'] = previous['stage_instance_id'];
     versions['workflow:${post['workflow_instance_id']}'] =
         (versions['workflow:${post['workflow_instance_id']}'] ?? 1) + 1;
     applications[op.operationId] = (applications[op.operationId] ?? 0) + 1;
@@ -477,6 +512,30 @@ void main() {
     await engine.pull();
     expect(post().title, 'عنوان اتكتب من غير نت');
     expect(store.overlayOps('workflow', '11'), isEmpty);
+  });
+
+  test('a return to work queued with no line lands once', () async {
+    await open();
+    // The card is on its second stage, so there is somewhere to go back to.
+    server.rows['workflow']!['11']!['current_stage_instance_id'] = 102;
+    server.rows['stage']!['102']!['stage_status'] = 'InProgress';
+    server.rows['stage']!['101']!['stage_status'] = 'Completed';
+    await engine.pull();
+    server.online = false;
+
+    final receipt = engine.queueWrite(
+      'workflow',
+      '11',
+      action: 'return',
+      body: const <String, Object?>{},
+    );
+    expect(receipt.queued, isTrue);
+
+    server.online = true;
+    await engine.push();
+    expect(server.applications[receipt.operationId], 1);
+    expect(server.rows['workflow']!['11']!['current_stage_instance_id'], 101);
+    expect(store.queuedOps(), isEmpty);
   });
 
   test('the queue keeps its order across kinds of write', () async {

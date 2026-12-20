@@ -128,6 +128,7 @@ class ProductionBoardCard extends StatefulWidget {
     this.onDelete,
     this.onAttachFile,
     this.onAddLink,
+    this.queued = false,
   });
   final BoardPost task;
   final BoardCardDetails? details;
@@ -166,6 +167,13 @@ class ProductionBoardCard extends StatefulWidget {
   /// row rather than to the card.
   final ValueChanged<BoardPostStage>? onAttachFile;
   final void Function(BoardPostStage row, String link)? onAddLink;
+
+  /// A write on this card that is still waiting for a line. Drawn as a small
+  /// chip so the person can see their own change is kept; a queued move to a
+  /// stage row the server has not created yet changes no field on the card, so
+  /// without this the only trace of it would be the app bar's count, and a
+  /// change nobody can see is the one that gets made twice.
+  final bool queued;
 
   @override
   State<ProductionBoardCard> createState() => _ProductionBoardCardState();
@@ -254,6 +262,10 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                     ),
                   ),
                 ),
+                if (widget.queued) ...[
+                  const SizedBox(width: 6),
+                  _QueuedChip(ar: widget.ar),
+                ],
                 IconButton(
                   tooltip: _expanded
                       ? (widget.ar ? 'طي الكارت' : 'Collapse card')
@@ -652,6 +664,32 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
 /// is working, and an empty ring when nothing is known. The pulse is the web's
 /// own 1.8s ease-in-out - scale to 1.3 with a 4px halo and 75% opacity at the
 /// midpoint - and it stops when the platform asks for reduced motion.
+/// The mark for a write that is kept on this PC and not yet sent.
+class _QueuedChip extends StatelessWidget {
+  const _QueuedChip({required this.ar});
+
+  final bool ar;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        key: const ValueKey('board-queued-chip'),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: BoardPaint.badgeWarning.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: BoardPaint.badgeWarning.withValues(alpha: 0.5)),
+        ),
+        child: Text(
+          ar ? 'في الانتظار' : 'Waiting',
+          style: const TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: BoardPaint.badgeWarning,
+          ),
+        ),
+      );
+}
+
 class BoardLamp extends StatefulWidget {
   const BoardLamp({super.key, required this.signal});
   final BoardCardSignal? signal;

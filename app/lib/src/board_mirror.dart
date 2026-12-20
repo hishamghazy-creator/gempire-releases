@@ -617,6 +617,7 @@ class MirrorBoardData extends BoardData {
   }
 
   /// Whether this card has a write still waiting for a line.
+  @override
   bool hasQueuedWrite(int postId) {
     final engine = _app.engine;
     if (engine == null) return false;
@@ -1120,7 +1121,7 @@ class MirrorBoardData extends BoardData {
 
   @override
   bool canReturnToWork(int postId) {
-    if (!_canMutate || !_hasPost(postId)) return false;
+    if ((!_canMutate && !_queues('workflow', 'return')) || !_hasPost(postId)) return false;
     final here = _hereName(postId);
     return here.isNotEmpty && !_isContent(here);
   }
@@ -1130,6 +1131,12 @@ class MirrorBoardData extends BoardData {
     final api = _api;
     if (api == null || !canReturnToWork(postId)) {
       throw StateError('The board is not open for this account.');
+    }
+    if (_livePayload == null) {
+      // One stage back, and the server decides which row that is: the same
+      // shape as a move, so it queues the same way.
+      _queueBoardWrite('workflow', '$postId', action: 'return', body: const <String, Object?>{});
+      return;
     }
     final result = await api.post(
       '/production-board/posts/$postId/return-to',

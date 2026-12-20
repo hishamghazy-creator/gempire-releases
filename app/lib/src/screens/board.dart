@@ -1230,6 +1230,7 @@ class _BoardScreenState extends State<BoardScreen> {
                             headers: app.fileHeaders,
                             save: app.downloadFile,
                           ),
+                          queued: data?.hasQueuedWrite(task.postId) ?? false,
                           onOpen: () => _open(task),
                           onAssign: role.canAssign &&
                                   data?.canAssign(task.postId) == true

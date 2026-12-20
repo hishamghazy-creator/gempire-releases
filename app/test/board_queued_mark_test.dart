@@ -1,0 +1,37 @@
+/// The mark a card draws while a write on it is still in the queue.
+///
+/// A queued move to a stage row the server has not created yet changes no
+/// field the card draws, so the chip is the only thing on the card that says
+/// "your change is kept". These two cases are what keeps it honest in both
+/// directions: drawn when there is a waiting write, absent when there is not.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gempire_desktop/src/board_posts.dart';
+import 'package:gempire_desktop/src/screens/board_card.dart';
+
+Widget _wrap(Widget child) => MaterialApp(
+      home: Scaffold(
+        body: SizedBox(width: 320, child: child),
+      ),
+    );
+
+void main() {
+  const post = BoardPost(postId: 11, title: 'ريلز الشتاء', status: 'In Progress');
+
+  testWidgets('a card with a waiting write says so', (tester) async {
+    await tester.pumpWidget(_wrap(
+      const ProductionBoardCard(task: post, ar: true, isContent: false, queued: true),
+    ));
+    expect(find.byKey(const ValueKey('board-queued-chip')), findsOneWidget);
+    expect(find.text('في الانتظار'), findsOneWidget);
+  });
+
+  testWidgets('a card with nothing waiting draws no chip', (tester) async {
+    await tester.pumpWidget(_wrap(
+      const ProductionBoardCard(task: post, ar: true, isContent: false),
+    ));
+    expect(find.byKey(const ValueKey('board-queued-chip')), findsNothing);
+  });
+}
