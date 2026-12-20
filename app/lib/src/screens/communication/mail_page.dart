@@ -596,7 +596,7 @@ class _InternalMailPageState extends State<InternalMailPage> {
               ),
               onPressed: () => _startCompose(),
               icon: const Icon(Icons.edit_outlined, size: 17),
-              label: Text(_t('رسالة جديدة', 'Compose')),
+              label: Text(_t('إنشاء', 'Compose')),
             ),
             const SizedBox(height: 12),
             for (final folder in _folders)

@@ -361,7 +361,7 @@ void main() {
   testWidgets('internal mail: the compose window with a recipient picked', (tester) async {
     await _open(tester, '/communications/mail');
     expect(find.text('اختار رسالة لقراءتها.'), findsOneWidget);
-    await tester.tap(find.text('رسالة جديدة'));
+    await tester.tap(find.text('إنشاء'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('إضافة').first);
     await tester.pumpAndSettle();

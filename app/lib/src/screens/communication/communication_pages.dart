@@ -67,7 +67,6 @@ class _CommunicationNotificationsPageState extends State<CommunicationNotificati
 
   @override
   Widget build(BuildContext context) {
-    final unread = _items.where((n) => n.unread).length;
     return CommListScaffold(
       eyebrow: _t('التواصل', 'Communication'),
       title: _t('إشعارات التواصل', 'Communication notifications'),
@@ -75,8 +74,9 @@ class _CommunicationNotificationsPageState extends State<CommunicationNotificati
         'بس اللي مركز التواصل عمله: غرفة، جلسة، رسالة.',
         'Only what the communication center raised: a room, a session, a message.',
       ),
+      // The web's header is the title, the line under it and Refresh: no
+      // count, no unread chip.
       trailing: [
-        CommChip(_t('$unread غير مقروء', '$unread unread'), tone: unread > 0 ? CommTone.accent : CommTone.neutral),
         CommIconButton(
           icon: Icons.refresh,
           tooltip: _t('تحديث', 'Refresh'),
@@ -210,8 +210,8 @@ class _ArchivedRoomsPageState extends State<ArchivedRoomsPage> {
         'غرف اتشالت من القائمة. رجّع واحدة ترجع مكانها.',
         'Rooms taken out of the list. Restore one and it comes back where it was.',
       ),
+      // The web's archived page has no count in its header, only Refresh.
       trailing: [
-        CommChip('${_rooms.length}', tone: CommTone.neutral),
         CommIconButton(
           icon: Icons.refresh,
           tooltip: _t('تحديث', 'Refresh'),
