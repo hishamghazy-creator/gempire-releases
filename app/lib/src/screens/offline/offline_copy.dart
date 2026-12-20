@@ -179,3 +179,74 @@ abstract final class OfflineCopy {
         '${two(at.hour)}:${two(at.minute)}';
   }
 }
+
+
+/// The types the strip asks about, named exactly as `/sync/capabilities`
+/// declares them, so the store can answer without a translation table.
+const kCarriedEntityTypes = <String>[
+  'employee',
+  'client',
+  'service',
+  'project',
+  'monthly_plan',
+  'workflow',
+  'stage',
+  'task',
+  'notification',
+];
+
+/// The carried types behind each route: the ones the strip asks the store
+/// about before it says "this is the copy saved on this machine".
+const kRouteEntityTypes = <String, List<String>>{
+  '/production-board': ['monthly_plan', 'workflow', 'stage', 'task', 'project'],
+  '/clients': ['client'],
+  '/projects': ['project'],
+  '/employees': ['employee'],
+  '/my-card': ['employee'],
+  '/notifications': ['notification'],
+  '/communications/notifications': ['notification'],
+};
+
+/// The one question the strip asks the store: does this PC hold rows of this
+/// entity type right now?
+///
+/// The store owns the answer; the wording owns the sentence. The store agent
+/// wires this once, at startup, with its own "are there rows of this type"
+/// check:
+///
+/// ```dart
+/// StoredRows.wire((type) => store.countOf(type) > 0);
+/// ```
+///
+/// Until it is wired the strip says nothing is saved here yet, which is the
+/// truthful answer for a store that has not reported otherwise - and the board
+/// keeps the answer it already had, because its posts live in the SQLite
+/// mirror this program ships with.
+abstract final class StoredRows {
+  /// `(String entityType) -> bool`. The argument is always one of
+  /// [kCarriedEntityTypes]. Set once; replaces any previous probe.
+  static void wire(bool Function(String entityType) probe) => _probe = probe;
+
+  /// Back to the unwired state. For tests and for sign-out.
+  static void reset() => _probe = null;
+
+  static bool Function(String entityType)? _probe;
+
+  /// Whether the strip may say "this is the copy saved on this machine".
+  static bool has(String entityType) => _probe?.call(entityType) ?? false;
+
+  /// The answer for a route: any of its carried types has rows here.
+  static bool hasForRoute(String route) {
+    if (route.startsWith('/clients/')) return has('client');
+    if (route.startsWith('/projects/')) return has('project');
+    final types = kRouteEntityTypes[route];
+    if (types == null) return false;
+    if (_probe == null) {
+      // Unwired: only the board can vouch for itself, because it draws the
+      // posts out of the mirror whether or not the store agent's readers have
+      // landed.
+      return route == '/production-board';
+    }
+    return types.any(has);
+  }
+}

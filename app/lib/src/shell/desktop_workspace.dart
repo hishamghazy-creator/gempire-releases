@@ -28,6 +28,7 @@ import '../screens/finance/transaction_pages.dart';
 import '../screens/home/company_today_page.dart';
 import '../screens/leave_page.dart';
 import '../screens/notifications.dart';
+import '../screens/offline/offline_copy.dart';
 import '../screens/offline/offline_notice.dart';
 import '../screens/performance/kpi_performance_page.dart';
 import '../screens/performance/performance_overview_page.dart';
@@ -350,11 +351,10 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
             route: destination.route,
             arabic: arabic,
             lastSync: app.lastSync,
-            // The board is the one screen that keeps its posts on this machine
-            // (the SQLite mirror), so its strip may say the copy is what he is
-            // looking at. Every other carried route says nothing is saved
-            // until its page reports stored rows.
-            hasSavedRows: destination.route == '/production-board',
+            // The strip asks the store, not the route's type: a carried route
+            // only claims a saved copy when this PC actually holds rows of
+            // that type (StoredRows, wired by the store owner).
+            hasSavedRows: StoredRows.hasForRoute(destination.route),
           ),
           Expanded(child: page),
         ],
