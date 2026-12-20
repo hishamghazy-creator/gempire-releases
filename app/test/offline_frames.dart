@@ -149,7 +149,9 @@ void main() {
   testWidgets('what each route says with no connection', (tester) async {
     final report = <String, List<String>>{};
     final offenders = <String, List<String>>{};
-    for (final route in pageRoutes.keys) {
+    // pageRoutes lists the pages with a rail row; the board is registered but
+    // carried in that file's gap list, so it is named here.
+    for (final route in [...pageRoutes.keys, '/production-board']) {
       final frame = changedRoutes.contains(route) ? _slug(route) : '';
       final drawn = await _pumpRoute(
         tester,

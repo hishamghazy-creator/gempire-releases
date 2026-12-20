@@ -125,14 +125,19 @@ class OfflineNotice extends StatelessWidget {
                 children: [
                   Text(
                     title ?? OfflineCopy.title(arabic),
-                    style: DesktopType.label.style(arabic: arabic, color: amber),
+                    style: DesktopType.label.style(
+                      arabic: arabic,
+                      color: DesktopTokens.ink,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     body,
+                    // The sentence is read, not glanced at: ink on the wash,
+                    // with the amber kept for the heading and the border.
                     style: DesktopType.bodySmall.style(
                       arabic: arabic,
-                      color: amber,
+                      color: DesktopTokens.ink,
                     ),
                   ),
                   if (stamp != null) ...[
@@ -141,7 +146,7 @@ class OfflineNotice extends StatelessWidget {
                       stamp,
                       style: DesktopType.meta.style(
                         arabic: arabic,
-                        color: amber.withValues(alpha: 0.85),
+                        color: DesktopTokens.ink.withValues(alpha: 0.75),
                       ),
                     ),
                   ],
@@ -174,14 +179,22 @@ class OfflineEmptyBody extends StatelessWidget {
   /// sentence says the rows are the saved copy rather than nothing being here.
   final bool hasSavedRows;
 
+  /// A plain paragraph, not a second amber panel: the strip above already
+  /// carries the amber, and two heavy bands on one screen is noise where the
+  /// person needs a sentence.
   @override
-  Widget build(BuildContext context) => OfflineNotice(
-    arabic: arabic,
-    body: OfflineCopy.emptyBody(
-      kind: kind,
-      arabic: arabic,
-      hasSavedRows: hasSavedRows,
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: DesktopTokens.space16),
+    child: Text(
+      OfflineCopy.emptyBody(
+        kind: kind,
+        arabic: arabic,
+        hasSavedRows: hasSavedRows,
+      ),
+      style: DesktopType.body.style(
+        arabic: arabic,
+        color: DesktopTokens.meta,
+      ),
     ),
-    margin: const EdgeInsets.symmetric(vertical: DesktopTokens.space16),
   );
 }
