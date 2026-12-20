@@ -19,6 +19,7 @@ import 'package:gempire_sync/gempire_sync.dart';
 
 import 'app_wiring_test.dart' show FakeSecureStore;
 import 'update_banner_test.dart' show loadFonts;
+import 'package:gempire_desktop/src/settings/display_prefs.dart';
 
 class _StagedTransport implements UpdateTransport {
   final result = Completer<void>();
@@ -57,6 +58,9 @@ class _StagedTransport implements UpdateTransport {
 }
 
 void main() {
+  setUp(() => uiLanguage = () => true);
+  tearDown(() => uiLanguage = () => DisplayPrefs.instance.arabic);
+
   setUpAll(loadFonts);
   const frameKey = ValueKey('update-frame');
 

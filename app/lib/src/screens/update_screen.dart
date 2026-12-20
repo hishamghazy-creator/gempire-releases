@@ -34,13 +34,13 @@ class UpdateScreen extends StatelessWidget {
       final ready = manifest != null && !busy;
       final status = switch (phase) {
         UpdatePhase.downloading => Ar.updateDownloading,
-        UpdatePhase.verifying => Ar.updateVerifying,
-        UpdatePhase.handingOff => Ar.updateInstalling,
-        UpdatePhase.idle when app.updateChecking => Ar.updateChecking,
-        UpdatePhase.idle when manifest == null => Ar.updateNoOffer,
-        UpdatePhase.idle when skipped => Ar.updateRolledBack,
-        UpdatePhase.idle when mandatory => Ar.updateMustBody,
-        UpdatePhase.idle => Ar.updateReadyTitle,
+        UpdatePhase.verifying => En.tr(Ar.updateVerifying, En.updateVerifying),
+        UpdatePhase.handingOff => En.tr(Ar.updateInstalling, En.updateInstalling),
+        UpdatePhase.idle when app.updateChecking => En.tr(Ar.updateChecking, En.updateChecking),
+        UpdatePhase.idle when manifest == null => En.tr(Ar.updateNoOffer, En.updateNoOffer),
+        UpdatePhase.idle when skipped => En.tr(Ar.updateRolledBack, En.updateRolledBack),
+        UpdatePhase.idle when mandatory => En.tr(Ar.updateMustBody, En.updateMustBody),
+        UpdatePhase.idle => En.tr(Ar.updateReadyTitle, En.updateReadyTitle),
       };
 
       return PopScope(
@@ -122,18 +122,18 @@ class UpdateScreen extends StatelessWidget {
               if (!busy)
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text(Ar.updateClose),
+                  child: Text(En.tr(Ar.updateClose, En.updateClose)),
                 ),
               if (downloading)
                 TextButton(
                   onPressed: app.cancelUpdateDownload,
-                  child: const Text(Ar.updateCancelDownload),
+                  child: Text(En.tr(Ar.updateCancelDownload, En.updateCancelDownload)),
                 ),
               if (!busy && manifest == null)
                 FilledButton(
                   style: FilledButton.styleFrom(foregroundColor: ErpTheme.bg),
                   onPressed: app.updateChecking ? null : app.checkForUpdates,
-                  child: const Text(Ar.updateCheckNow),
+                  child: Text(En.tr(Ar.updateCheckNow, En.updateCheckNow)),
                 ),
               if (ready)
                 FilledButton(
@@ -147,7 +147,7 @@ class UpdateScreen extends StatelessWidget {
                         ? Ar.updateRetry
                         : skipped
                         ? Ar.installAnyway
-                        : Ar.updateInstallNow,
+                        : En.tr(Ar.updateInstallNow, En.updateInstallNow),
                   ),
                 ),
             ],

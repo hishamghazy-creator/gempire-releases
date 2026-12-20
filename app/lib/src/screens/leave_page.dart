@@ -99,7 +99,7 @@ class _LeavePageState extends State<LeavePage> {
     if (id == null) {
       setState(() {
         _loading = false;
-        _note = Ar.leaveBalanceNeverRead;
+        _note = En.tr(Ar.leaveBalanceNeverRead, En.leaveBalanceNeverRead);
       });
       return;
     }
@@ -118,8 +118,8 @@ class _LeavePageState extends State<LeavePage> {
       setState(() {
         _loading = false;
         _note = _balance == null
-            ? Ar.leaveBalanceNeverRead
-            : Ar.leaveBalanceSaved;
+            ? En.tr(Ar.leaveBalanceNeverRead, En.leaveBalanceNeverRead)
+            : En.tr(Ar.leaveBalanceSaved, En.leaveBalanceSaved);
       });
       return;
     }
@@ -138,8 +138,8 @@ class _LeavePageState extends State<LeavePage> {
       setState(() {
         _loading = false;
         _note = _balance == null
-            ? Ar.leaveBalanceNeverRead
-            : Ar.leaveBalanceSaved;
+            ? En.tr(Ar.leaveBalanceNeverRead, En.leaveBalanceNeverRead)
+            : En.tr(Ar.leaveBalanceSaved, En.leaveBalanceSaved);
       });
       return;
     }
@@ -166,7 +166,7 @@ class _LeavePageState extends State<LeavePage> {
       color: DesktopTokens.canvas,
       child: FinancePageBody(
       eyebrow: t('الأفراد', 'People'),
-      title: railTitle(app, RailRoutes.leave, Ar.leavePage),
+      title: railTitle(app, RailRoutes.leave, En.tr(Ar.leavePage, En.leavePage)),
       description: t(
         'اطلب قبلها بيوم على الأقل. منسقة العمليات أو المالك هما اللي يقرروا. الجمعة مش بتتحسب.',
         'Ask at least a day ahead. The operations coordinator or the owner decide. Fridays are not counted.',
@@ -197,9 +197,9 @@ class _LeavePageState extends State<LeavePage> {
         ],
         if (balance != null) ...[
           HrPanel(
-            title: Ar.leaveBalanceLabel,
+            title: En.tr(Ar.leaveBalanceLabel, En.leaveBalanceLabel),
             trailing: Text(
-              '${Ar.leaveAsOf}: ${arDate(balance.fetchedAt.toIso8601String())} ${arTime(balance.fetchedAt)}',
+              '${En.tr(Ar.leaveAsOf, En.leaveAsOf)}: ${arDate(balance.fetchedAt.toIso8601String())} ${arTime(balance.fetchedAt)}',
               style: const TextStyle(color: DesktopTokens.meta, fontSize: 12),
             ),
             child: Column(
@@ -235,7 +235,7 @@ class _LeavePageState extends State<LeavePage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '${Ar.leaveEarnedLabel}: ',
+                          '${En.tr(Ar.leaveEarnedLabel, En.leaveEarnedLabel)}: ',
                           style: const TextStyle(
                             color: DesktopTokens.secondary,
                             fontSize: 13.5,
@@ -260,11 +260,11 @@ class _LeavePageState extends State<LeavePage> {
                 if (balance.inProbation && balance.probationEnd != null) ...[
                   const SizedBox(height: DesktopTokens.space12),
                   HrStrip(
-                    text: '${Ar.leaveTrialChip} ${arDate(balance.probationEnd)}',
+                    text: '${En.tr(Ar.leaveTrialChip, En.leaveTrialChip)} ${arDate(balance.probationEnd)}',
                     color: DesktopTokens.accent,
                   ),
                   const SizedBox(height: DesktopTokens.space8),
-                  HrNote(Ar.leaveTrialRule),
+                  HrNote(En.tr(Ar.leaveTrialRule, En.leaveTrialRule)),
                 ],
               ],
             ),
@@ -281,7 +281,7 @@ class _LeavePageState extends State<LeavePage> {
         HrPanel(
           child: LeaveRequestPanel(
             app: app,
-            submitLabel: Ar.sendLeaveRequest,
+            submitLabel: En.tr(Ar.sendLeaveRequest, En.sendLeaveRequest),
             showRequests: false,
           ),
         ),
@@ -294,7 +294,7 @@ class _LeavePageState extends State<LeavePage> {
           ),
         ),
         if (_requests.isEmpty && app.leaveRequests.isEmpty && app.leaves.isEmpty)
-          HrPanel(child: HrEmpty(Ar.leaveNone))
+          HrPanel(child: HrEmpty(En.tr(Ar.leaveNone, En.leaveNone)))
         else ...[
           for (final entry in _requests) _LeaveCard(entry: entry, arabic: rtl),
           for (final op in app.leaveRequests) LeaveRow(op: op),
@@ -324,10 +324,10 @@ class _LeaveCard extends StatelessWidget {
       _ => DesktopTokens.warning,
     };
     final label = switch (entry.status) {
-      'approved' => Ar.leaveApproved,
+      'approved' => En.tr(Ar.leaveApproved, En.leaveApproved),
       'declined' || 'rejected' => Ar.leaveDeclined,
-      'cancelled' => Ar.leaveCancelled,
-      _ => Ar.leaveRequested,
+      'cancelled' => En.tr(Ar.leaveCancelled, En.leaveCancelled),
+      _ => En.tr(Ar.leaveRequested, En.leaveRequested),
     };
     final range = entry.startDate == entry.endDate
         ? hrLongDay(entry.startDate)

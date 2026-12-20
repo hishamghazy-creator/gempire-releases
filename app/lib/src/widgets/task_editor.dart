@@ -32,8 +32,8 @@ Future<void> showTaskEditor(BuildContext context, AppState app, TaskRow task) as
             onChanged: (value) => status = value ?? status,
           ),
           const SizedBox(height: 10),
-          const Text(
-            Ar.savedHereFirst,
+          Text(
+            En.tr(Ar.savedHereFirst, En.savedHereFirst),
             style: TextStyle(color: ErpTheme.dim, fontSize: 11.5),
           ),
         ],
@@ -45,7 +45,7 @@ Future<void> showTaskEditor(BuildContext context, AppState app, TaskRow task) as
             Navigator.pop(context);
             app.editTask(task.taskId, title: title.text.trim(), status: status);
           },
-          child: const Text(Ar.save),
+          child: Text(En.tr(Ar.save, En.save)),
         ),
       ],
     ),

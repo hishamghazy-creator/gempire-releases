@@ -12,6 +12,7 @@ import 'package:gempire_desktop/src/app_state.dart';
 import 'package:gempire_desktop/src/theme.dart';
 import 'package:gempire_desktop/src/widgets/leave_request.dart';
 import 'package:gempire_sync/gempire_sync.dart';
+import 'package:gempire_desktop/src/settings/display_prefs.dart';
 
 Future<void> _loadFont(String family, String path) async {
   final bytes = File(path).readAsBytesSync();
@@ -59,6 +60,9 @@ Widget _shell(Widget home) => MaterialApp(
     );
 
 void main() {
+  setUp(() => uiLanguage = () => true);
+  tearDown(() => uiLanguage = () => DisplayPrefs.instance.arabic);
+
   setUpAll(() async {
     await _loadFont('Roboto', '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf');
     await _loadFont('NotoKufiArabic', '/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf');

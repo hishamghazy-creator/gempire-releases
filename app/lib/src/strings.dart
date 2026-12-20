@@ -664,6 +664,41 @@ String arTime(DateTime t) =>
 /// the web's register, and the ones the web does have are its own wording -
 /// "Sign in", "Back", "Open", "Email", "Password".
 class En {
+  static const leaveBalanceNeverRead = 'We cannot read your leave balance right now.';
+  static const leaveBalanceSaved = 'We cannot read your leave balance right now; this is the last one saved on this device.';
+  static const leavePage = 'Leave';
+  static const leaveBalanceLabel = 'Leave left this year';
+  static const leaveAsOf = 'Last updated';
+  static const leaveEarnedLabel = 'Earned days off';
+  static const leaveTrialChip = 'Probation until';
+  static const leaveTrialRule = 'In probation: 1 leave day per month. More days need a written approval.';
+  static const sendLeaveRequest = 'Send request';
+  static const leaveNone = 'No leave requests';
+  static const leaveApproved = 'Approved';
+  static const leaveCancelled = 'Cancelled';
+  static const leaveRequested = 'Waiting';
+  static const updateVerifying = 'Checking the file…';
+  static const updateInstalling = 'The program closes and opens again to install it.';
+  static const updateChecking = 'Checking for updates…';
+  static const updateNoOffer = 'No update is available right now.';
+  static const updateRolledBack = 'This device went back to the previous version after an install did not start.';
+  static const updateMustBody = 'The version on this device is no longer the one that can open its data. Install the available version to open it again.';
+  static const updateReadyTitle = 'A new version is ready';
+  static const updateClose = 'Close';
+  static const updateCancelDownload = 'Cancel the download';
+  static const updateCheckNow = 'Check for updates';
+  static const updateInstallNow = 'Install it now';
+  static const send = 'Send';
+  static const requestLeaveTitle = 'Request leave';
+  static const from = 'From (year-month-day)';
+  static const to = 'To (year-month-day)';
+  static const reason = 'Reason';
+  static const reasonHint = 'Write the reason here';
+  static const spanFrom = 'From';
+  static const spanTo = 'To';
+  static const savedHereFirst = 'Saved on this device first. If the line drops, it goes on its own when the line is back.';
+  static const save = 'Save';
+
   static const leaveDeclined = 'Declined';
   static const workDate = 'Date (year-month-day)';
   static const checkInAt = 'Arrival';
