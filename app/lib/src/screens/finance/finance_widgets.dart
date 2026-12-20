@@ -432,11 +432,16 @@ TextStyle _style(
 class FinanceEmptyState extends StatelessWidget {
   const FinanceEmptyState({
     super.key,
-    required this.eyebrow,
+    this.eyebrow = '',
     required this.title,
     required this.description,
   });
-  final String eyebrow, title, description;
+
+  /// The line above the title. Empty where the web draws none - the panel's own
+  /// eyebrow and title are the heading there, and a second line above the empty
+  /// title would be this build's addition.
+  final String eyebrow;
+  final String title, description;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -444,8 +449,10 @@ class FinanceEmptyState extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(child: FinanceEyebrow(eyebrow)),
-        const SizedBox(height: 20),
+        if (eyebrow.isNotEmpty) ...[
+          Center(child: FinanceEyebrow(eyebrow)),
+          const SizedBox(height: 20),
+        ],
         Text(
           title,
           textAlign: TextAlign.center,

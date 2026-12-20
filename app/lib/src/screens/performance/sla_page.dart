@@ -140,8 +140,9 @@ class _SlaPageState extends State<SlaPage> {
                     ),
                   )
                 else if (rows.isEmpty)
+                  // No eyebrow above the title: the web's empty box carries
+                  // none, and the panel heading is the only line above it.
                   FinanceEmptyState(
-                    eyebrow: t('لسه مفيش', 'Nothing yet'),
                     title: t(
                       'مفيش أهداف متعرّفة لاتفاقية مستوى الخدمة (SLA)',
                       'No SLA dimensions configured yet',

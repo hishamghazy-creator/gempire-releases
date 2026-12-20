@@ -146,11 +146,13 @@ class _ReportsPageState extends State<ReportsPage> {
       trailing: total == null
           ? null
           : FinanceCountChip(
+              // The web's own plural: zero is "0 تقارير", not "0 تقرير".
               arabic
                   ? switch (total) {
                       1 => 'تقرير واحد',
                       2 => 'تقريرين',
                       >= 3 && <= 10 => '$total تقارير',
+                      0 => '0 تقارير',
                       _ => '$total تقرير',
                     }
                   : total == 1
@@ -248,16 +250,19 @@ class _ReportsPageState extends State<ReportsPage> {
     final rows = _definitions.value?.$2;
     final total = _definitions.value?.$3;
     return FinancePanel(
-      eyebrow: t('مؤشرات الأداء', 'KPI & Performance'),
+      // The web's eyebrow over this panel is the full name of the area.
+      eyebrow: t('مؤشرات الأداء الرئيسية', 'KPIs'),
       title: t('تعريفات مؤشرات الأداء', 'KPI definitions'),
       trailing: total == null
           ? null
           : FinanceCountChip(
+              // Zero is "0 تعريفات" on the web, not "0 تعريف".
               arabic
                   ? switch (total) {
                       1 => 'تعريف واحد',
                       2 => 'تعريفين',
                       >= 3 && <= 10 => '$total تعريفات',
+                      0 => '0 تعريفات',
                       _ => '$total تعريف',
                     }
                   : total == 1
@@ -296,8 +301,10 @@ class _ReportsPageState extends State<ReportsPage> {
               ),
             )
           else if (rows.isEmpty)
+            // No eyebrow over this one on the web: the panel's own eyebrow and
+            // title are already the heading, and a second line above the empty
+            // title was the desktop's addition.
             FinanceEmptyState(
-              eyebrow: t('لسه مفيش', 'Nothing yet'),
               title: t(
                 'لم تُهيَّأ تعريفات مؤشرات أداء رئيسية بعد',
                 'No KPI definitions configured yet',

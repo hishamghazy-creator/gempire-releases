@@ -599,7 +599,8 @@ void main() {
     await pumpShell(tester, '/sla', api);
     expect(find.byType(SlaPage), findsOneWidget);
     expect(find.text('Content draft'), findsOneWidget);
-    expect(find.text('4 من 6 مهيأة'), findsOneWidget);
+    // The web's chip counts the configured dimensions: "4 أبعاد".
+    expect(find.text('4 أبعاد'), findsOneWidget);
     await capture(tester, 'PERF_3_SLA_AR');
   });
 
@@ -609,7 +610,8 @@ void main() {
     final api = _PathApi({'/sla-definitions': _page(const [])});
     await tester.pumpWidget(bodyApp(SlaPage(api: api), arabic: true));
     await tester.pumpAndSettle();
-    expect(find.text('لسه مفيش'), findsOneWidget);
+    // The web's empty box has no eyebrow above the title.
+    expect(find.text('لسه مفيش'), findsNothing);
     expect(
       find.text('مفيش أهداف متعرّفة لاتفاقية مستوى الخدمة (SLA)'),
       findsOneWidget,
