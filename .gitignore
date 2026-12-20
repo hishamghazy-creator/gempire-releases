@@ -1,2 +1,3 @@
 .dart_tool/
 build/
+app/test/failures/
