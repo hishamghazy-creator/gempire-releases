@@ -29,6 +29,7 @@ import 'package:http/testing.dart';
 import 'package:gempire_desktop/src/design/desktop_theme.dart';
 import 'package:gempire_desktop/src/offline_bodies.dart';
 import 'package:gempire_desktop/src/page_api.dart';
+import 'package:gempire_desktop/src/screens/clients/client_page.dart';
 import 'package:gempire_desktop/src/screens/clients/clients_list_page.dart';
 import 'package:gempire_desktop/src/screens/hr/employees_page.dart';
 import 'package:gempire_sync/gempire_sync.dart';
@@ -146,6 +147,25 @@ void main() {
 
     expect(find.text('منى عبد الرحمن'), findsOneWidget);
     expect(find.text('Ahmed Samir'), findsOneWidget);
+  });
+
+  testWidgets('one client\'s page draws that client from the file, with every request a dead socket', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    store.close();
+    final reopened = LocalStore.open(path: storePath);
+    addTearDown(reopened.close);
+
+    final api = PageApi.withTransport(
+      transport: HttpApiTransport(baseUrl: 'http://127.0.0.1:9', client: _deadLine()),
+      offline: OfflineBodies(() => reopened),
+    );
+    await tester.pumpWidget(_view(ClientPage(api: api, clientId: 31)));
+    await _settle(tester);
+
+    expect(find.text('بيت الحلويات'), findsWidgets);
   });
 
   testWidgets('with the line up the page reads the server, not the file', (tester) async {

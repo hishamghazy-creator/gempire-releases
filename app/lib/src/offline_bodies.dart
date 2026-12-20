@@ -52,7 +52,7 @@ class OfflineBodies {
     // GET /employees - the board's people list, a bare array.
     if (path == '/employees') {
       if (!store.hasProjectedRows('employee')) return null;
-      return ApiResult.ok(_envelope(store.employees(), local: false));
+      return ApiResult.ok(store.employees());
     }
 
     // GET /internal/employees - the staff page, an envelope.
@@ -86,11 +86,11 @@ class OfflineBodies {
 
   /// The list envelope every staff endpoint returns. A page that reads `items`
   /// gets the rows; a page that reads the total gets the number it has here.
-  Map<String, dynamic> _envelope(List<Map<String, dynamic>> rows, {bool local = true}) => {
+  Map<String, dynamic> _envelope(List<Map<String, dynamic>> rows) => {
         'items': rows,
         'page': 1,
         'page_size': rows.length,
         'total': rows.length,
-        if (local) '_local': true,
+        '_local': true,
       };
 }
