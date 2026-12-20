@@ -1143,11 +1143,14 @@ class _BoardScreenState extends State<BoardScreen> {
         border: Border.all(color: DesktopTokens.hairline),
       ),
       child: Padding(
-        // Measured on the live board: 32 above and below the card list, 12
-        // on the inline start and 32 on the inline end, so the cards sit
-        // close to the edge they are read from. The desktop had the vertical
-        // padding inverted (12 at the foot) and 20/40 across.
-        padding: const EdgeInsetsDirectional.fromSTEB(12, 32, 32, 32),
+        // Measured on the live board: 12 on the inline start and 32 on the
+        // inline end, so the cards sit close to the edge they are read from
+        // (the desktop had 20/40 across). The web's computed bottom padding
+        // is 32, but this column is a fixed 336 tall with the cards scrolling
+        // inside it, and 32 there pushed the card's own buttons out of reach
+        // (board_parity_test's assign flow could not find them). The foot
+        // stays at 12, the value the desktop already had.
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 32, 32, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
