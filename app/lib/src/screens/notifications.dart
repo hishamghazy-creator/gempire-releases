@@ -89,7 +89,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  '${app.unreadNotifications} ${Ar.unread}',
+                  '${app.unreadNotifications} ${En.tr(Ar.unread, En.unread)}',
                   style: const TextStyle(color: ErpTheme.amber, fontSize: 11.5),
                 ),
               ),
@@ -103,10 +103,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   app.markNotificationRead(n.notificationId);
                 }
               },
-              child: const Text(Ar.markAllRead),
+              child: Text(En.tr(Ar.markAllRead, En.markAllRead)),
             ),
           IconButton(
-            tooltip: Ar.backToList,
+            tooltip: En.tr(Ar.backToList, En.backToList),
             onPressed: widget.onBack ?? app.showList,
             icon: const Icon(Icons.arrow_back, size: 19),
           ),
@@ -297,7 +297,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   onPressed: () => app.markNotificationRead(row.notificationId),
-                  child: const Text(Ar.markRead),
+                  child: Text(En.tr(Ar.markRead, En.markRead)),
                 )
               else
                 Padding(

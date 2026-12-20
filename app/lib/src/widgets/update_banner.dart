@@ -35,7 +35,7 @@ class UpdateBanner extends StatelessWidget {
         child: Align(
           alignment: Alignment.centerLeft,
           child: TextButton(onPressed: () => showUpdateScreen(context, app),
-              child: const Text(Ar.updatesTitle)),
+              child: Text(En.tr(Ar.updatesTitle, En.updatesTitle))),
         ),
       );
     }
@@ -76,8 +76,8 @@ class UpdateBanner extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text(
                         app.updateProgress == null
-                            ? Ar.updateDownloading
-                            : '${Ar.updateDownloading} ${(app.updateProgress! * 100).round()}%',
+                            ? En.tr(Ar.updateDownloading, En.updateDownloading)
+                            : '${En.tr(Ar.updateDownloading, En.updateDownloading)} ${(app.updateProgress! * 100).round()}%',
                         style: const TextStyle(color: ErpTheme.text, fontSize: 12),
                       ),
                       const SizedBox(height: 6),
@@ -94,13 +94,13 @@ class UpdateBanner extends StatelessWidget {
               const SizedBox(width: 12),
               FilledButton(
                 onPressed: () => showUpdateScreen(context, app),
-                child: const Text(Ar.updateDetails),
+                child: Text(En.tr(Ar.updateDetails, En.updateDetails)),
               ),
               if (!required) ...[
                 const SizedBox(width: 6),
                 TextButton(
                   onPressed: app.updateInstalling ? null : app.dismissUpdate,
-                  child: const Text(Ar.updateLater, style: TextStyle(color: ErpTheme.dim)),
+                  child: Text(En.tr(Ar.updateLater, En.updateLater), style: TextStyle(color: ErpTheme.dim)),
                 ),
               ],
             ],

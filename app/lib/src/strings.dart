@@ -664,6 +664,24 @@ String arTime(DateTime t) =>
 /// the web's register, and the ones the web does have are its own wording -
 /// "Sign in", "Back", "Open", "Email", "Password".
 class En {
+  static const leaveDeclined = 'Declined';
+  static const workDate = 'Date (year-month-day)';
+  static const checkInAt = 'Arrival';
+  static const checkOutAt = 'Departure';
+  static const correctionReason = 'Reason';
+  static const sendCorrection = 'Send the correction request';
+  static const noCorrections = 'No correction requests';
+  static const punchDone = 'Your arrival is recorded. / Your departure is recorded.';
+  static const sent = 'Sent';
+  static const unread = 'Unread';
+  static const markAllRead = 'Mark all read';
+  static const backToList = 'Back';
+  static const markRead = 'Mark as read';
+  static const updatesTitle = 'Program updates';
+  static const updateDownloading = 'Downloading the new version…';
+  static const updateDetails = 'Update details';
+  static const updateLater = 'Later';
+
   static const attendance = 'Attendance punch';
   static const accountMenu = 'Account';
   static const today = 'Today';

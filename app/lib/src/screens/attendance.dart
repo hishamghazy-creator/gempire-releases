@@ -586,7 +586,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       pill: HrPill(
                         '${row['status']}' == 'approved'
                             ? Ar.leaveApproved
-                            : Ar.leaveDeclined,
+                            : En.tr(Ar.leaveDeclined, En.leaveDeclined),
                         color: '${row['status']}' == 'approved'
                             ? DesktopTokens.success
                             : DesktopTokens.danger,
@@ -672,33 +672,33 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   SizedBox(
                     width: 190,
                     child: FinanceField(
-                      label: Ar.workDate,
+                      label: En.tr(Ar.workDate, En.workDate),
                       controller: _date,
                     ),
                   ),
                   SizedBox(
                     width: 140,
                     child: FinanceField(
-                      label: Ar.checkInAt,
+                      label: En.tr(Ar.checkInAt, En.checkInAt),
                       controller: _in,
                     ),
                   ),
                   SizedBox(
                     width: 140,
                     child: FinanceField(
-                      label: Ar.checkOutAt,
+                      label: En.tr(Ar.checkOutAt, En.checkOutAt),
                       controller: _out,
                     ),
                   ),
                   SizedBox(
                     width: 260,
                     child: FinanceField(
-                      label: Ar.correctionReason,
+                      label: En.tr(Ar.correctionReason, En.correctionReason),
                       controller: _reason,
                     ),
                   ),
                   HrGoldButton(
-                    label: Ar.sendCorrection,
+                    label: En.tr(Ar.sendCorrection, En.sendCorrection),
                     onPressed: () {
                       final day = _date.text.trim();
                       final reason = _reason.text.trim();
@@ -727,7 +727,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               const Divider(height: 1, color: DesktopTokens.hairline),
               const SizedBox(height: DesktopTokens.space12),
               if (app.queuedCorrections.isEmpty && app.corrections.isEmpty)
-                HrEmpty(Ar.noCorrections)
+                HrEmpty(En.tr(Ar.noCorrections, En.noCorrections))
               else ...[
                 for (final op in app.queuedCorrections)
                   _QueuedCorrection(op: op, arabic: rtl),
@@ -1219,7 +1219,7 @@ class _RegisterPanel extends StatelessWidget {
           if (punchMessage == 'punch-ok') ...[
             const SizedBox(height: DesktopTokens.space12),
             HrStrip(
-              text: Ar.punchDone,
+              text: En.tr(Ar.punchDone, En.punchDone),
               color: DesktopTokens.success,
               icon: Icons.check_circle_outline,
             ),
@@ -1308,7 +1308,7 @@ class _QueuedCorrection extends StatelessWidget {
     final body =
         (op.payload['body'] as Map?)?.cast<String, dynamic>() ?? const {};
     final label = switch (op.state) {
-      'applied' || 'duplicate' => Ar.sent,
+      'applied' || 'duplicate' => En.tr(Ar.sent, En.sent),
       'conflict' => Ar.conflict,
       'rejected' => Ar.refused,
       _ => Ar.waiting,
