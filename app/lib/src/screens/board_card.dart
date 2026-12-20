@@ -475,7 +475,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
           padding: const EdgeInsetsDirectional.only(top: 4),
           child: Row(
             children: [
-              const Icon(Icons.cloud_off_outlined, size: 14, color: BoardPaint.badgeWarning),
+              const Icon(Icons.cloud_off_outlined, size: 14, color: DesktopTokens.warning),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -484,7 +484,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                   style: const TextStyle(
                     fontSize: 11.5,
                     height: 1.4,
-                    color: BoardPaint.badgeWarning,
+                    color: DesktopTokens.warning,
                   ),
                 ),
               ),
@@ -681,16 +681,16 @@ class _QueuedChip extends StatelessWidget {
         key: const ValueKey('board-queued-chip'),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
-          color: BoardPaint.badgeWarning.withValues(alpha: 0.14),
+          color: DesktopTokens.warning.withValues(alpha: 0.14),
           borderRadius: BorderRadius.circular(7),
-          border: Border.all(color: BoardPaint.badgeWarning.withValues(alpha: 0.5)),
+          border: Border.all(color: DesktopTokens.warning.withValues(alpha: 0.5)),
         ),
         child: Text(
           ar ? 'في الانتظار' : 'Waiting',
           style: const TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w700,
-            color: BoardPaint.badgeWarning,
+            color: DesktopTokens.warning,
           ),
         ),
       );

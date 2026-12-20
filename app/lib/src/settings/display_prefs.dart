@@ -139,6 +139,20 @@ class DisplayPrefs extends ChangeNotifier {
     }
   }
 
+  /// Applies and stores the language. Returns false when the choice is in
+  /// force for this session but the device would not keep it: the next start
+  /// then comes back in the default, English.
+  Future<bool> saveArabic(bool arabic) async {
+    _arabic = arabic;
+    notifyListeners();
+    try {
+      await _store.write(_kArabic, arabic ? '1' : '0');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Applies and stores the quick-access tiles.
   Future<bool> saveQuickRoutes(List<String> routes) async {
     _quickRoutes = routes.toSet();
