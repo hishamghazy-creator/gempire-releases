@@ -1138,9 +1138,9 @@ class _RegisterPanel extends StatelessWidget {
     final canCheckIn = record == null;
     final canCheckOut = record != null && record.checkOutLocal == null;
     final label = canCheckIn
-        ? Ar.punchIn
+        ? En.tr(Ar.punchIn, En.punchIn)
         : canCheckOut
-        ? Ar.punchOut
+        ? En.tr(Ar.punchOut, En.punchOut)
         : t('تم تسجيل اليوم', 'Today is recorded');
 
     return HrPanel(

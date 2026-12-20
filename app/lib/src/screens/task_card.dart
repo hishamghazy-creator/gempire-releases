@@ -55,7 +55,7 @@ class _TaskCardScreenState extends State<TaskCardScreen> {
                 child: Center(
                   child: Text(
                     widget.app.lastSync == null
-                        ? Ar.neverSynced
+                        ? En.tr(Ar.neverSynced, En.neverSynced)
                         : '${En.tr(Ar.lastSynced, En.lastSynced)} ${arTime(widget.app.lastSync!)}',
                     style: const TextStyle(color: ErpTheme.dim, fontSize: 11.5),
                   ),
@@ -284,7 +284,7 @@ class _CommentRow extends StatelessWidget {
               const SizedBox(width: 8),
               if (refused)
                 Expanded(
-                  child: Text(reason.isEmpty ? Ar.commentRefusedFallback : reason,
+                  child: Text(reason.isEmpty ? En.tr(Ar.commentRefusedFallback, En.commentRefusedFallback) : reason,
                       style: const TextStyle(color: ErpTheme.red, fontSize: 11.5)),
                 ),
             ],
@@ -496,7 +496,7 @@ class _RefusedBlock extends StatelessWidget {
   /// engine stores is never shown to a person.
   String _reason(OutboxOp op) {
     final said = arSyncNote(op.lastError);
-    return said.isEmpty ? Ar.refusedNoReason : said;
+    return said.isEmpty ? En.tr(Ar.refusedNoReason, En.refusedNoReason) : said;
   }
 
   /// The engine's retry, not a re-queue of the same text: a new operation with
@@ -505,7 +505,7 @@ class _RefusedBlock extends StatelessWidget {
   void _retry(BuildContext context) {
     final operationId = app.retryRefused(task.taskId);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(operationId == null ? Ar.retryNothing : Ar.retrySent)),
+      SnackBar(content: Text(operationId == null ? En.tr(Ar.retryNothing, En.retryNothing) : En.tr(Ar.retrySent, En.retrySent))),
     );
   }
 
@@ -539,7 +539,7 @@ class _WaitingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final what = op.entityType == 'task_comment' ? Ar.queuedWriteComment : Ar.queuedWriteTask;
+    final what = op.entityType == 'task_comment' ? En.tr(Ar.queuedWriteComment, En.queuedWriteComment) : En.tr(Ar.queuedWriteTask, En.queuedWriteTask);
     final detail = op.entityType == 'task_comment'
         ? ((op.payload['body'] as Map?)?['text'] as String? ?? '')
         : ((op.payload['changes'] as Map?) ?? const {})

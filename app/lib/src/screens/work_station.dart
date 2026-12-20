@@ -28,11 +28,11 @@ class WorkStationScreen extends StatelessWidget {
           appBar: AppBar(
             title: Row(
               children: [
-                Text(railTitle(app, RailRoutes.productionBoard, Ar.workStation),
+                Text(railTitle(app, RailRoutes.productionBoard, En.tr(Ar.workStation, En.workStation)),
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                 const SizedBox(width: 16),
                 _Pill(
-                  text: app.online ? Ar.online : Ar.offline,
+                  text: app.online ? En.tr(Ar.online, En.online) : En.tr(Ar.offline, En.offline),
                   color: app.online ? ErpTheme.green : ErpTheme.red,
                 ),
                 const SizedBox(width: 8),

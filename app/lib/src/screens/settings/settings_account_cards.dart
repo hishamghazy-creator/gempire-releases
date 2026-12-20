@@ -231,7 +231,7 @@ class _SettingsSessionsCardState extends State<SettingsSessionsCard> {
       action: SizedBox(
         height: 30,
         child: IconButton(
-          tooltip: Ar.refresh,
+          tooltip: En.tr(Ar.refresh, En.refresh),
           onPressed: controller.sessionsLoading ? null : controller.loadSessions,
           icon: const Icon(Icons.refresh, size: 17, color: DesktopTokens.secondary),
           padding: EdgeInsets.zero,

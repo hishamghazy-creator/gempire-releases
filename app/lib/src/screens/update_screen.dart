@@ -144,9 +144,9 @@ class UpdateScreen extends StatelessWidget {
                   ),
                   child: Text(
                     failure != null
-                        ? Ar.updateRetry
+                        ? En.tr(Ar.updateRetry, En.updateRetry)
                         : skipped
-                        ? Ar.installAnyway
+                        ? En.tr(Ar.installAnyway, En.installAnyway)
                         : En.tr(Ar.updateInstallNow, En.updateInstallNow),
                   ),
                 ),

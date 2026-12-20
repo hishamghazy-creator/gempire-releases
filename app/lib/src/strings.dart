@@ -664,6 +664,22 @@ String arTime(DateTime t) =>
 /// the web's register, and the ones the web does have are its own wording -
 /// "Sign in", "Back", "Open", "Email", "Password".
 class En {
+  static const workStation = 'Work Station';
+  static const online = 'Online';
+  static const offline = 'Offline';
+  static const refresh = 'Refresh';
+  static const punchIn = 'Punch in';
+  static const punchOut = 'Punch out';
+  static const updateRetry = 'Try again';
+  static const installAnyway = 'Install this version anyway';
+  static const neverSynced = 'Not synced yet';
+  static const commentRefusedFallback = 'The server refused this comment.';
+  static const refusedNoReason = 'The server refused this change.';
+  static const retryNothing = 'Nothing to send again.';
+  static const retrySent = 'Sent again, and waiting for the line.';
+  static const queuedWriteComment = 'Comment';
+  static const queuedWriteTask = 'Task edit';
+
   static const leaveBalanceNeverRead = 'We cannot read your leave balance right now.';
   static const leaveBalanceSaved = 'We cannot read your leave balance right now; this is the last one saved on this device.';
   static const leavePage = 'Leave';
