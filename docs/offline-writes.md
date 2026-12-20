@@ -144,3 +144,18 @@ server that implements the contract above, with the line off:
 3. a write whose answer is lost after the server applied it stays queued, and the retry is
    answered `duplicate`: the row changed once, not twice;
 4. a mutation the server does not declare is refused **before** it is queued.
+
+## What is left, and where to start
+
+* **A plain reason instead of a hidden button.** The engine refuses an undeclared write honestly
+  (`StateError` naming the mutation), but several pages draw nothing at all offline rather than a
+  line saying why. The model to copy is the task card's attach control
+  (`app/lib/src/screens/task_card.dart`, `_AttachControl`): offline it draws an amber box that says
+  an upload cannot be replayed later, with the button disabled, and no file chooser ever opens.
+  The board's delete and add-link are the two that still vanish; they should say the same kind of
+  sentence.
+* **The rest of the verbs** — clients, projects, services, finance, HR, mail, communication. Each
+  needs its own merge rules and, for most of them, a new entity type on the server before it can be
+  queued at all. The table above says which and why.
+* **A widget test for the queued mark on the wide card**, which does not draw the chip yet: the
+  grid card does, the opened panel does not.
