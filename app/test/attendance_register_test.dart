@@ -22,6 +22,8 @@ import 'package:gempire_desktop/src/screens/attendance/attendance_register_data.
 import 'package:gempire_desktop/src/app_state.dart';
 import 'package:gempire_desktop/src/screens/attendance.dart';
 import 'package:gempire_desktop/src/screens/attendance/attendance_register_page.dart';
+import 'package:gempire_desktop/src/secure_store.dart';
+import 'package:gempire_desktop/src/settings/display_prefs.dart';
 import 'package:gempire_desktop/src/shell/desktop_workspace.dart';
 import 'package:gempire_desktop/src/shell/desktop_shell.dart';
 import 'package:gempire_desktop/src/shell/workspace_chrome.dart';
@@ -343,8 +345,15 @@ Widget shellWith(Widget body) {
   );
 }
 
+late final DisplayPrefs _arabicPrefs;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    final store = _GoldenStore()..map['settings.display.arabic'] = '1';
+    _arabicPrefs = DisplayPrefs(store: store);
+    await _arabicPrefs.load();
+  });
   setUpAll(loadFonts);
 
   testWidgets('the register at 1440x900: a day with punches', (tester) async {
@@ -476,7 +485,7 @@ void main() {
           body: AnimatedBuilder(
             animation: app,
             builder: (_, _) =>
-                DesktopWorkspace(app: app, initialRoute: '/attendance'),
+                DesktopWorkspace(app: app, initialRoute: '/attendance', prefs: _arabicPrefs),
           ),
         ),
       ),
@@ -565,4 +574,16 @@ void main() {
       );
     });
   });
+}
+
+/// The frames and sentences in these tests are Arabic, and the program's
+/// default is English now: the test states the language it is checking.
+class _GoldenStore implements KeyValueStore {
+  final Map<String, String> map = {};
+  @override
+  Future<String?> read(String key) async => map[key];
+  @override
+  Future<void> write(String key, String value) async => map[key] = value;
+  @override
+  Future<void> delete(String key) async => map.remove(key);
 }

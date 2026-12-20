@@ -67,6 +67,14 @@ Future<AppState> pumpSettings(
 }
 
 void main() {
+  setUp(() {
+    // These tests check the page's Arabic sentences, and the page now draws
+    // whichever language this PC chose - English on a fresh install. A test
+    // that checks Arabic says so instead of inheriting the default.
+    uiLanguage = () => true;
+  });
+  tearDown(() => uiLanguage = () => DisplayPrefs.instance.arabic);
+
   testWidgets('the /settings route opens the page and takes its rail row', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -128,7 +136,6 @@ void main() {
       ArSettings.themeMidnight,
       ArSettings.sleepTitle,
       ArSettings.sleepNow,
-      ArSettings.sleepAfterLabel,
       ArSettings.sleepAskPassword,
       ArSettings.sleepStyleTitle,
       ArSettings.sleepStyleStars,
@@ -241,18 +248,15 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('the idle choice changes the lock and is kept on this PC', (tester) async {
+  testWidgets('there is no idle choice left to make, because nothing locks on a timer', (tester) async {
     final store = _MemoryStore();
     final app = await pumpSettings(tester, prefs: DisplayPrefs(store: store));
-    expect(app.idleLock.timeout, const Duration(minutes: 5));
 
-    await tester.tap(find.byKey(const ValueKey('settings-idle-minutes')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(ArSettings.sleepMinutes10).last);
-    await tester.pumpAndSettle();
-
-    expect(app.idleLock.timeout, const Duration(minutes: 10));
-    expect(store.map['settings.display.idle_minutes'], '10');
+    // The dropdown that promised "lock after N minutes" is gone: the program
+    // asks for the PIN once and does not lock itself, so the control that sat
+    // there doing nothing has no place on the card.
+    expect(find.byKey(const ValueKey('settings-idle-minutes')), findsNothing);
+    expect(store.map.containsKey('settings.display.idle_minutes'), isFalse);
     app.dispose();
     await tester.pumpWidget(const SizedBox());
   });

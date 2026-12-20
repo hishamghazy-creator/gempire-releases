@@ -22,6 +22,8 @@ import 'package:gempire_desktop/src/screens/performance/performance_overview_pag
 import 'package:gempire_desktop/src/screens/performance/reports_page.dart';
 import 'package:gempire_desktop/src/screens/performance/sla_page.dart';
 import 'package:gempire_desktop/src/screens/performance/team_kpis_page.dart';
+import 'package:gempire_desktop/src/secure_store.dart';
+import 'package:gempire_desktop/src/settings/display_prefs.dart';
 import 'package:gempire_desktop/src/shell/desktop_workspace.dart';
 import 'package:gempire_desktop/src/shell/workspace_chrome.dart';
 import 'package:gempire_sync/gempire_sync.dart';
@@ -55,7 +57,7 @@ Widget shellApp(AppState app, String route) => RepaintBoundary(
     home: Scaffold(
       body: AnimatedBuilder(
         animation: app,
-        builder: (_, _) => DesktopWorkspace(app: app, initialRoute: route),
+        builder: (_, _) => DesktopWorkspace(app: app, initialRoute: route, prefs: _arabicPrefs),
       ),
     ),
   ),
@@ -423,7 +425,14 @@ final _mine = ApiResult.ok(
   ),
 );
 
+late final DisplayPrefs _arabicPrefs;
+
 void main() {
+  setUpAll(() async {
+    final store = _GoldenStore()..map['settings.display.arabic'] = '1';
+    _arabicPrefs = DisplayPrefs(store: store);
+    await _arabicPrefs.load();
+  });
   setUpAll(() async {
     await loadFinanceFixtureFont();
     final sdk = Platform.environment['FLUTTER_ROOT'];
@@ -649,4 +658,16 @@ void main() {
     expect(find.text('Toqa Adel'), findsNothing);
     await capture(tester, 'PERF_4_TEAMKPI_MINE_AR');
   });
+}
+
+/// The frames and sentences in these tests are Arabic, and the program's
+/// default is English now: the test states the language it is checking.
+class _GoldenStore implements KeyValueStore {
+  final Map<String, String> map = {};
+  @override
+  Future<String?> read(String key) async => map[key];
+  @override
+  Future<void> write(String key, String value) async => map[key] = value;
+  @override
+  Future<void> delete(String key) async => map.remove(key);
 }

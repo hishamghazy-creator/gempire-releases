@@ -15,6 +15,8 @@ import 'package:gempire_desktop/src/app_state.dart';
 import 'package:gempire_desktop/src/page_api.dart';
 import 'package:gempire_desktop/src/screens/communication/communication_center_page.dart';
 import 'package:gempire_desktop/src/screens/communication/mail_page.dart';
+import 'package:gempire_desktop/src/secure_store.dart';
+import 'package:gempire_desktop/src/settings/display_prefs.dart';
 import 'package:gempire_desktop/src/shell/desktop_workspace.dart';
 import 'package:gempire_desktop/src/shell/nav_presentation.dart';
 import 'package:gempire_desktop/src/shell/workspace_chrome.dart';
@@ -289,11 +291,20 @@ final Map<String, Object?> _fixtures = {
   ],
 };
 
+/// These frames were cut in Arabic, and they still are: the program's default
+/// is English now, so a golden test states the language it draws instead of
+/// inheriting it. (An English set of frames is outstanding work.)
 Widget _app(PageApi api, AppState state, String route) => MaterialApp(
   debugShowCheckedModeBanner: false,
   theme: workspaceTheme(true),
-  home: Scaffold(body: DesktopWorkspace(app: state, initialRoute: route)),
+  home: Scaffold(
+    body: DesktopWorkspace(app: state, initialRoute: route, prefs: _arabicPrefs),
+  ),
 );
+
+/// Loaded once, before the tests run, because the workspace reads the choice
+/// when it is built: an unawaited load would race the first frame.
+late final DisplayPrefs _arabicPrefs;
 
 Future<AppState> _stateFor(WidgetTester tester) async {
   final state = AppState();
@@ -321,6 +332,12 @@ void main() {
   });
   tearDown(() {
     communicationClock = DateTime.now;
+  });
+
+  setUpAll(() async {
+    final store = _GoldenStore()..map['settings.display.arabic'] = '1';
+    _arabicPrefs = DisplayPrefs(store: store);
+    await _arabicPrefs.load();
   });
 
   setUpAll(() async {
@@ -472,4 +489,14 @@ void main() {
       matchesGoldenFile('goldens/comm_providers.png'),
     );
   });
+}
+
+class _GoldenStore implements KeyValueStore {
+  final Map<String, String> map = {};
+  @override
+  Future<String?> read(String key) async => map[key];
+  @override
+  Future<void> write(String key, String value) async => map[key] = value;
+  @override
+  Future<void> delete(String key) async => map.remove(key);
 }

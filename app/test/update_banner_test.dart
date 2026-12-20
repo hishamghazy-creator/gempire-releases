@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/src/app_state.dart';
 import 'package:gempire_desktop/src/strings.dart';
+import 'package:gempire_desktop/src/settings/display_prefs.dart';
 import 'package:gempire_desktop/src/theme.dart';
 import 'package:gempire_desktop/src/updater.dart';
 import 'package:gempire_desktop/src/widgets/update_banner.dart';
@@ -53,6 +54,9 @@ UpdateDecision decisionFor(UpdateVerdict verdict) => UpdateDecision(
     );
 
 void main() {
+  setUp(() => uiLanguage = () => true);
+  tearDown(() => uiLanguage = () => DisplayPrefs.instance.arabic);
+
   setUpAll(loadFonts);
 
   testWidgets('a newer version is offered with a way to say later', (tester) async {

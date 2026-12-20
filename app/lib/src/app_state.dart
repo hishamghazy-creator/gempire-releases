@@ -8,7 +8,6 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import 'data_location.dart';
-import 'idle_lock.dart';
 import 'page_api.dart';
 import 'reconcile.dart';
 
@@ -69,11 +68,6 @@ class AppState extends ChangeNotifier {
   Future<void>? _navRefresh;
   bool get navLoading => _navRefreshStore != null && navRail.isEmpty;
   Timer? _timer;
-  Timer? _idleTimer;
-
-  /// Five minutes without a touch, or a suspended process, puts the app back
-  /// behind the PIN. The rules live in IdleLock so they can be tested.
-  final IdleLock idleLock = IdleLock();
 
   bool busy = false;
 
@@ -112,6 +106,27 @@ class AppState extends ChangeNotifier {
   bool notificationsView = false;
   int queued = 0;
   bool locked = true;
+
+  /// True once the PIN has opened this PC's file in this run.
+  ///
+  /// The person asked for one sign-in per run: after the PIN has opened the
+  /// file, nothing puts the program back behind the gate on its own - not
+  /// idleness, not the machine sleeping, not the window going away, not a
+  /// session the server refused. The file stays encrypted at rest either way;
+  /// what this keeps is the key in the process until the program ends, the
+  /// person locks it with the moon button, or someone signs out.
+  bool _unlockedThisRun = false;
+  bool get unlockedThisRun => _unlockedThisRun;
+
+  /// The server refused the session while the file stayed open. Server reads
+  /// and writes stop; the page on screen stays where it is, drawn from the
+  /// encrypted file, and the workspace bar offers the way back.
+  bool sessionExpired = false;
+
+  /// The sign-in screen is showing over an open file because the session
+  /// expired. Signing in again as the same person returns to the same page
+  /// without the PIN, because the file never closed.
+  bool signingIn = false;
 
   /// Set when this PC's file cannot be opened by this build at all: it was
   /// written by a newer version, or its tables no longer have the columns this
@@ -226,7 +241,21 @@ class AppState extends ChangeNotifier {
 
   /// Sign in online, once. The session token goes into secure storage; the
   /// password is never kept.
+  ///
+  /// Two arrivals here, and they are not the same:
+  ///
+  ///   * the first sign-in on this PC, and any sign-in by someone whose file is
+  ///     not already open. The gate follows, because the file has to be opened
+  ///     with that person's PIN;
+  ///   * signing in again after the session expired under a file that is still
+  ///     open. That person keeps the file, the page and the PIN he already
+  ///     gave: only the session changes.
+  ///
+  /// The second one is fenced to the same account id. A different person must
+  /// never inherit an open file - that file is another person's data on this
+  /// PC, and it opens with their PIN, not with this session.
   Future<bool> signIn({required String email, required String password, required String serverAddress}) async {
+    final openUserId = _store == null ? null : account?['user_id'];
     await _guard(() async {
       final transport = _makeTransport(serverAddress, null) as HttpSyncTransport;
       final session = await transport.login(email, password);
@@ -249,6 +278,26 @@ class AppState extends ChangeNotifier {
       // The PIN and the database key are per account: two people on one PC must
       // not share a key, and the gate has to ask the new person for their own.
       secure.bindAccount(session['user_id'] as int);
+      if (_store != null && _unlockedThisRun && openUserId == session['user_id']) {
+        // The same person, back on a file that never closed. No gate, no
+        // reopen: the engine and the page transport take the new session and
+        // the page he was on keeps drawing.
+        _attachSession(session['user_id'] as int, transport.sessionToken);
+        sessionExpired = false;
+        signingIn = false;
+        locked = false;
+        notice = null;
+        error = null;
+        _refreshFromStore();
+        unawaited(refreshNavigation());
+        unawaited(syncNow());
+        return;
+      }
+      // Someone else signed in while this PC had a file open. That file is not
+      // theirs, so it closes before the gate: nothing of the previous person's
+      // stays open in this process, and the new person's own file is opened
+      // with their own PIN.
+      if (_store != null) lockNow();
       locked = true;
       notice = 'Signed in. Now choose a PIN for this PC.';
     });
@@ -281,9 +330,13 @@ class AppState extends ChangeNotifier {
     final store = await _openStore(userId, key);
     _store = store;
     final token = await secure.token;
-    _sessionToken = token;
-    _engine = SyncEngine(store: store, transport: _makeTransport(server, token));
+    _attachSession(userId, token);
     locked = false;
+    // One unlock per run: attaching a session is not a lock event, and a
+    // session the server refused is cleared here rather than emptying the app.
+    _unlockedThisRun = true;
+    sessionExpired = false;
+    signingIn = false;
     if (token != null) {
       final base = server;
       final transport = _makePageTransport(base, token);
@@ -315,7 +368,30 @@ class AppState extends ChangeNotifier {
     unawaited(syncNow());
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(syncNow()));
-    _armIdleLock();
+  }
+
+  /// Points the engine and the page transport at the file that is already open,
+  /// with [token] as the session. Called when a PIN opens the file and when a
+  /// session is replaced under a file that never closed (signing in again after
+  /// it expired). It never opens or closes the file itself.
+  void _attachSession(int userId, String? token) {
+    final store = _store;
+    if (store == null) return;
+    final previous = _pageTransport;
+    _sessionToken = token;
+    _engine = SyncEngine(store: store, transport: _makeTransport(server, token));
+    _pageTransport = null;
+    pageApi = null;
+    if (token == null) {
+      if (previous is HttpApiTransport) previous.close();
+      return;
+    }
+    final base = server;
+    final transport = _makePageTransport(base, token);
+    _pageTransport = transport;
+    pageApi = PageApi(app: this, transport: transport,
+        isCurrent: () => _isNavScope(store, userId, base));
+    if (previous is HttpApiTransport) previous.close();
   }
 
   /// Where one stored file is read from, and with which session. One place, so
@@ -347,38 +423,16 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void _armIdleLock() {
-    idleLock.start(DateTime.now());
-    _idleTimer?.cancel();
-    _idleTimer = Timer.periodic(const Duration(seconds: 20), (_) => tickIdle(DateTime.now()));
-  }
-
-  /// Any pointer or key event counts as the person still being there.
-  void noteActivity() {
-    if (!locked) idleLock.noteActivity(DateTime.now());
-  }
-
-  /// Runs the idle rules and locks when they say so. Public so a test can drive
-  /// it with a clock instead of waiting five minutes.
-  /// Test seam: runs the idle rules against a clock the test supplies, so the
-  /// five-minute case does not need a five-minute wait. Never called by the
-  /// app; the periodic timer calls it with the real clock.
-  bool tickIdle(DateTime now) {
-    if (locked) return false;
-    if (!idleLock.tick(now)) return false;
-    lockNow();
-    return true;
-  }
-
   /// Puts the app back behind the PIN. Closes the database, which drops the key
   /// and the decrypted pages from this process; the file, the queue and the
   /// account stay untouched, so the next PIN opens exactly what was there.
+  ///
+  /// Only two things call this now: the moon button, which the person pressed,
+  /// and signing out. Nothing in the program locks on a timer.
   void lockNow() {
     _clearNavigationScope();
     _timer?.cancel();
-    _idleTimer?.cancel();
     _timer = null;
-    _idleTimer = null;
     _engine = null;
     _store?.close();
     _store = null;
@@ -397,18 +451,21 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Last chance to send what is queued before the window goes away, and then
-  /// lock. Best effort by definition: whatever does not go stays in the queue,
-  /// and the lock closes the database either way.
-  Future<void> pushThenLock() async {
+  /// Last chance to send what is queued before the window goes away. Best
+  /// effort by definition: whatever does not go stays in the queue in the file.
+  ///
+  /// The window going away is no longer a lock. The program used to close the
+  /// database and drop the key here, which is what put the gate back in front of
+  /// the person every time he switched to another program; he asked for one
+  /// sign-in per run, so this only sends.
+  Future<void> pushQueued() async {
     if (_engine != null && !locked) {
       try {
         await syncNow().timeout(const Duration(seconds: 5));
       } catch (_) {
-        // the queue keeps it; the next start tries again
+        // the queue keeps it; the next sync tries again
       }
     }
-    lockNow();
   }
 
   /// The moves offered for a status: only what the server says is legal.
@@ -646,6 +703,10 @@ class AppState extends ChangeNotifier {
     final engine = _engine;
     final store = _store;
     if (engine == null || busy) return;
+    // A session the server already refused: there is nothing to send with it,
+    // and asking again every thirty seconds is how a dead session turns into a
+    // stream of 401s. The queue waits in the file until he signs in again.
+    if (sessionExpired) return;
     busy = true;
     error = null;
     notifyListeners();
@@ -660,9 +721,11 @@ class AppState extends ChangeNotifier {
         unawaited(refreshNavigation());
       }
     } on SyncAuthException {
-      // The session is dead, so the file must not stay open behind the gate.
+      // The session is dead. The file stays open behind the PIN he already
+      // gave: locking here would close the database and put the gate back in
+      // front of him, which is exactly what he asked the program to stop doing.
       if (store != null && identical(_engine, engine) && identical(_store, store)) {
-        await _expireNavigationSession(store, _navigationCacheKey(server));
+        await _expireSession(store);
       }
     } catch (e) {
       error = '$e';
@@ -693,24 +756,52 @@ class AppState extends ChangeNotifier {
     if (transport is HttpApiTransport) transport.close();
   }
 
-  Future<void> _expireNavigationSession(LocalStore store, String? key) async {
+  Future<void> _expireSession(LocalStore store) async {
     if (!identical(_store, store)) return;
+    if (sessionExpired) return;
+    // What a dead session costs, and what it does not.
+    //
+    // It costs the token: nothing keeps retrying with a session the server has
+    // already refused, and the copy in the key store goes with it.
+    //
+    // It does not cost the page. This used to lock the app, close the database
+    // and send the person back to the sign-in screen - losing his place, his
+    // open record and the menu - to force a fresh sign-in. The file stays open
+    // behind the PIN he already gave, the rail stays, the queue stays, and the
+    // workspace bar says what happened and offers the way back. Signing in
+    // again as the same person returns him to the same page without the PIN.
+    sessionExpired = true;
+    signingIn = false;
+    _sessionToken = null;
+    _navRefreshStore = null;
+    _navRefresh = null;
+    busy = false;
+    error = 'Your session expired. Sign in again; nothing queued was lost.';
+    notifyListeners();
     try {
-      if (key != null) store.setMeta(key, '');
-      store.setMeta('nav_rail', ''); // obsolete unscoped cache is never read
-    } finally {
-      busy = true;
-      lockNow();
-      try {
-        await secure.setToken(null);
-        await secure.setAccount(null);
-      } finally {
-        account = null;
-        error = 'Your session expired. Sign in again; nothing queued was lost.';
-        busy = false;
-        notifyListeners();
-      }
+      await secure.setToken(null);
+    } catch (_) {
+      // A key store that refuses the write does not make the session live
+      // again; the next refusal drops it the same way.
     }
+    // The navigation cache is left alone on purpose: the menu is the one this
+    // account already had, and taking it away would move the person off the
+    // page the bar is trying to keep him on.
+  }
+
+  /// The expired-session bar's button: the sign-in screen over the open file.
+  void requestSignIn() {
+    if (!sessionExpired) return;
+    signingIn = true;
+    notifyListeners();
+  }
+
+  /// Back to the page without signing in. The file stays open and readable;
+  /// the session is still dead, so the bar stays too.
+  void cancelSignIn() {
+    if (!signingIn) return;
+    signingIn = false;
+    notifyListeners();
   }
 
   /// The rail and the stage template as they were last seen on this PC.
@@ -769,7 +860,7 @@ class AppState extends ChangeNotifier {
     final api = pageApi;
     final key = _navigationCacheKey(base);
     if (store == null || api == null || key == null || userId is! int ||
-        !_isNavScope(store, userId, base)) return Future.value();
+        sessionExpired || !_isNavScope(store, userId, base)) return Future.value();
     if (identical(_navRefreshStore, store) && _navRefresh != null) return _navRefresh!;
     _navRefreshStore = store;
     final current = _refreshNavigationForScope(base, userId, store, api, key);
@@ -782,7 +873,7 @@ class AppState extends ChangeNotifier {
       final nav = await api.get('/internal/workspace/nav');
       if (!_isNavScope(store, userId, base)) return;
       if (nav.kind == ApiResultKind.unauthorized) {
-        await _expireNavigationSession(store, key);
+        await _expireSession(store);
         return;
       }
       if (nav.ok) {
@@ -911,7 +1002,6 @@ class AppState extends ChangeNotifier {
   Future<void> signOut() async {
     _clearNavigationScope();
     _timer?.cancel();
-    _idleTimer?.cancel();
     _store?.wipeMirrorKeepOutbox();
     _store?.close();
     _store = null;
@@ -1119,7 +1209,6 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _clearNavigationScope();
     _timer?.cancel();
-    _idleTimer?.cancel();
     _store?.close();
     _store = null;
     super.dispose();

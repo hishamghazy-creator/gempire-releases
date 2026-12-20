@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/src/app_state.dart';
 import 'package:gempire_desktop/src/screens/sign_in.dart';
+import 'package:gempire_desktop/src/settings/display_prefs.dart';
 import 'package:gempire_desktop/src/theme.dart';
 
 Future<void> _loadFont(String family, String path) async {
@@ -34,6 +35,13 @@ Widget _shell(Widget home) => MaterialApp(
     );
 
 void main() {
+  setUp(() {
+    // This frame was cut in Arabic; the program's default is English now, so a
+    // golden test states the language it draws.
+    uiLanguage = () => true;
+  });
+  tearDown(() => uiLanguage = () => DisplayPrefs.instance.arabic);
+
   setUpAll(() async {
     await _loadFont('Roboto', '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf');
     await _loadFont('NotoKufiArabic', '/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf');

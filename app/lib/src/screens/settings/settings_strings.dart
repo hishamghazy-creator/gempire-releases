@@ -17,6 +17,8 @@
 /// names this machine rather than a browser - and it is marked below.
 library;
 
+import '../../settings/display_prefs.dart';
+
 abstract final class ArSettings {
   // The page itself.
   static const eyebrow = 'التحكم بمساحة العمل';
@@ -50,16 +52,8 @@ abstract final class ArSettings {
   static const sleepTitle = 'شاشة السكون';
   static const sleepNow = 'سكون الآن';
   static const sleepBody =
-      'تغطي التطبيق أثناء غيابك حتى لا يرى من حولك بياناتك. متاحة أيضاً من زر القمر في الشريط العلوي.';
-  static const sleepAfterLabel = 'السكون بعد عدم النشاط';
-  static const sleepOff = 'متوقف (زر القمر فقط)';
-  static const sleepMinutes1 = '1 دقائق';
-  static const sleepMinutes2 = '2 دقائق';
-  static const sleepMinutes5 = '5 دقائق';
-  static const sleepMinutes10 = '10 دقائق';
-  static const sleepMinutes15 = '15 دقائق';
-  static const sleepMinutes30 = '30 دقائق';
-  static const sleepHour = 'ساعة';
+      'تغطي التطبيق فوراً حتى لا يرى من حولك بياناتك. متاحة أيضاً من زر القمر في الشريط العلوي. '
+      'الرقم السري يُطلب مرة واحدة عند فتح البرنامج، وبعدها لا يقفل البرنامج نفسه من تلقاء نفسه.';
   static const sleepAskPassword = 'اطلب كلمة المرور للاستيقاظ';
   static const sleepSavedHere = 'محفوظ على هذا الجهاز.';
   static const sleepStyleTitle = 'شكل شاشة السكون (لكل الموظفين)';
@@ -190,8 +184,6 @@ abstract final class ArSettings {
   static const sessionsNone = 'مفيش جلسات تانية مفتوحة.';
   static const prefsSaved = 'اتحفظت التفضيلات على الجهاز ده.';
   static const prefsNotKept = 'التفضيلات شغالة دلوقتي، بس الجهاز ما حفظهاش.';
-  static const idleSaved = 'اتحفظ وقت السكون على الجهاز ده.';
-  static const idleNotKept = 'وقت السكون شغال دلوقتي، بس الجهاز ما حفظهوش.';
 
   // Failures, in the same words the communication pages use.
   static const noConnection = 'مفيش اتصال بالسيرفر.';
@@ -201,7 +193,144 @@ abstract final class ArSettings {
   static const invalid = 'البيانات ناقصة أو مش مظبوطة.';
   static const forbidden = 'مالكش صلاحية تعمل التغيير ده.';
   static String refused(int? status) => 'السيرفر رفض الطلب (${status ?? '؟'}).';
+  static String refusedEn(int? status) => 'The server refused the request (${status ?? '?'}).';
 
   // Column values that are numbers: the web writes them as plain digits.
   static String inQueue(int count) => '$count في الانتظار';
+  static String inQueueEn(int count) => '$count waiting';
 }
+
+/// The same settings page in English.
+///
+/// Every row here is either the web's own English for that sentence or, where
+/// the web has no such sentence (the PIN, the local database, the offline
+/// queue, the updater - desktop-only ideas), a plain sentence written for this
+/// build and listed as such in the commit that added it. The pairing came from
+/// the published web build's own dictionary, read out of its assembly, so the
+/// two surfaces say the same words wherever the web has them.
+class EnSettings {
+  static const eyebrow = 'Workspace control';
+  static const title = 'Settings';
+  static const subtitle = 'Local preferences and the current system connection state.';
+  static const statusLocal = 'On this device';
+  static const stagesEyebrow = 'Production Board';
+  static const stagesTitle = 'Production stages';
+  static const stagesOpen = 'Open';
+  static const stagesBody = "The board's columns. Adding, renaming or removing a stage happens here, never on the board, and only the owners can do it.";
+  static const stagesNotHere = 'Editing the stages is not in the Windows build yet; the board shows the columns as they are.';
+  static const themeEyebrow = 'Appearance';
+  static const themeTitle = 'Visual Theme';
+  static const themeBody = 'Colors and contrast only, never layout or density.';
+  static const themeLight = 'Light';
+  static const themeDark = 'Dark';
+  static const themeMidnight = 'Midnight';
+  static const themeNotHere = 'The Windows build has the dark theme only for now.';
+  static const sleepEyebrow = 'Privacy';
+  static const sleepTitle = 'Sleep screen';
+  static const sleepNow = 'Sleep now';
+  static const sleepBody = "Covers the app while you're away so people nearby can't read your data. Also available from the moon button in the top bar.";
+  static const sleepAskPassword = 'Ask for my password to wake';
+  static const sleepSavedHere = 'Saved on this device.';
+  static const sleepStyleTitle = 'Sleep screen look (for everyone)';
+  static const sleepStyleAurora = 'Aurora';
+  static const sleepStyleOrbit = 'Orbit';
+  static const sleepStyleStars = 'Starry night';
+  static const sleepStyleClock = 'Clock only';
+  static const sleepStyleImage = 'Picture or GIF';
+  static const sleepStyleImageBody = 'PNG, JPG, WEBP or animated GIF, up to 3 MB. Pictures are shown full-screen.';
+  static const sleepStyleNotHere = 'Locking on Windows goes to the PIN screen, so the sleep screen itself is not here.';
+  static const profileEyebrow = 'Profile';
+  static const profileTitle = 'Signed-in account';
+  static const readOnly = 'Read only';
+  static const profileName = 'Name';
+  static const profileEmail = 'Email';
+  static const profileManaged = 'Identity and role are managed through the Control Panel by a technical administrator.';
+  static const profileOpen = 'View my employee profile';
+  static const signOut = 'Sign out';
+  static const passwordEyebrow = 'Security';
+  static const passwordTitle = 'Change password';
+  static const currentPassword = 'Current password';
+  static const newPassword = 'New password';
+  static const changePassword = 'Change password';
+  static const passwordBody = 'Changing your password signs out every other active session for this account; this one stays signed in.';
+  static const usernameEyebrow = 'Security';
+  static const usernameTitle = 'Change username';
+  static const newUsername = 'New username';
+  static const changeUsername = 'Change username';
+  static const usernameRule = 'Username rules';
+  static const usernameBody = 'Changing your username or your password signs out your other devices. This one stays signed in.';
+  static const sessionsEyebrow = 'Security';
+  static const sessionsTitle = 'Active sessions';
+  static const sessionStarted = 'Started';
+  static const sessionExpires = 'Expires';
+  static const sessionStatus = 'Status';
+  static const sessionActive = 'Active';
+  static const sessionThisDevice = 'This device';
+  static const sessionRevoked = 'Revoked';
+  static const sessionEnd = 'Revoke session';
+  static const sessionEndOthers = 'Revoke all other sessions';
+  static const displayEyebrow = 'Accessibility';
+  static const displayTitle = 'Local display preferences';
+  static const displaySavedTag = 'Saved locally';
+  static const reduceMotion = 'Reduce motion in the workspace';
+  static const syncDiagnostics = 'Show synchronization diagnostics';
+  static const saveDisplay = 'Save local preferences';
+  static const offlineEyebrow = 'Connectivity';
+  static const offlineTitle = 'Offline readiness';
+  static const offlineBody = 'The program can still try the server actions it supports.';
+  static const queueLabel = 'Sync queue';
+  static const queueStateLabel = 'Queue state';
+  static const queueSyncing = 'Syncing…';
+  static const queueIdle = 'Nothing waiting';
+  static const online = 'Online';
+  static const offline = 'Offline';
+  static const supportedEyebrow = 'Synchronization';
+  static const supportedTitle = 'Supported work only';
+  static const supportedTag = 'Shared queue';
+  static const supportedBody = 'The queue contains only operations created by modules with backend contracts. Unsupported Employees, Projects, Services, and other deferred writes are never created here.';
+  static const lastAttempt = 'Last attempt:';
+  static const unreadEyebrow = 'Notifications';
+  static const unreadTitle = 'Unread activity';
+  static const unreadLabel = 'Unread';
+  static const totalLabel = 'Total';
+  static const unreadBody = "Per-channel notification preferences (email/push/in-app opt-out) aren't backed by a real setting yet -- this is real unread/total activity only, not a toggle we'd fake.";
+  static const openNotifications = 'Open Notification Center';
+  static const policyEyebrow = 'Communication';
+  static const policyTitle = 'Your effective policy';
+  static const policyBody = 'Set by the system default. Set by an administrator in the control panel, and you cannot change it here.';
+  static const policyText = 'Text';
+  static const policyAttachments = 'Attachments';
+  static const policyVoice = 'Voice';
+  static const policyVideo = 'Video';
+  static const policyScreenShare = 'Screen sharing';
+  static const policyRecording = 'Recording';
+  static const policyOn = 'Enabled';
+  static const policyOff = 'Disabled';
+  static const adminEyebrow = 'Administration';
+  static const adminTitle = 'Control Panel';
+  static const adminTag = 'Privileged';
+  static const adminBody = 'Organization, roles, departments, employee accounts, and security administration now live in the Control Panel -- a separate, privileged area from these personal preferences.';
+  static const adminOpen = 'Open Control Panel';
+  static const adminNotHere = 'The control panel is not in the Windows build yet.';
+  static const passwordChanged = 'Password changed, and your other sessions were signed out.';
+  static const passwordWrong = 'That current password is not right.';
+  static const usernameChanged = 'Username changed.';
+  static const sessionEnded = 'Session signed out.';
+  static const sessionsEnded = 'Your other sessions were signed out.';
+  static const sessionsNone = 'No other sessions are open.';
+  static const prefsSaved = 'Preferences saved on this device.';
+  static const prefsNotKept = 'The preferences are on now, but this device did not save them.';
+  static const noConnection = 'No connection to the server.';
+  static const appLocked = 'The program is locked. Open it with the PIN first.';
+  static const sessionExpired = 'The session expired. Sign in again.';
+  static const nothingToRead = 'We could not read this page right now.';
+  static const invalid = 'Something in the data is missing or not right.';
+  static const forbidden = 'You do not have permission to make this change.';
+}
+
+
+/// The word this page draws, in the language the workspace is in.
+///
+/// One place, because the alternative is 131 call sites each deciding for
+/// themselves.
+String t(String ar, String en) => uiLanguage() ? ar : en;

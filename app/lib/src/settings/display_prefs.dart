@@ -1,10 +1,10 @@
-/// The three display choices a person makes on this PC, and where they live.
+/// The display choices a person makes on this PC, and where they live.
 ///
 /// The web keeps its own in the browser (`gempire-theme`, and the sleep timer
 /// in the app's own storage). A Windows program has no browser storage, so the
 /// only key-value store this app already ships is the one behind the PIN
 /// record: `flutter_secure_storage`, reached through [KeyValueStore]. It is
-/// used here for two booleans and one number, never for a secret, and a device
+/// used here for two booleans and one word, never for a secret, and a device
 /// whose store refuses the write keeps working with the choice applied for this
 /// session and says it was not saved.
 ///
@@ -18,6 +18,13 @@ import 'package:flutter/foundation.dart';
 
 import '../secure_store.dart';
 
+/// Which language the app's own words are drawn in.
+///
+/// The real answer is this PC's stored choice - the same one the workspace
+/// seeds itself from, so a page and the shell cannot disagree. A test replaces
+/// this with its own answer, because the real one reaches the OS key store.
+bool Function() uiLanguage = () => DisplayPrefs.instance.arabic;
+
 class DisplayPrefs extends ChangeNotifier {
   DisplayPrefs({KeyValueStore? store}) : _store = store ?? OsKeyValueStore();
 
@@ -26,7 +33,7 @@ class DisplayPrefs extends ChangeNotifier {
 
   static const _kReduceMotion = 'settings.display.reduce_motion';
   static const _kSyncDiagnostics = 'settings.display.sync_diagnostics';
-  static const _kIdleMinutes = 'settings.display.idle_minutes';
+  static const _kArabic = 'settings.display.arabic';
   static const _kQuickRoutes = 'home.quick.routes';
   static const _kTheme = 'settings.display.theme';
 
@@ -39,18 +46,14 @@ class DisplayPrefs extends ChangeNotifier {
     '/my-card',
   ];
 
-  /// The desktop's own default before anyone chooses: five minutes, the rule
-  /// `IdleLock` has always carried.
-  static const defaultIdleMinutes = 5;
-
   final KeyValueStore _store;
 
   bool _loaded = false;
   bool _reduceMotion = false;
   bool _syncDiagnostics = false;
-  int? _idleMinutes;
   Set<String> _quickRoutes = {...defaultQuickRoutes};
   String _theme = 'dark';
+  bool _arabic = false;
 
   /// True once the store has been read (or has refused to answer). Until then
   /// the defaults above are what the app runs with.
@@ -62,10 +65,6 @@ class DisplayPrefs extends ChangeNotifier {
 
   /// Carry the queue count and the last sync time in the top bar's sync line.
   bool get syncDiagnostics => _syncDiagnostics;
-
-  /// Minutes of no activity before the PIN gate comes back. Null means nobody
-  /// has chosen here yet, and [defaultIdleMinutes] applies.
-  int? get idleMinutes => _idleMinutes;
 
   /// The theme the person chose on the settings page: `light`, `dark` or
   /// `midnight`, the web's own three. The choice is kept here even though this
@@ -79,8 +78,10 @@ class DisplayPrefs extends ChangeNotifier {
   /// the account, and this build has no write for that preference.
   Set<String> get quickRoutes => _quickRoutes;
 
-  /// The value to apply right now: the stored choice, or the default.
-  int get effectiveIdleMinutes => _idleMinutes ?? defaultIdleMinutes;
+  /// The workspace's language. False is English, and English is the desktop's
+  /// default: a fresh install, and a PC whose store will not answer, opens in
+  /// English. The choice is the person's from then on, kept on this PC.
+  bool get arabic => _arabic;
 
   /// Reads the store once. A store that throws (no plugin on this device, a
   /// locked keychain) leaves the defaults in place instead of taking the
@@ -91,9 +92,7 @@ class DisplayPrefs extends ChangeNotifier {
     try {
       _reduceMotion = await _store.read(_kReduceMotion) == '1';
       _syncDiagnostics = await _store.read(_kSyncDiagnostics) == '1';
-      final raw = await _store.read(_kIdleMinutes);
-      final minutes = raw == null ? null : int.tryParse(raw);
-      _idleMinutes = (minutes != null && minutes >= 0) ? minutes : null;
+      _arabic = await _store.read(_kArabic) == '1';
       final savedTheme = await _store.read(_kTheme);
       if (savedTheme != null && savedTheme.isNotEmpty) _theme = savedTheme;
       final savedRoutes = await _store.read(_kQuickRoutes);
@@ -152,15 +151,4 @@ class DisplayPrefs extends ChangeNotifier {
     }
   }
 
-  /// Applies and stores the idle choice. Zero means "only the moon button".
-  Future<bool> saveIdleMinutes(int minutes) async {
-    _idleMinutes = minutes;
-    notifyListeners();
-    try {
-      await _store.write(_kIdleMinutes, '$minutes');
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
 }

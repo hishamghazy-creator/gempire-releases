@@ -9,6 +9,8 @@ import 'package:gempire_desktop/src/board_mirror.dart';
 import 'package:gempire_desktop/src/page_api.dart';
 import 'package:gempire_desktop/src/screens/board.dart';
 import 'package:gempire_desktop/src/screens/board_data.dart';
+import 'package:gempire_desktop/src/secure_store.dart';
+import 'package:gempire_desktop/src/settings/display_prefs.dart';
 import 'package:gempire_desktop/src/shell/desktop_workspace.dart';
 import 'package:gempire_desktop/src/shell/nav_presentation.dart';
 import 'package:gempire_desktop/src/strings.dart';
@@ -112,7 +114,7 @@ void main() {
     return app;
   }
 
-  Future<void> showWorkspace(WidgetTester tester, AppState app) async {
+  Future<void> showWorkspace(WidgetTester tester, AppState app, {DisplayPrefs? prefs}) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -130,7 +132,7 @@ void main() {
         home: Scaffold(
           body: AnimatedBuilder(
             animation: app,
-            builder: (_, _) => DesktopWorkspace(app: app),
+            builder: (_, _) => DesktopWorkspace(app: app, prefs: prefs),
           ),
         ),
       ),
@@ -188,7 +190,13 @@ void main() {
       final app = await tester.runAsync(
         () => openMirror(response: const ApiResult.failed(403), seedPost: true),
       );
-      await showWorkspace(tester, app!);
+      // The sentence below is Arabic, so this workspace is asked to open in
+      // Arabic: the program's default is English now, and a test that checks an
+      // Arabic sentence has to say which language it is checking.
+      final prefs = DisplayPrefs(store: _MemStore());
+      await prefs.load();
+      await prefs.saveArabic(true);
+      await showWorkspace(tester, app!, prefs: prefs);
       final board = tester.widget<BoardScreen>(find.byType(BoardScreen)).data!;
       expect(board.viewState, BoardViewState.forbidden);
       expect(find.text('مش من صلاحياتك تعمل الإجراء ده.'), findsOneWidget);
@@ -220,4 +228,16 @@ void main() {
       expect(find.text('مش من صلاحياتك تعمل الإجراء ده.'), findsNothing);
     },
   );
+}
+
+/// An in-memory stand-in for the OS key store, so a test can state the
+/// language it is checking without touching the platform.
+class _MemStore implements KeyValueStore {
+  final Map<String, String> map = {};
+  @override
+  Future<String?> read(String key) async => map[key];
+  @override
+  Future<void> write(String key, String value) async => map[key] = value;
+  @override
+  Future<void> delete(String key) async => map.remove(key);
 }

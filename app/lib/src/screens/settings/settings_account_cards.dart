@@ -47,22 +47,22 @@ class SettingsProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SettingsCard(
-    eyebrow: ArSettings.profileEyebrow,
-    title: ArSettings.profileTitle,
-    tag: ArSettings.readOnly,
+    eyebrow: t(ArSettings.profileEyebrow, EnSettings.profileEyebrow),
+    title: t(ArSettings.profileTitle, EnSettings.profileTitle),
+    tag: t(ArSettings.readOnly, EnSettings.readOnly),
     children: [
-      SettingsFact(label: ArSettings.profileName, value: controller.userName),
-      SettingsFact(label: ArSettings.profileEmail, value: controller.userEmail),
-      const SettingsBody(ArSettings.profileManaged),
+      SettingsFact(label: t(ArSettings.profileName, EnSettings.profileName), value: controller.userName),
+      SettingsFact(label: t(ArSettings.profileEmail, EnSettings.profileEmail), value: controller.userEmail),
+      SettingsBody(t(ArSettings.profileManaged, EnSettings.profileManaged)),
       Wrap(
         spacing: 10,
         runSpacing: 10,
         children: [
           SettingsButton(
-            ArSettings.profileOpen,
+            t(ArSettings.profileOpen, EnSettings.profileOpen),
             onPressed: () => ShellNavigator.maybeOf(context)?.open('/my-card'),
           ),
-          SettingsButton(ArSettings.signOut, onPressed: () => _signOut(context)),
+          SettingsButton(t(ArSettings.signOut, EnSettings.signOut), onPressed: () => _signOut(context)),
         ],
       ),
     ],
@@ -95,7 +95,7 @@ class _SettingsPasswordCardState extends State<SettingsPasswordCard> {
     final current = _current.text;
     final next = _next.text;
     if (current.isEmpty || next.isEmpty) {
-      widget.controller.passwordNote = ArSettings.invalid;
+      widget.controller.passwordNote = t(ArSettings.invalid, EnSettings.invalid);
       setState(() {});
       return;
     }
@@ -112,20 +112,20 @@ class _SettingsPasswordCardState extends State<SettingsPasswordCard> {
   Widget build(BuildContext context) {
     final controller = widget.controller;
     return SettingsCard(
-      eyebrow: ArSettings.passwordEyebrow,
-      title: ArSettings.passwordTitle,
+      eyebrow: t(ArSettings.passwordEyebrow, EnSettings.passwordEyebrow),
+      title: t(ArSettings.passwordTitle, EnSettings.passwordTitle),
       children: [
-        SettingsField(label: ArSettings.currentPassword, controller: _current, obscure: true),
-        SettingsField(label: ArSettings.newPassword, controller: _next, obscure: true),
+        SettingsField(label: t(ArSettings.currentPassword, EnSettings.currentPassword), controller: _current, obscure: true),
+        SettingsField(label: t(ArSettings.newPassword, EnSettings.newPassword), controller: _next, obscure: true),
         if (controller.passwordNote != null)
-          _Note(controller.passwordNote!, ok: controller.passwordNote == ArSettings.passwordChanged),
+          _Note(controller.passwordNote!, ok: controller.passwordNote == t(ArSettings.passwordChanged, EnSettings.passwordChanged)),
         SettingsButton(
-          ArSettings.changePassword,
+          t(ArSettings.changePassword, EnSettings.changePassword),
           primary: true,
           expand: true,
           onPressed: controller.passwordBusy ? null : _submit,
         ),
-        const SettingsBody(ArSettings.passwordBody),
+        SettingsBody(t(ArSettings.passwordBody, EnSettings.passwordBody)),
       ],
     );
   }
@@ -157,7 +157,7 @@ class _SettingsUsernameCardState extends State<SettingsUsernameCard> {
     final current = _current.text;
     final next = _next.text.trim();
     if (current.isEmpty || next.isEmpty) {
-      widget.controller.usernameNote = ArSettings.invalid;
+      widget.controller.usernameNote = t(ArSettings.invalid, EnSettings.invalid);
       setState(() {});
       return;
     }
@@ -174,21 +174,21 @@ class _SettingsUsernameCardState extends State<SettingsUsernameCard> {
   Widget build(BuildContext context) {
     final controller = widget.controller;
     return SettingsCard(
-      eyebrow: ArSettings.usernameEyebrow,
-      title: ArSettings.usernameTitle,
+      eyebrow: t(ArSettings.usernameEyebrow, EnSettings.usernameEyebrow),
+      title: t(ArSettings.usernameTitle, EnSettings.usernameTitle),
       children: [
-        SettingsField(label: ArSettings.currentPassword, controller: _current, obscure: true),
-        SettingsField(label: ArSettings.newUsername, controller: _next),
+        SettingsField(label: t(ArSettings.currentPassword, EnSettings.currentPassword), controller: _current, obscure: true),
+        SettingsField(label: t(ArSettings.newUsername, EnSettings.newUsername), controller: _next),
         if (controller.usernameNote != null)
-          _Note(controller.usernameNote!, ok: controller.usernameNote == ArSettings.usernameChanged),
+          _Note(controller.usernameNote!, ok: controller.usernameNote == t(ArSettings.usernameChanged, EnSettings.usernameChanged)),
         SettingsButton(
-          ArSettings.changeUsername,
+          t(ArSettings.changeUsername, EnSettings.changeUsername),
           primary: true,
           expand: true,
           onPressed: controller.usernameBusy ? null : _submit,
         ),
-        const SettingsBody(ArSettings.usernameRule),
-        const SettingsBody(ArSettings.usernameBody),
+        SettingsBody(t(ArSettings.usernameRule, EnSettings.usernameRule)),
+        SettingsBody(t(ArSettings.usernameBody, EnSettings.usernameBody)),
       ],
     );
   }
@@ -226,12 +226,12 @@ class _SettingsSessionsCardState extends State<SettingsSessionsCard> {
     final controller = widget.controller;
     final sessions = controller.sessions;
     return SettingsCard(
-      eyebrow: ArSettings.sessionsEyebrow,
-      title: ArSettings.sessionsTitle,
+      eyebrow: t(ArSettings.sessionsEyebrow, EnSettings.sessionsEyebrow),
+      title: t(ArSettings.sessionsTitle, EnSettings.sessionsTitle),
       action: SizedBox(
         height: 30,
         child: IconButton(
-          tooltip: Ar.refresh,
+          tooltip: En.tr(Ar.refresh, En.refresh),
           onPressed: controller.sessionsLoading ? null : controller.loadSessions,
           icon: const Icon(Icons.refresh, size: 17, color: DesktopTokens.secondary),
           padding: EdgeInsets.zero,
@@ -242,7 +242,7 @@ class _SettingsSessionsCardState extends State<SettingsSessionsCard> {
         if (controller.sessionsNote != null) _Note(controller.sessionsNote!),
         if (sessions.isEmpty)
           SettingsBody(
-            controller.sessionsLoading ? '…' : ArSettings.nothingToRead,
+            controller.sessionsLoading ? '…' : t(ArSettings.nothingToRead, EnSettings.nothingToRead),
             tone: DesktopTokens.meta,
           )
         else ...[
@@ -267,7 +267,7 @@ class _SettingsSessionsCardState extends State<SettingsSessionsCard> {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: SettingsButton(
-              ArSettings.sessionEndOthers,
+              t(ArSettings.sessionEndOthers, EnSettings.sessionEndOthers),
               onPressed: controller.sessionsLoading ? null : controller.endOtherSessions,
             ),
           ),
@@ -281,13 +281,13 @@ class _SessionsHeader extends StatelessWidget {
   const _SessionsHeader();
 
   @override
-  Widget build(BuildContext context) => const Padding(
+  Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(bottom: 6),
     child: Row(
       children: [
-        Expanded(flex: 3, child: _Cell(ArSettings.sessionStarted, meta: true)),
-        Expanded(flex: 3, child: _Cell(ArSettings.sessionExpires, meta: true)),
-        Expanded(flex: 2, child: _Cell(ArSettings.sessionStatus, meta: true)),
+        Expanded(flex: 3, child: _Cell(t(ArSettings.sessionStarted, EnSettings.sessionStarted), meta: true)),
+        Expanded(flex: 3, child: _Cell(t(ArSettings.sessionExpires, EnSettings.sessionExpires), meta: true)),
+        Expanded(flex: 2, child: _Cell(t(ArSettings.sessionStatus, EnSettings.sessionStatus), meta: true)),
         SizedBox(width: 108),
       ],
     ),
@@ -327,10 +327,10 @@ class _SessionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (status, tone) = session.revoked
-        ? (ArSettings.sessionRevoked, DesktopTokens.meta)
+        ? (t(ArSettings.sessionRevoked, EnSettings.sessionRevoked), DesktopTokens.meta)
         : session.current
-        ? (ArSettings.sessionThisDevice, DesktopTokens.accent)
-        : (ArSettings.sessionActive, DesktopTokens.secondary);
+        ? (t(ArSettings.sessionThisDevice, EnSettings.sessionThisDevice), DesktopTokens.accent)
+        : (t(ArSettings.sessionActive, EnSettings.sessionActive), DesktopTokens.secondary);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -344,7 +344,7 @@ class _SessionRow extends StatelessWidget {
                 ? const SizedBox.shrink()
                 : Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: SettingsButton(ArSettings.sessionEnd, onPressed: onEnd),
+                    child: SettingsButton(t(ArSettings.sessionEnd, EnSettings.sessionEnd), onPressed: onEnd),
                   ),
           ),
         ],

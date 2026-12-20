@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/src/app_state.dart';
 import 'package:gempire_desktop/src/screens/task_card.dart';
+import 'package:gempire_desktop/src/settings/display_prefs.dart';
 import 'package:gempire_desktop/src/theme.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 import 'package:sqlite3/open.dart';
@@ -134,6 +135,13 @@ Future<void> _settle(WidgetTester tester, AppState app) async {
 }
 
 void main() {
+  setUp(() {
+    // These frames were cut in Arabic; the program's default is English now, so
+    // a golden test states the language it draws.
+    uiLanguage = () => true;
+  });
+  tearDown(() => uiLanguage = () => DisplayPrefs.instance.arabic);
+
   setUpAll(() {
     open.overrideFor(OperatingSystem.linux,
         () => DynamicLibrary.open(Platform.environment['GEMPIRE_SQLITE'] ?? 'libsqlite3.so.0'));

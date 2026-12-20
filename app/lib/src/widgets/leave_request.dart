@@ -9,10 +9,10 @@ import '../theme.dart';
 /// like a comment: saved here, sent when the line is back, and the person's
 /// own words stay visible if the server refuses it.
 class LeaveRequestPanel extends StatefulWidget {
-  const LeaveRequestPanel({
+  LeaveRequestPanel({
     super.key,
     required this.app,
-    this.submitLabel = Ar.send,
+    this.submitLabel,
     this.showRequests = true,
   });
   final AppState app;
@@ -21,7 +21,10 @@ class LeaveRequestPanel extends StatefulWidget {
   /// the dialog's button is إرسال, the page's is his ابعت الطلب. The label is
   /// passed in rather than read from a global so neither surface can change the
   /// other's word by accident.
-  final String submitLabel;
+  /// The button's word. Null means this build's own word for it, in the
+  /// language the app is drawing - a default cannot be computed in a const
+  /// constructor.
+  final String? submitLabel;
 
   /// The page puts the person's requests under its own heading, with an empty
   /// state; the dialog draws them right under the form. One row rendering, two
@@ -51,7 +54,7 @@ class _LeaveRequestPanelState extends State<LeaveRequestPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(Ar.requestLeaveTitle, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
+        Text(En.tr(Ar.requestLeaveTitle, En.requestLeaveTitle), style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
         const SizedBox(height: 8),
         // A wrap, not a fixed row: the panel is opened in a 720-wide dialog,
         // and the fields have to fall onto a second line instead of running
@@ -61,13 +64,13 @@ class _LeaveRequestPanelState extends State<LeaveRequestPanel> {
           runSpacing: 10,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            SizedBox(width: 185, child: TextField(controller: _start, decoration: const InputDecoration(labelText: Ar.from))),
-            SizedBox(width: 185, child: TextField(controller: _end, decoration: const InputDecoration(labelText: Ar.to))),
+            SizedBox(width: 185, child: TextField(controller: _start, decoration: InputDecoration(labelText: En.tr(Ar.from, En.from)))),
+            SizedBox(width: 185, child: TextField(controller: _end, decoration: InputDecoration(labelText: En.tr(Ar.to, En.to)))),
             SizedBox(
               width: 340,
               child: TextField(
                 controller: _reason,
-                decoration: const InputDecoration(labelText: Ar.reason, hintText: Ar.reasonHint),
+                decoration: InputDecoration(labelText: En.tr(Ar.reason, En.reason), hintText: En.tr(Ar.reasonHint, En.reasonHint)),
               ),
             ),
             ElevatedButton(
@@ -80,7 +83,7 @@ class _LeaveRequestPanelState extends State<LeaveRequestPanel> {
                 _end.clear();
                 _reason.clear();
               },
-              child: Text(widget.submitLabel),
+              child: Text(widget.submitLabel ?? En.tr(Ar.send, En.send)),
             ),
           ],
         ),
@@ -103,8 +106,8 @@ class LeaveRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final body = (op.payload['body'] as Map?)?.cast<String, dynamic>() ?? const {};
-    final span = '${Ar.spanFrom} ${arDate(body['start_date'] as String?)} '
-        '${Ar.spanTo} ${arDate(body['end_date'] as String?)}';
+    final span = '${En.tr(Ar.spanFrom, En.spanFrom)} ${arDate(body['start_date'] as String?)} '
+        '${En.tr(Ar.spanTo, En.spanTo)} ${arDate(body['end_date'] as String?)}';
     final reason = (body['reason'] as String?) ?? '';
     final label = switch (op.state) {
       'applied' || 'duplicate' => Ar.sent,
@@ -170,7 +173,7 @@ class ServerLeaveRow extends StatelessWidget {
       child: Row(
         children: [
           Text(
-            '${Ar.spanFrom} ${arDate(row['start_date'] as String?)} ${Ar.spanTo} ${arDate(row['end_date'] as String?)}',
+            '${En.tr(Ar.spanFrom, En.spanFrom)} ${arDate(row['start_date'] as String?)} ${En.tr(Ar.spanTo, En.spanTo)} ${arDate(row['end_date'] as String?)}',
             style: const TextStyle(fontSize: 13),
           ),
           const SizedBox(width: 10),

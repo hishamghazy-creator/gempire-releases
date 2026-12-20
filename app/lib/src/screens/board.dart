@@ -412,20 +412,20 @@ class _BoardScreenState extends State<BoardScreen> {
                   ),
                   const SizedBox(width: 14),
                   _Pill(
-                    text: app.online ? Ar.online : Ar.offline,
+                    text: app.online ? (ar ? Ar.online : 'Online') : (ar ? Ar.offline : 'Offline'),
                     color: app.online ? ErpTheme.green : ErpTheme.red,
                   ),
                   const SizedBox(width: 8),
                   if (app.queued > 0)
                     _Pill(
-                      text: '${app.queued} ${Ar.queued}',
+                      text: '${app.queued} ${ar ? Ar.queued : 'waiting to sync'}',
                       color: ErpTheme.amber,
                     ),
                 ],
               ),
               actions: [
                 IconButton(
-                  tooltip: Ar.requestLeave,
+                  tooltip: ar ? Ar.requestLeave : 'Leave',
                   onPressed: () => showDialog<void>(
                     context: context,
                     builder: (_) => Dialog(
@@ -442,12 +442,12 @@ class _BoardScreenState extends State<BoardScreen> {
                   icon: const Icon(Icons.event_busy_outlined, size: 19),
                 ),
                 IconButton(
-                  tooltip: Ar.listView,
+                  tooltip: ar ? Ar.listView : 'List view',
                   onPressed: () => app.showList(),
                   icon: const Icon(Icons.view_list_outlined, size: 19),
                 ),
                 IconButton(
-                  tooltip: Ar.syncNow,
+                  tooltip: ar ? Ar.syncNow : 'Sync now',
                   onPressed: app.busy ? null : () => app.syncNow(),
                   icon: app.busy
                       ? const SizedBox(
@@ -473,8 +473,8 @@ class _BoardScreenState extends State<BoardScreen> {
                   onSelected: (value) {
                     if (value == 'signout') app.signOut();
                   },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'signout', child: Text(Ar.signOut)),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'signout', child: Text(ar ? Ar.signOut : 'Sign out')),
                   ],
                 ),
               ],

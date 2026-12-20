@@ -15,6 +15,7 @@ import 'package:gempire_desktop/src/screens/leave_page.dart';
 import 'package:gempire_desktop/src/strings.dart';
 import 'package:gempire_desktop/src/theme.dart';
 import 'package:gempire_sync/gempire_sync.dart';
+import 'package:gempire_desktop/src/settings/display_prefs.dart';
 
 /// Answers per path, because this page makes two reads and they carry different
 /// facts. A single canned answer would let the earned-days read pass by
@@ -80,6 +81,9 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 void main() {
+  setUp(() => uiLanguage = () => true);
+  tearDown(() => uiLanguage = () => DisplayPrefs.instance.arabic);
+
   setUpAll(() async {
     await _loadFont('Roboto', '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf');
     await _loadFont('NotoKufiArabic', '/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf');

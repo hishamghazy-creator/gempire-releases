@@ -25,11 +25,11 @@ class SettingsStagesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SettingsCard(
-    eyebrow: ArSettings.stagesEyebrow,
-    title: ArSettings.stagesTitle,
-    action: SettingsButton(ArSettings.stagesOpen, onPressed: onOpen),
-    trailingBody: const SettingsBody(ArSettings.stagesBody),
-    children: const [SettingsBody(ArSettings.stagesNotHere, tone: DesktopTokens.meta)],
+    eyebrow: t(ArSettings.stagesEyebrow, EnSettings.stagesEyebrow),
+    title: t(ArSettings.stagesTitle, EnSettings.stagesTitle),
+    action: SettingsButton(t(ArSettings.stagesOpen, EnSettings.stagesOpen)),
+    trailingBody: SettingsBody(t(ArSettings.stagesBody, EnSettings.stagesBody)),
+    children: [SettingsBody(t(ArSettings.stagesNotHere, EnSettings.stagesNotHere), tone: DesktopTokens.meta)],
   );
 }
 
@@ -47,14 +47,14 @@ class SettingsThemeCard extends StatelessWidget {
     builder: (context, _) {
       final chosen = DisplayPrefs.instance.themeChoice;
       return SettingsCard(
-        eyebrow: ArSettings.themeEyebrow,
-        title: ArSettings.themeTitle,
-        trailingBody: const SettingsBody(ArSettings.themeBody),
+        eyebrow: t(ArSettings.themeEyebrow, EnSettings.themeEyebrow),
+        title: t(ArSettings.themeTitle, EnSettings.themeTitle),
+        trailingBody: SettingsBody(t(ArSettings.themeBody, EnSettings.themeBody)),
         children: [
           Row(
             children: [
               _Swatch(
-                label: ArSettings.themeLight,
+                label: t(ArSettings.themeLight, EnSettings.themeLight),
                 fill: const Color(0xFFF6F5F2),
                 head: const Color(0xFFE4E1DA),
                 line: const Color(0xFF8A8A8A),
@@ -64,7 +64,7 @@ class SettingsThemeCard extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               _Swatch(
-                label: ArSettings.themeDark,
+                label: t(ArSettings.themeDark, EnSettings.themeDark),
                 fill: const Color(0xFF14141A),
                 head: const Color(0xFF23232C),
                 line: const Color(0xFFC9A961),
@@ -74,7 +74,7 @@ class SettingsThemeCard extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               _Swatch(
-                label: ArSettings.themeMidnight,
+                label: t(ArSettings.themeMidnight, EnSettings.themeMidnight),
                 fill: const Color(0xFF08080D),
                 head: const Color(0xFF15151F),
                 line: const Color(0xFF6F7FD8),
@@ -84,7 +84,7 @@ class SettingsThemeCard extends StatelessWidget {
               ),
             ],
           ),
-          const SettingsBody(ArSettings.themeNotHere, tone: DesktopTokens.meta),
+          SettingsBody(t(ArSettings.themeNotHere, EnSettings.themeNotHere), tone: DesktopTokens.meta),
         ],
       );
     },
@@ -173,109 +173,39 @@ class _Swatch extends StatelessWidget {
   }
 }
 
-/// شاشة السكون. سكون الآن and the idle timer are wired to `AppState.lockNow`
-/// and `IdleLock`; the password-on-wake line is the PIN, which cannot be turned
+/// شاشة السكون. سكون الآن is `AppState.lockNow`, the one lock the person asks
+/// for himself; the password-on-wake line is the PIN, which cannot be turned
 /// off; the company's screen style is drawn from the server's own choice.
+///
+/// There is no "lock after N minutes" choice any more, and no dropdown for one.
+/// The program asks for the PIN once when it starts and does not put itself
+/// back behind the gate afterwards, so a setting that promised otherwise would
+/// be a control that does nothing - worse than no control at all.
 class SettingsSleepCard extends StatelessWidget {
   const SettingsSleepCard({
     super.key,
     required this.controller,
-    this.onOpen,
   });
 
   final SettingsController controller;
 
-  /// Opens the control panel, which is where the web changes the company's
-  /// sleep-screen style. The five tiles below go there: the choice is the
-  /// company's, not this PC's.
-  final VoidCallback? onOpen;
-
-  static const _options = <int, String>{
-    0: ArSettings.sleepOff,
-    1: ArSettings.sleepMinutes1,
-    2: ArSettings.sleepMinutes2,
-    5: ArSettings.sleepMinutes5,
-    10: ArSettings.sleepMinutes10,
-    15: ArSettings.sleepMinutes15,
-    30: ArSettings.sleepMinutes30,
-    60: ArSettings.sleepHour,
-  };
-
   @override
   Widget build(BuildContext context) {
-    final current = _options.containsKey(controller.idleMinutes)
-        ? controller.idleMinutes
-        : DisplayPrefs.defaultIdleMinutes;
     return SettingsCard(
-      eyebrow: ArSettings.sleepEyebrow,
-      title: ArSettings.sleepTitle,
-      action: SettingsButton(ArSettings.sleepNow, onPressed: controller.app.lockNow),
-      trailingBody: const SettingsBody(ArSettings.sleepBody),
+      eyebrow: t(ArSettings.sleepEyebrow, EnSettings.sleepEyebrow),
+      title: t(ArSettings.sleepTitle, EnSettings.sleepTitle),
+      action: SettingsButton(t(ArSettings.sleepNow, EnSettings.sleepNow), onPressed: controller.app.lockNow),
+      trailingBody: SettingsBody(t(ArSettings.sleepBody, EnSettings.sleepBody)),
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: 3,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    ArSettings.sleepAfterLabel,
-                    style: TextStyle(color: DesktopTokens.meta, fontSize: 12, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    height: 40,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: DesktopTokens.sunken,
-                      border: Border.all(color: DesktopTokens.hairline),
-                      borderRadius: BorderRadius.circular(DesktopTokens.radiusSmall),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<int>(
-                        key: const ValueKey('settings-idle-minutes'),
-                        value: current,
-                        isExpanded: true,
-                        dropdownColor: DesktopTokens.overlay,
-                        icon: const Icon(Icons.expand_more, size: 18, color: DesktopTokens.meta),
-                        // Built from the theme's own body style: a bare
-                        // TextStyle here replaces the family, and an Arabic
-                        // item then draws as empty boxes on Windows.
-                        style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
-                            .copyWith(color: DesktopTokens.ink, fontSize: 13),
-                        items: [
-                          for (final entry in _options.entries)
-                            DropdownMenuItem(value: entry.key, child: Text(entry.value)),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) controller.setIdleMinutes(value);
-                        },
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 16),
-            const Expanded(
-              flex: 2,
-              child: Padding(
-                padding: EdgeInsets.only(top: 24),
-                child: SettingsCheck(
-                  label: ArSettings.sleepAskPassword,
-                  value: true,
-                  onChanged: null,
-                ),
-              ),
-            ),
-          ],
+        SettingsCheck(
+          label: t(ArSettings.sleepAskPassword, EnSettings.sleepAskPassword),
+          value: true,
+          onChanged: null,
         ),
-        const SettingsBody(ArSettings.sleepSavedHere, tone: DesktopTokens.meta),
+        SettingsBody(t(ArSettings.sleepSavedHere, EnSettings.sleepSavedHere), tone: DesktopTokens.meta),
         const Divider(height: 22, color: DesktopTokens.hairline),
-        const Text(
-          ArSettings.sleepStyleTitle,
+        Text(
+          t(ArSettings.sleepStyleTitle, EnSettings.sleepStyleTitle),
           style: TextStyle(
             color: DesktopTokens.ink,
             fontSize: 14,
@@ -287,15 +217,15 @@ class SettingsSleepCard extends StatelessWidget {
           spacing: 10,
           runSpacing: 10,
           children: [
-            _StyleTile(label: ArSettings.sleepStyleAurora, code: 'aurora', selected: controller.sleepStyle == 'aurora', onPressed: onOpen),
-            _StyleTile(label: ArSettings.sleepStyleOrbit, code: 'orbit', selected: controller.sleepStyle == 'orbit', onPressed: onOpen),
-            _StyleTile(label: ArSettings.sleepStyleStars, code: 'stars', selected: controller.sleepStyle == 'stars', onPressed: onOpen),
-            _StyleTile(label: ArSettings.sleepStyleClock, code: 'clock', selected: controller.sleepStyle == 'clock', onPressed: onOpen),
-            _StyleTile(label: ArSettings.sleepStyleImage, code: 'image', selected: controller.sleepStyle == 'image', icon: Icons.image_outlined, onPressed: onOpen),
+            _StyleTile(label: t(ArSettings.sleepStyleAurora, EnSettings.sleepStyleAurora), code: 'aurora', selected: controller.sleepStyle == 'aurora'),
+            _StyleTile(label: t(ArSettings.sleepStyleOrbit, EnSettings.sleepStyleOrbit), code: 'orbit', selected: controller.sleepStyle == 'orbit'),
+            _StyleTile(label: t(ArSettings.sleepStyleStars, EnSettings.sleepStyleStars), code: 'stars', selected: controller.sleepStyle == 'stars'),
+            _StyleTile(label: t(ArSettings.sleepStyleClock, EnSettings.sleepStyleClock), code: 'clock', selected: controller.sleepStyle == 'clock'),
+            _StyleTile(label: t(ArSettings.sleepStyleImage, EnSettings.sleepStyleImage), code: 'image', selected: controller.sleepStyle == 'image', icon: Icons.image_outlined),
           ],
         ),
-        const SettingsBody(ArSettings.sleepStyleImageBody, tone: DesktopTokens.meta),
-        const SettingsBody(ArSettings.sleepStyleNotHere, tone: DesktopTokens.meta),
+        SettingsBody(t(ArSettings.sleepStyleImageBody, EnSettings.sleepStyleImageBody), tone: DesktopTokens.meta),
+        SettingsBody(t(ArSettings.sleepStyleNotHere, EnSettings.sleepStyleNotHere), tone: DesktopTokens.meta),
       ],
     );
   }

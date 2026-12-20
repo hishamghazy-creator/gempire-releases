@@ -13,6 +13,7 @@ import 'src/data_location.dart';
 import 'src/screens/pin_gate.dart';
 import 'src/screens/sign_in.dart';
 import 'src/screens/update_screen.dart';
+import 'src/settings/display_prefs.dart';
 import 'src/shell/desktop_workspace.dart';
 import 'src/strings.dart';
 import 'src/startup_diagnostics.dart';
@@ -98,9 +99,6 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // A key press counts as the person still being there. Returning false
-    // leaves every shortcut and text field working normally.
-    HardwareKeyboard.instance.addHandler(_onKey);
     // The updater reads the channel; nothing happens without a press on the
     // strip it produces. Windows only, and it never blocks the first screen.
     _app.updater = Updater(
@@ -112,6 +110,18 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
   Future<void> _load() async {
     try {
       await _app.load();
+      // The display choices this PC keeps are read here, before the workspace
+      // is built: the language it opens in and the motion it draws with come
+      // from them, and a language read after the first frame would mean the
+      // program opened in one language and switched to another in front of him.
+      //
+      // Bounded on purpose. This is a display preference, and the startup
+      // screen must not wait on it: a key store that never answers would leave
+      // the window spinning on a spinner forever. After the bound the defaults
+      // stand - English, no reduced motion - and the program opens.
+      await DisplayPrefs.instance
+          .load()
+          .timeout(const Duration(seconds: 2), onTimeout: () {});
     } catch (_) {
       // No exception details: secure-storage failures can contain private data.
       unawaited(_startupDiagnostics.record(StartupIssue.storageReadFailed));
@@ -135,24 +145,19 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
     unawaited(_load());
   }
 
-  bool _onKey(KeyEvent event) {
-    _app.noteActivity();
-    return false;
-  }
-
-  /// The window going away is the moment a shared PC is left unattended, and
-  /// the last chance to send what is queued. `inactive` alone (another window
-  /// taking focus) is not a lock: that would lock the screen every time the
-  /// person clicked another program.
+  /// The window going away is the last chance to send what is queued. It is not
+  /// a lock any more: the program used to close the database and put the PIN
+  /// gate back here, which is what made it ask again every time he switched to
+  /// another program. One sign-in per run is the rule now, and the moon button
+  /// is the lock.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
-        unawaited(_app.pushThenLock());
+        unawaited(_app.pushQueued());
       case AppLifecycleState.resumed:
-        _app.noteActivity();
         unawaited(_app.checkForUpdates());
       case AppLifecycleState.inactive:
         break;
@@ -163,7 +168,6 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
   void dispose() {
     _updateTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
-    HardwareKeyboard.instance.removeHandler(_onKey);
     super.dispose();
   }
 
@@ -194,13 +198,27 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
 
   @override
   Widget build(BuildContext context) {
-    // Any pointer press restarts the idle clock. It wraps the whole app, so a
-    // new screen cannot forget to report that the person is still there.
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) => _app.noteActivity(),
-      onPointerSignal: (_) => _app.noteActivity(),
-      child: MaterialApp(
+    // No pointer or key listener wraps the app any more: they existed to restart
+    // the idle clock, and there is no idle clock to restart.
+    //
+    // The language choice drives the whole app, not only the workspace: Flutter
+    // supplies its own words too (a date picker's months, the text selection
+    // menu, a tooltip's "Show menu"), and an English screen with an Arabic
+    // picker in it is the same complaint in a smaller place. The AnimatedBuilder
+    // is what keeps that live: the Appearance menu's toggle notifies
+    // DisplayPrefs, this rebuilds, and Material's own strings change with the
+    // workspace's instead of waiting for a restart.
+    return AnimatedBuilder(
+      animation: DisplayPrefs.instance,
+      builder: (context, _) {
+        final arabic = DisplayPrefs.instance.arabic;
+        return _appShell(context, arabic ? const Locale('ar') : const Locale('en'));
+      },
+    );
+  }
+
+  Widget _appShell(BuildContext context, Locale locale) {
+    return MaterialApp(
       title: 'G-EMPIRE ERP',
       debugShowCheckedModeBanner: false,
       // One type system with the web and the phone: Proxima Nova for Latin,
@@ -211,8 +229,8 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
         fontFamily: 'Proxima Nova',
         fontFamilyFallback: const ['Cairo'],
       ),
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar')],
+      locale: locale,
+      supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
@@ -221,13 +239,13 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
       home: !_loaded
           ? _startupStorageFailed
               ? FileBlockedFrame(
-                  title: Ar.fileBlockedTitle,
+                  title: En.tr(Ar.fileBlockedTitle, En.fileBlockedTitle),
                   children: [
                     const SizedBox(height: 14),
-                    const Text(Ar.startupStorageBody,
+                    Text(En.tr(Ar.startupStorageBody, En.startupStorageBody),
                         style: TextStyle(color: ErpTheme.text, fontSize: 13.5, height: 1.6)),
                     const SizedBox(height: 16),
-                    const Text(Ar.startupStorageAdvice,
+                    Text(En.tr(Ar.startupStorageAdvice, En.startupStorageAdvice),
                         style: TextStyle(color: ErpTheme.dim, fontSize: 12.5, height: 1.6)),
                     const SizedBox(height: 18),
                     Align(
@@ -235,7 +253,7 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
                       child: ElevatedButton(
                         key: const ValueKey('startup-storage-retry'),
                         onPressed: _retryStartup,
-                        child: const Text(Ar.startupStorageRetry),
+                        child: Text(En.tr(Ar.startupStorageRetry, En.startupStorageRetry)),
                       ),
                     ),
                   ],
@@ -247,6 +265,11 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
                 final Widget screen;
                 if (!_app.signedIn) {
                   screen = SignInScreen(app: _app);
+                } else if (_app.signingIn) {
+                  // The session expired under a file that is still open. The
+                  // sign-in screen sits over it, and "back" returns to the page
+                  // he was on: the file, and the queue in it, never closed.
+                  screen = SignInScreen(app: _app, onBack: _app.cancelSignIn);
                 } else if (_app.locked) {
                   // "Update the program" on a file this build cannot open is a
                   // real action now: it asks the channel, and the strip above
@@ -277,7 +300,6 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
                 );
               },
             ),
-      ),
     );
   }
 }

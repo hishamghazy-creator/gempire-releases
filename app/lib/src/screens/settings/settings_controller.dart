@@ -94,8 +94,6 @@ class SettingsController extends ChangeNotifier {
   /// True when the last local save reached the device's key-value store.
   bool prefsKept = true;
 
-  int get idleMinutes => app.idleLock.timeout.inMinutes;
-  bool get idleEnabled => app.idleLock.timeout > Duration.zero;
 
   Future<void> loadAll() async {
     await Future.wait([loadSessions(), loadPolicy(), loadSleepStyle()]);
@@ -165,7 +163,7 @@ class SettingsController extends ChangeNotifier {
     // Reload first, then say what happened: the reload clears the note, and a
     // sentence that vanishes the moment the table refreshes is not an answer.
     if (result.kind == ApiResultKind.ok) await loadSessions();
-    sessionsNote = result.kind == ApiResultKind.ok ? ArSettings.sessionEnded : failureText(result);
+    sessionsNote = result.kind == ApiResultKind.ok ? t(ArSettings.sessionEnded, EnSettings.sessionEnded) : failureText(result);
     notifyListeners();
   }
 
@@ -176,7 +174,7 @@ class SettingsController extends ChangeNotifier {
     if (api == null) return;
     final others = sessions.where((s) => !s.current && !s.revoked).toList();
     if (others.isEmpty) {
-      sessionsNote = ArSettings.sessionsNone;
+      sessionsNote = t(ArSettings.sessionsNone, EnSettings.sessionsNone);
       notifyListeners();
       return;
     }
@@ -191,7 +189,7 @@ class SettingsController extends ChangeNotifier {
       }
     }
     await loadSessions();
-    sessionsNote = refused ? failure : ArSettings.sessionsEnded;
+    sessionsNote = refused ? failure : t(ArSettings.sessionsEnded, EnSettings.sessionsEnded);
     notifyListeners();
   }
 
@@ -212,8 +210,8 @@ class SettingsController extends ChangeNotifier {
     passwordBusy = false;
     final ok = result.kind == ApiResultKind.ok;
     passwordNote = ok
-        ? ArSettings.passwordChanged
-        : (result.status == 400 ? ArSettings.passwordWrong : failureText(result));
+        ? t(ArSettings.passwordChanged, EnSettings.passwordChanged)
+        : (result.status == 400 ? t(ArSettings.passwordWrong, EnSettings.passwordWrong) : failureText(result));
     notifyListeners();
     // The server ends every other session on a password change, so the table
     // is stale the moment this lands.
@@ -238,8 +236,8 @@ class SettingsController extends ChangeNotifier {
     usernameBusy = false;
     final ok = result.kind == ApiResultKind.ok;
     usernameNote = ok
-        ? ArSettings.usernameChanged
-        : (result.status == 400 ? ArSettings.passwordWrong : failureText(result));
+        ? t(ArSettings.usernameChanged, EnSettings.usernameChanged)
+        : (result.status == 400 ? t(ArSettings.passwordWrong, EnSettings.passwordWrong) : failureText(result));
     notifyListeners();
     if (ok) await loadSessions();
     return ok;
@@ -248,33 +246,24 @@ class SettingsController extends ChangeNotifier {
   /// حفظ التفضيلات المحلية. Applied at once, stored if the device allows it.
   Future<void> saveDisplay({required bool reduceMotion, required bool syncDiagnostics}) async {
     prefsKept = await prefs.saveDisplay(reduceMotion: reduceMotion, syncDiagnostics: syncDiagnostics);
-    prefsNote = prefsKept ? ArSettings.prefsSaved : ArSettings.prefsNotKept;
+    prefsNote = prefsKept ? t(ArSettings.prefsSaved, EnSettings.prefsSaved) : t(ArSettings.prefsNotKept, EnSettings.prefsNotKept);
     notifyListeners();
   }
 
-  /// The idle choice, applied to the lock the app already runs and stored for
-  /// the next start. Zero means the moon button only.
-  Future<void> setIdleMinutes(int minutes) async {
-    app.idleLock.timeout = Duration(minutes: minutes);
-    final kept = await prefs.saveIdleMinutes(minutes);
-    prefsNote = kept ? ArSettings.idleSaved : ArSettings.idleNotKept;
-    notifyListeners();
-  }
-
-  String _noSession() => app.locked ? ArSettings.appLocked : ArSettings.noConnection;
+  String _noSession() => app.locked ? t(ArSettings.appLocked, EnSettings.appLocked) : t(ArSettings.noConnection, EnSettings.noConnection);
 
   /// One sentence for anything the server said no to, in the words the rest of
   /// the desktop uses. A code this build has never seen still names its status
   /// instead of showing an English sentence to an Arabic screen.
   String failureText(ApiResult result) => switch (result.kind) {
-    ApiResultKind.locked => ArSettings.appLocked,
-    ApiResultKind.offline => ArSettings.noConnection,
-    ApiResultKind.unauthorized => ArSettings.sessionExpired,
-    ApiResultKind.notFound => ArSettings.nothingToRead,
+    ApiResultKind.locked => t(ArSettings.appLocked, EnSettings.appLocked),
+    ApiResultKind.offline => t(ArSettings.noConnection, EnSettings.noConnection),
+    ApiResultKind.unauthorized => t(ArSettings.sessionExpired, EnSettings.sessionExpired),
+    ApiResultKind.notFound => t(ArSettings.nothingToRead, EnSettings.nothingToRead),
     ApiResultKind.failed => switch (result.status) {
-      403 => ArSettings.forbidden,
-      422 => ArSettings.invalid,
-      _ => ArSettings.refused(result.status),
+      403 => t(ArSettings.forbidden, EnSettings.forbidden),
+      422 => t(ArSettings.invalid, EnSettings.invalid),
+      _ => t(ArSettings.refused(result.status), ArSettings.refusedEn(result.status)),
     },
     ApiResultKind.ok => '',
   };

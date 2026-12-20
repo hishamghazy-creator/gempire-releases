@@ -6,9 +6,9 @@
 /// line instead of drawing a control that does nothing.
 ///
 /// Everything the page can drive is wired to something that already exists in
-/// the desktop: `AppState.lockNow` and `IdleLock` for the sleep screen, the
-/// page seam for the account writes and the session table, and the workspace's
-/// own `MediaQuery` for reduced motion.
+/// the desktop: `AppState.lockNow` for the sleep screen, the page seam for the
+/// account writes and the session table, and the workspace's own `MediaQuery`
+/// for reduced motion.
 library;
 
 import 'package:flutter/material.dart';
@@ -101,10 +101,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 16),
                   const SettingsThemeCard(),
                   const SizedBox(height: 16),
-                  SettingsSleepCard(
-                    controller: _controller,
-                    onOpen: () => widget.onOpen?.call('/control-panel'),
-                  ),
+                  SettingsSleepCard(controller: _controller),
                   const SizedBox(height: 16),
                   if (twoUp) ...[
                     _pair(
@@ -196,7 +193,7 @@ class _Heading extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                ArSettings.eyebrow,
+                t(ArSettings.eyebrow, EnSettings.eyebrow),
                 style: const TextStyle(
                   color: DesktopTokens.accent,
                   fontSize: 12,
@@ -206,7 +203,7 @@ class _Heading extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                ArSettings.title,
+                t(ArSettings.title, EnSettings.title),
                 style: const TextStyle(
                   color: DesktopTokens.ink,
                   fontSize: 22,
@@ -216,7 +213,7 @@ class _Heading extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                ArSettings.subtitle,
+                t(ArSettings.subtitle, EnSettings.subtitle),
                 style: const TextStyle(color: DesktopTokens.meta, fontSize: 13, height: 1.5),
               ),
             ],
@@ -230,8 +227,8 @@ class _Heading extends StatelessWidget {
             border: Border.all(color: DesktopTokens.accent.withValues(alpha: 0.55)),
             borderRadius: BorderRadius.circular(DesktopTokens.radiusSmall),
           ),
-          child: const Text(
-            ArSettings.statusLocal,
+          child: Text(
+            t(ArSettings.statusLocal, EnSettings.statusLocal),
             style: TextStyle(
               color: DesktopTokens.accent,
               fontSize: 11.5,

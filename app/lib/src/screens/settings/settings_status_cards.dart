@@ -30,24 +30,24 @@ class _SettingsDisplayCardState extends State<SettingsDisplayCard> {
   Widget build(BuildContext context) {
     final controller = widget.controller;
     return SettingsCard(
-      eyebrow: ArSettings.displayEyebrow,
-      title: ArSettings.displayTitle,
-      tag: ArSettings.displaySavedTag,
+      eyebrow: t(ArSettings.displayEyebrow, EnSettings.displayEyebrow),
+      title: t(ArSettings.displayTitle, EnSettings.displayTitle),
+      tag: t(ArSettings.displaySavedTag, EnSettings.displaySavedTag),
       children: [
         SettingsCheck(
-          label: ArSettings.reduceMotion,
+          label: t(ArSettings.reduceMotion, EnSettings.reduceMotion),
           value: _reduceMotion,
           onChanged: (value) => setState(() => _reduceMotion = value),
         ),
         SettingsCheck(
-          label: ArSettings.syncDiagnostics,
+          label: t(ArSettings.syncDiagnostics, EnSettings.syncDiagnostics),
           value: _syncDiagnostics,
           onChanged: (value) => setState(() => _syncDiagnostics = value),
         ),
         if (controller.prefsNote != null)
           SettingsBody(controller.prefsNote!, tone: DesktopTokens.accent),
         SettingsButton(
-          ArSettings.saveDisplay,
+          t(ArSettings.saveDisplay, EnSettings.saveDisplay),
           primary: true,
           expand: true,
           onPressed: () => controller.saveDisplay(
@@ -72,8 +72,8 @@ class SettingsOfflineCard extends StatelessWidget {
     final app = controller.app;
     final queued = app.queued;
     return SettingsCard(
-      eyebrow: ArSettings.offlineEyebrow,
-      title: ArSettings.offlineTitle,
+      eyebrow: t(ArSettings.offlineEyebrow, EnSettings.offlineEyebrow),
+      title: t(ArSettings.offlineTitle, EnSettings.offlineTitle),
       action: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -87,17 +87,17 @@ class SettingsOfflineCard extends StatelessWidget {
           ),
           const SizedBox(width: 7),
           Text(
-            app.online ? ArSettings.online : ArSettings.offline,
+            app.online ? t(ArSettings.online, EnSettings.online) : t(ArSettings.offline, EnSettings.offline),
             style: const TextStyle(color: DesktopTokens.secondary, fontSize: 12),
           ),
         ],
       ),
-      trailingBody: const SettingsBody(ArSettings.offlineBody),
+      trailingBody: SettingsBody(t(ArSettings.offlineBody, EnSettings.offlineBody)),
       children: [
-        SettingsFact(label: ArSettings.queueLabel, value: ArSettings.inQueue(queued)),
+        SettingsFact(label: t(ArSettings.queueLabel, EnSettings.queueLabel), value: t(ArSettings.inQueue(queued), ArSettings.inQueueEn(queued))),
         SettingsFact(
-          label: ArSettings.queueStateLabel,
-          value: queued > 0 ? ArSettings.queueSyncing : ArSettings.queueIdle,
+          label: t(ArSettings.queueStateLabel, EnSettings.queueStateLabel),
+          value: queued > 0 ? t(ArSettings.queueSyncing, EnSettings.queueSyncing) : t(ArSettings.queueIdle, EnSettings.queueIdle),
         ),
       ],
     );
@@ -115,15 +115,15 @@ class SettingsSupportedCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final last = controller.app.lastSync;
     return SettingsCard(
-      eyebrow: ArSettings.supportedEyebrow,
-      title: ArSettings.supportedTitle,
-      tag: ArSettings.supportedTag,
-      trailingBody: const SettingsBody(ArSettings.supportedBody),
+      eyebrow: t(ArSettings.supportedEyebrow, EnSettings.supportedEyebrow),
+      title: t(ArSettings.supportedTitle, EnSettings.supportedTitle),
+      tag: t(ArSettings.supportedTag, EnSettings.supportedTag),
+      trailingBody: SettingsBody(t(ArSettings.supportedBody, EnSettings.supportedBody)),
       children: [
         Text(
           last == null
-              ? '${ArSettings.lastAttempt}: —'
-              : '${ArSettings.lastAttempt}: ${settingsWhen(last)}',
+              ? '${t(ArSettings.lastAttempt, EnSettings.lastAttempt)}: —'
+              : '${t(ArSettings.lastAttempt, EnSettings.lastAttempt)}: ${settingsWhen(last)}',
           style: const TextStyle(color: DesktopTokens.meta, fontSize: 12.5),
         ),
       ],
@@ -142,16 +142,16 @@ class SettingsUnreadCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = controller.app;
     return SettingsCard(
-      eyebrow: ArSettings.unreadEyebrow,
-      title: ArSettings.unreadTitle,
+      eyebrow: t(ArSettings.unreadEyebrow, EnSettings.unreadEyebrow),
+      title: t(ArSettings.unreadTitle, EnSettings.unreadTitle),
       children: [
-        SettingsFact(label: ArSettings.unreadLabel, value: '${app.unreadNotifications}'),
-        SettingsFact(label: ArSettings.totalLabel, value: '${app.notifications.length}'),
-        const SettingsBody(ArSettings.unreadBody),
+        SettingsFact(label: t(ArSettings.unreadLabel, EnSettings.unreadLabel), value: '${app.unreadNotifications}'),
+        SettingsFact(label: t(ArSettings.totalLabel, EnSettings.totalLabel), value: '${app.notifications.length}'),
+        SettingsBody(t(ArSettings.unreadBody, EnSettings.unreadBody)),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: SettingsButton(
-            ArSettings.openNotifications,
+            t(ArSettings.openNotifications, EnSettings.openNotifications),
             onPressed: () => ShellNavigator.maybeOf(context)?.open('/notifications'),
           ),
         ),
@@ -167,34 +167,34 @@ class SettingsPolicyCard extends StatelessWidget {
 
   final SettingsController controller;
 
-  static const _rows = <String, String>{
-    'text_enabled': ArSettings.policyText,
-    'attachments_enabled': ArSettings.policyAttachments,
-    'voice_enabled': ArSettings.policyVoice,
-    'video_enabled': ArSettings.policyVideo,
-    'screen_sharing_enabled': ArSettings.policyScreenShare,
-    'recording_enabled': ArSettings.policyRecording,
+  static final _rows = <String, String>{
+    'text_enabled': t(ArSettings.policyText, EnSettings.policyText),
+    'attachments_enabled': t(ArSettings.policyAttachments, EnSettings.policyAttachments),
+    'voice_enabled': t(ArSettings.policyVoice, EnSettings.policyVoice),
+    'video_enabled': t(ArSettings.policyVideo, EnSettings.policyVideo),
+    'screen_sharing_enabled': t(ArSettings.policyScreenShare, EnSettings.policyScreenShare),
+    'recording_enabled': t(ArSettings.policyRecording, EnSettings.policyRecording),
   };
 
   @override
   Widget build(BuildContext context) {
     final values = controller.policyValues;
     return SettingsCard(
-      eyebrow: ArSettings.policyEyebrow,
-      title: ArSettings.policyTitle,
-      tag: ArSettings.readOnly,
-      trailingBody: const SettingsBody(ArSettings.policyBody),
+      eyebrow: t(ArSettings.policyEyebrow, EnSettings.policyEyebrow),
+      title: t(ArSettings.policyTitle, EnSettings.policyTitle),
+      tag: t(ArSettings.readOnly, EnSettings.readOnly),
+      trailingBody: SettingsBody(t(ArSettings.policyBody, EnSettings.policyBody)),
       children: [
         if (values == null)
           SettingsBody(
-            controller.policyNote ?? (controller.policyLoading ? '…' : ArSettings.nothingToRead),
+            controller.policyNote ?? (controller.policyLoading ? '…' : t(ArSettings.nothingToRead, EnSettings.nothingToRead)),
             tone: DesktopTokens.meta,
           )
         else
           for (final row in _rows.entries)
             SettingsFact(
               label: row.value,
-              value: values[row.key] == true ? ArSettings.policyOn : ArSettings.policyOff,
+              value: values[row.key] == true ? t(ArSettings.policyOn, EnSettings.policyOn) : t(ArSettings.policyOff, EnSettings.policyOff),
             ),
       ],
     );
@@ -210,16 +210,16 @@ class SettingsAdminCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SettingsCard(
-    eyebrow: ArSettings.adminEyebrow,
-    title: ArSettings.adminTitle,
-    tag: ArSettings.adminTag,
-    trailingBody: const SettingsBody(ArSettings.adminBody),
+    eyebrow: t(ArSettings.adminEyebrow, EnSettings.adminEyebrow),
+    title: t(ArSettings.adminTitle, EnSettings.adminTitle),
+    tag: t(ArSettings.adminTag, EnSettings.adminTag),
+    trailingBody: SettingsBody(t(ArSettings.adminBody, EnSettings.adminBody)),
     children: [
       Align(
         alignment: AlignmentDirectional.centerStart,
-        child: SettingsButton(ArSettings.adminOpen, onPressed: onOpen),
+        child: SettingsButton(t(ArSettings.adminOpen, EnSettings.adminOpen)),
       ),
-      const SettingsBody(ArSettings.adminNotHere, tone: DesktopTokens.meta),
+      SettingsBody(t(ArSettings.adminNotHere, EnSettings.adminNotHere), tone: DesktopTokens.meta),
     ],
   );
 }

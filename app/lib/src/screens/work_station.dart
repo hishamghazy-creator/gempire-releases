@@ -28,11 +28,11 @@ class WorkStationScreen extends StatelessWidget {
           appBar: AppBar(
             title: Row(
               children: [
-                Text(railTitle(app, RailRoutes.productionBoard, Ar.workStation),
+                Text(railTitle(app, RailRoutes.productionBoard, En.tr(Ar.workStation, En.workStation)),
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                 const SizedBox(width: 16),
                 _Pill(
-                  text: app.online ? Ar.online : Ar.offline,
+                  text: app.online ? En.tr(Ar.online, En.online) : En.tr(Ar.offline, En.offline),
                   color: app.online ? ErpTheme.green : ErpTheme.red,
                 ),
                 const SizedBox(width: 8),
@@ -48,7 +48,7 @@ class WorkStationScreen extends StatelessWidget {
                 child: Center(child: Text(app.userName, style: const TextStyle(color: ErpTheme.dim, fontSize: 12.5))),
               ),
               IconButton(
-                tooltip: Ar.attendance,
+                tooltip: En.tr(Ar.attendance, En.attendance),
                 onPressed: app.showAttendance,
                 icon: const Icon(Icons.fingerprint, size: 19),
               ),
@@ -62,7 +62,7 @@ class WorkStationScreen extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: Ar.boardView,
+                tooltip: En.tr(Ar.boardView, En.boardView),
                 onPressed: app.showBoard,
                 icon: const Icon(Icons.view_kanban_outlined, size: 19),
               ),
@@ -74,7 +74,7 @@ class WorkStationScreen extends StatelessWidget {
                     : const Icon(Icons.sync, size: 19),
               ),
               PopupMenuButton<String>(
-                tooltip: Ar.accountMenu,
+                tooltip: En.tr(Ar.accountMenu, En.accountMenu),
                 onSelected: (value) {
                   if (value == 'signout') _signOut(context, app);
                 },
@@ -97,10 +97,10 @@ class WorkStationScreen extends StatelessWidget {
                 if (app.error != null)
                   StatusBanner(text: arAppMessage(app.error)),
                 if (app.tasks.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(vertical: 40),
                     child: Center(
-                      child: Text(Ar.nothingAssigned, style: TextStyle(color: ErpTheme.dim)),
+                      child: Text(En.tr(Ar.nothingAssigned, En.nothingAssigned), style: TextStyle(color: ErpTheme.dim)),
                     ),
                   ),
                 for (final group in _grouped(app.tasks, today: today)) ...[
@@ -112,9 +112,9 @@ class WorkStationScreen extends StatelessWidget {
                     // only places on a calendar.
                     child: Text(group.key,
                         style: TextStyle(
-                          color: group.key == Ar.overdue ? ErpTheme.red : ErpTheme.dim,
+                          color: group.key == En.tr(Ar.overdue, En.overdue) ? ErpTheme.red : ErpTheme.dim,
                           fontSize: 11.5,
-                          fontWeight: group.key == Ar.overdue
+                          fontWeight: group.key == En.tr(Ar.overdue, En.overdue)
                               ? FontWeight.w700
                               : FontWeight.w400,
                         )),
@@ -123,7 +123,7 @@ class WorkStationScreen extends StatelessWidget {
                 ],
                 if (app.refused.isNotEmpty) ...[
                   const SizedBox(height: 26),
-                  const Text(Ar.notSavedNoLongerYours,
+                  Text(En.tr(Ar.notSavedNoLongerYours, En.notSavedNoLongerYours),
                       style: TextStyle(color: ErpTheme.red, fontSize: 12, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
                   for (final row in app.refused) _RefusedTile(row: row),
@@ -145,18 +145,18 @@ List<MapEntry<String, List<TaskRow>>> _grouped(List<TaskRow> tasks, {DateTime? t
   final groups = <String, List<TaskRow>>{};
   String bucket(TaskRow t) {
     final due = day(DateTime.tryParse(t.dueDate ?? ''));
-    if (due == null) return Ar.noDate;
+    if (due == null) return En.tr(Ar.noDate, En.noDate);
     final diff = due.difference(startOfToday).inDays;
-    if (diff < 0) return Ar.overdue;
-    if (diff == 0) return Ar.today;
-    if (diff <= 7) return Ar.thisWeek;
-    return Ar.later;
+    if (diff < 0) return En.tr(Ar.overdue, En.overdue);
+    if (diff == 0) return En.tr(Ar.today, En.today);
+    if (diff <= 7) return En.tr(Ar.thisWeek, En.thisWeek);
+    return En.tr(Ar.later, En.later);
   }
 
   for (final task in tasks) {
     groups.putIfAbsent(bucket(task), () => []).add(task);
   }
-  const order = [Ar.overdue, Ar.today, Ar.thisWeek, Ar.later, Ar.noDate];
+  final order = [En.tr(Ar.overdue, En.overdue), En.tr(Ar.today, En.today), En.tr(Ar.thisWeek, En.thisWeek), En.tr(Ar.later, En.later), En.tr(Ar.noDate, En.noDate)];
   for (final list in groups.values) {
     list.sort((a, b) => (a.dueDate ?? '9999').compareTo(b.dueDate ?? '9999'));
   }
@@ -224,18 +224,18 @@ class _TaskTile extends StatelessWidget {
           if ((task.dueDate ?? '').isNotEmpty)
             Padding(
               padding: const EdgeInsetsDirectional.only(start: 10),
-              child: Text('${Ar.due} ${arDate(task.dueDate)}', style: const TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
+              child: Text('${En.tr(Ar.due, En.due)} ${arDate(task.dueDate)}', style: const TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
             ),
           const SizedBox(width: 12),
           Text(arStatus(task.status), style: const TextStyle(color: ErpTheme.text, fontSize: 12.5)),
           const SizedBox(width: 12),
           // Words this PC could not keep are not "synced" by any reading.
           if (app.unsavedWrites.any((w) => w.entityId == '${task.taskId}'))
-            const SyncBadge('rejected', label: Ar.notSavedHere)
+            SyncBadge('rejected', label: En.tr(Ar.notSavedHere, En.notSavedHere))
           else
             SyncBadge(task.syncState),
           IconButton(
-            tooltip: Ar.edit,
+            tooltip: En.tr(Ar.edit, En.edit),
             onPressed: () => showTaskEditor(context, app, task),
             icon: const Icon(Icons.edit_outlined, size: 17, color: ErpTheme.dim),
           ),
@@ -288,14 +288,14 @@ class _RefusedTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('#${row.entityId}  ${Ar.yourText} — $own', style: const TextStyle(fontSize: 13)),
+          Text('#${row.entityId}  ${En.tr(Ar.yourText, En.yourText)} — $own', style: const TextStyle(fontSize: 13)),
           const SizedBox(height: 3),
           Text(
             arServerError(code: row.serverCode, values: row.serverValues, fallback: row.serverSays),
             style: const TextStyle(color: ErpTheme.red, fontSize: 12),
           ),
           const SizedBox(height: 2),
-          const Text(Ar.noLongerShared, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
+          Text(En.tr(Ar.noLongerShared, En.noLongerShared), style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
         ],
       ),
     );

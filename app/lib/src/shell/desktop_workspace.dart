@@ -180,9 +180,15 @@ class DesktopWorkspace extends StatefulWidget {
     this.boardDataFactory,
     this.initialRoute = '/production-board',
     this.initialArabic = true,
+    this.prefs,
   });
   final AppState app;
   final BoardDataFactory? boardDataFactory;
+
+  /// This PC's display choices. Null means the app's own instance; a test
+  /// passes its own with an in-memory store, the same way the settings page
+  /// does, because the real one reaches the OS key store.
+  final DisplayPrefs? prefs;
 
   /// The route the workspace opens on. The app opens on the work station; a
   /// test opens straight onto the page it is checking.
@@ -198,7 +204,16 @@ class DesktopWorkspace extends StatefulWidget {
 }
 
 class _DesktopWorkspaceState extends State<DesktopWorkspace> {
-  late bool _arabic = widget.initialArabic;
+  /// The workspace's language, read from this PC's own choice before the first
+  /// frame (main() loads the display preferences ahead of the workspace).
+  ///
+  /// English unless the person chose Arabic here: he asked for the program to
+  /// open in English every time, and the old hardcoded `true` meant a restart
+  /// threw the choice away and came back in Arabic. [initialArabic] is kept for
+  /// the frame harnesses, which ask for a language explicitly; initState reads
+  /// the stored choice over it.
+  DisplayPrefs get _prefs => widget.prefs ?? DisplayPrefs.instance;
+  bool _arabic = false;
   BoardMount? _boardMount;
   int _mailUnread = 0;
   Timer? _mailBadge;
@@ -207,6 +222,10 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
   @override
   void initState() {
     super.initState();
+    // The language this PC chose, read before the first frame. main() has
+    // already loaded the preferences, so this is the stored choice rather than
+    // the default; a workspace built on its own still gets English.
+    _arabic = _prefs.arabic;
     _bindBoard();
     unawaited(app.refreshWebRailVersion());
     unawaited(_refreshMailBadge());
@@ -275,9 +294,12 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     );
   }
 
-  /// Reads the two display choices and the idle timeout from this PC's store.
-  /// A store that refuses leaves the defaults in place; nothing here can take
-  /// the window down.
+  /// Reads this PC's display choices from its store. A store that refuses
+  /// leaves the defaults in place; nothing here can take the window down.
+  ///
+  /// The language was already read when this widget was built, because main()
+  /// loads the preferences before the workspace exists; this call makes sure a
+  /// workspace built on its own (a test, a shell without main) has them too.
   ///
   /// Deliberately no setState: `DisplayPrefs` is a notifier the build already
   /// listens to, and forcing a rebuild from here would re-run the shell's
@@ -286,16 +308,12 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
   /// first row, and the placeholder that route is supposed to draw would
   /// never appear.
   Future<void> _applyDisplayPrefs() async {
-    final prefs = DisplayPrefs.instance;
-    await prefs.load();
-    if (!mounted) return;
-    final minutes = prefs.idleMinutes;
-    if (minutes != null) app.idleLock.timeout = Duration(minutes: minutes);
+    await _prefs.load();
   }
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: DisplayPrefs.instance,
+    animation: _prefs,
     // تقليل الحركة في مساحة العمل: one switch, applied around the whole
     // workspace, so every screen that asks the framework for a duration gets
     // zero - including pages that never heard of the setting.
@@ -304,7 +322,7 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
       return MediaQuery(
         data: media.copyWith(
           disableAnimations:
-              media.disableAnimations || DisplayPrefs.instance.reduceMotion,
+              media.disableAnimations || _prefs.reduceMotion,
         ),
         child: child!,
       );
@@ -314,6 +332,9 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     arabic: _arabic,
     onLanguage: () {
       setState(() => _arabic = !_arabic);
+      // Kept on this PC, so the next start opens in the language he left it in
+      // rather than in the build's default.
+      unawaited(_prefs.saveArabic(_arabic));
       _boardMount?.updateExisting((board) {
         if (board is MirrorBoardData) board.setArabic(_arabic);
       });
@@ -322,7 +343,7 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     colors: workspaceColors,
     icons: workspaceIcon,
     brandMark: workspaceBrand(),
-    body: _body,
+    body: _bodyWithSessionBar,
     initialRoute: widget.initialRoute,
     accountName: app.userName,
     online: app.online,
@@ -339,7 +360,7 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
               (n.relatedTaskId == null
                   ? null
                   : app.taskById(n.relatedTaskId!)?.title) ??
-              (_arabic ? Ar.notifications : 'Notification'),
+              (_arabic ? En.tr(Ar.notifications, En.notifications) : 'Notification'),
           time: _arabic ? arDate(n.createdAt) : n.createdAt,
         ),
     ],
@@ -354,19 +375,38 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
   String get _syncLabel {
     final base = app.queued > 0
         ? (_arabic
-              ? '${app.queued} ${Ar.queued}'
+              ? '${app.queued} ${En.tr(Ar.queued, En.queued)}'
               : '${app.queued} waiting to sync')
         : app.lastSync == null
         ? (_arabic ? 'المزامنة لسه ما تمتّش' : 'Not synced yet')
         : (_arabic ? 'تمت مزامنة كل التغييرات' : 'All changes synced');
-    if (!DisplayPrefs.instance.syncDiagnostics) return base;
+    if (!_prefs.syncDiagnostics) return base;
     // عرض تشخيصات المزامنة: the same line, plus when it last landed and what
     // is still queued. The bar carries it, so the switch has a visible effect
     // on every screen rather than only on the page that set it.
     final when = app.lastSync == null ? '—' : settingsWhen(app.lastSync!);
     return _arabic
-        ? '$base · ${Ar.lastSync} $when · ${ArSettings.inQueue(app.queued)}'
+        ? '$base · ${En.tr(Ar.lastSync, En.lastSync)} $when · ${ArSettings.inQueue(app.queued)}'
         : '$base · last sync $when · ${app.queued} waiting';
+  }
+
+  /// The page, with the expired-session bar above it when the server has
+  /// refused the session. The page itself keeps drawing from the encrypted
+  /// file, so the person does not lose the record he was looking at.
+  Widget _bodyWithSessionBar(
+    BuildContext context,
+    ShellDestination destination,
+    bool arabic,
+    VoidCallback onBack,
+  ) {
+    final page = _body(context, destination, arabic, onBack);
+    if (!app.sessionExpired) return page;
+    return Column(
+      children: [
+        _SessionExpiredBar(arabic: arabic, onSignIn: app.requestSignIn),
+        Expanded(child: page),
+      ],
+    );
   }
 
   /// The page, with the line's own state above it.
@@ -616,22 +656,22 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     final go = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(_arabic ? Ar.signOutTitle : 'Sign out?'),
+        title: Text(_arabic ? En.tr(Ar.signOutTitle, En.signOutTitle) : 'Sign out?'),
         content: Text(
           _arabic
               ? app.queued > 0
-                    ? '${Ar.signOutWithQueue}\n${app.queued} ${Ar.queued}'
-                    : Ar.signOutNoQueue
+                    ? '${En.tr(Ar.signOutWithQueue, En.signOutWithQueue)}\n${app.queued} ${En.tr(Ar.queued, En.queued)}'
+                    : En.tr(Ar.signOutNoQueue, En.signOutNoQueue)
               : 'Any work waiting to sync stays on this device.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text(_arabic ? Ar.stay : 'Stay'),
+            child: Text(_arabic ? En.tr(Ar.stay, En.stay) : 'Stay'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(_arabic ? Ar.signOutAnyway : 'Sign out'),
+            child: Text(_arabic ? En.tr(Ar.signOutAnyway, En.signOutAnyway) : 'Sign out'),
           ),
         ],
       ),
@@ -654,11 +694,55 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
             Navigator.pop(context);
             unawaited(app.syncNow());
           },
-          child: Text(_arabic ? Ar.syncNow : 'Sync now'),
+          child: Text(_arabic ? En.tr(Ar.syncNow, En.syncNow) : 'Sync now'),
         ),
       ],
     ),
   );
+}
+
+/// One line across the workspace when the server refused the session: what
+/// happened, that nothing queued was lost, and the way back in. It does not
+/// cover the page: the file is still open behind the PIN, and the page still
+/// draws from it.
+class _SessionExpiredBar extends StatelessWidget {
+  const _SessionExpiredBar({required this.arabic, required this.onSignIn});
+
+  final bool arabic;
+  final VoidCallback onSignIn;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = workspaceColors;
+    return Container(
+      key: const ValueKey('shell-session-expired'),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: colors.overlay,
+        border: Border(bottom: BorderSide(color: colors.border)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.lock_clock_outlined, size: 18, color: colors.warn),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              arabic
+                  ? En.tr(Ar.sessionExpired, En.sessionExpired)
+                  : 'Your session expired. Sign in again; nothing queued was lost.',
+              style: TextStyle(color: colors.strong, fontSize: 13),
+            ),
+          ),
+          const SizedBox(width: 12),
+          FilledButton(
+            key: const ValueKey('shell-session-sign-in'),
+            onPressed: onSignIn,
+            child: Text(arabic ? En.tr(Ar.signIn, En.signIn) : 'Sign in again'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class ContentUnavailable extends StatelessWidget {

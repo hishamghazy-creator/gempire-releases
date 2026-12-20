@@ -9,6 +9,7 @@ library;
 
 import 'dart:convert';
 
+import 'settings/display_prefs.dart';
 import 'startup_diagnostics.dart';
 
 class Ar {
@@ -618,6 +619,19 @@ const _appMessages = <String, String>{
 
 final _hasArabic = RegExp(r'[\u0600-\u06FF]');
 
+/// The same message in the language the app is drawing.
+///
+/// The app's own errors are English sentences already, so English shows them as
+/// they are; anything that is not English is replaced by one plain sentence
+/// rather than shown raw, because a raw exception is not a sentence.
+String uiMessage(String? raw) {
+  if (uiLanguage()) return arAppMessage(raw);
+  final text = (raw ?? '').trim();
+  if (text.isEmpty) return '';
+  if (_hasArabic.hasMatch(text)) return En.errorGeneric;
+  return text.replaceFirst(RegExp(r'^(Bad state|Exception): '), '');
+}
+
 String arAppMessage(String? raw) {
   if (raw == null || raw.isEmpty) return '';
   final text = raw.trim();
@@ -641,3 +655,192 @@ String arDate(String? iso) {
 
 String arTime(DateTime t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+/// The app's own words in English, for the screens that had Arabic only.
+///
+/// The PIN, the local encrypted file, the offline queue and the updater are
+/// desktop-only ideas: the web has no sentence for almost any of them (three of
+/// the gate's thirty-four exist there at all). So these are written here, in
+/// the web's register, and the ones the web does have are its own wording -
+/// "Sign in", "Back", "Open", "Email", "Password".
+class En {
+  static const workStation = 'Work Station';
+  static const online = 'Online';
+  static const offline = 'Offline';
+  static const refresh = 'Refresh';
+  static const punchIn = 'Punch in';
+  static const punchOut = 'Punch out';
+  static const updateRetry = 'Try again';
+  static const installAnyway = 'Install this version anyway';
+  static const neverSynced = 'Not synced yet';
+  static const commentRefusedFallback = 'The server refused this comment.';
+  static const refusedNoReason = 'The server refused this change.';
+  static const retryNothing = 'Nothing to send again.';
+  static const retrySent = 'Sent again, and waiting for the line.';
+  static const queuedWriteComment = 'Comment';
+  static const queuedWriteTask = 'Task edit';
+
+  static const leaveBalanceNeverRead = 'We cannot read your leave balance right now.';
+  static const leaveBalanceSaved = 'We cannot read your leave balance right now; this is the last one saved on this device.';
+  static const leavePage = 'Leave';
+  static const leaveBalanceLabel = 'Leave left this year';
+  static const leaveAsOf = 'Last updated';
+  static const leaveEarnedLabel = 'Earned days off';
+  static const leaveTrialChip = 'Probation until';
+  static const leaveTrialRule = 'In probation: 1 leave day per month. More days need a written approval.';
+  static const sendLeaveRequest = 'Send request';
+  static const leaveNone = 'No leave requests';
+  static const leaveApproved = 'Approved';
+  static const leaveCancelled = 'Cancelled';
+  static const leaveRequested = 'Waiting';
+  static const updateVerifying = 'Checking the file…';
+  static const updateInstalling = 'The program closes and opens again to install it.';
+  static const updateChecking = 'Checking for updates…';
+  static const updateNoOffer = 'No update is available right now.';
+  static const updateRolledBack = 'This device went back to the previous version after an install did not start.';
+  static const updateMustBody = 'The version on this device is no longer the one that can open its data. Install the available version to open it again.';
+  static const updateReadyTitle = 'A new version is ready';
+  static const updateClose = 'Close';
+  static const updateCancelDownload = 'Cancel the download';
+  static const updateCheckNow = 'Check for updates';
+  static const updateInstallNow = 'Install it now';
+  static const send = 'Send';
+  static const requestLeaveTitle = 'Request leave';
+  static const from = 'From (year-month-day)';
+  static const to = 'To (year-month-day)';
+  static const reason = 'Reason';
+  static const reasonHint = 'Write the reason here';
+  static const spanFrom = 'From';
+  static const spanTo = 'To';
+  static const savedHereFirst = 'Saved on this device first. If the line drops, it goes on its own when the line is back.';
+  static const save = 'Save';
+
+  static const leaveDeclined = 'Declined';
+  static const workDate = 'Date (year-month-day)';
+  static const checkInAt = 'Arrival';
+  static const checkOutAt = 'Departure';
+  static const correctionReason = 'Reason';
+  static const sendCorrection = 'Send the correction request';
+  static const noCorrections = 'No correction requests';
+  static const punchDone = 'Your arrival is recorded. / Your departure is recorded.';
+  static const sent = 'Sent';
+  static const unread = 'Unread';
+  static const markAllRead = 'Mark all read';
+  static const backToList = 'Back';
+  static const markRead = 'Mark as read';
+  static const updatesTitle = 'Program updates';
+  static const updateDownloading = 'Downloading the new version…';
+  static const updateDetails = 'Update details';
+  static const updateLater = 'Later';
+
+  static const attendance = 'Attendance punch';
+  static const accountMenu = 'Account';
+  static const today = 'Today';
+  static const edit = 'Edit';
+  static const task = 'Task';
+  static const close = 'Close';
+  static const comments = 'Comments';
+  static const title = 'Title';
+  static const status = 'Status';
+  static const cancel = 'Cancel';
+  static const attach = 'Attach files';
+  static const overdue = 'Late';
+  static const boardView = 'Board view';
+  static const nothingAssigned = 'Nothing is assigned to you right now.';
+  static const notSavedNoLongerYours = 'Not saved · no longer yours';
+  static const noDate = 'No date';
+  static const thisWeek = 'This week';
+  static const later = 'Later';
+  static const due = 'Due';
+  static const notSavedHere = 'Not saved on this device';
+  static const yourText = 'Your text';
+  static const noLongerShared = 'This record is no longer shared with you';
+  static const lastSynced = 'Last synced';
+  static const editTitleStatus = 'Edit title and status';
+  static const noComments = 'No comments yet.';
+  static const writeComment = 'Write a comment';
+  static const commentHint = 'Saved on this device first, and sent when the connection comes back.';
+  static const saveComment = 'Save comment';
+  static const files = 'Files';
+  static const editCard = 'Edit card';
+  static const attachNotReady = 'Attaching files is not in this build yet.';
+  static const attachOffline = 'Attaching files needs a connection.';
+  static const conflict = 'Not saved · conflict';
+  static const refused = 'Not saved · refused';
+  static const waiting = 'Saved here · waiting';
+  static const unsavedTitle = 'This device could not save what you wrote';
+  static const unsavedBody = 'This text is not saved on this device, and it is lost if you close the program.';
+  static const tryAgain = 'Try again';
+  static const copyOut = 'Copy the text';
+  static const dismissUnsaved = 'Discard this copy';
+  static const dismissUnsavedTitle = 'Discard this text?';
+  static const dismissUnsavedBody = 'It leaves the screen and is never sent to the server. If you still need it, copy it first.';
+  static const dismissUnsavedConfirm = 'Discard';
+  static const copiedOut = 'Copied. Paste it wherever you like.';
+  static const refusedTitle = 'The server refused your write';
+  static const takeServerValue = 'Take the server\'s';
+  static const retryNotOffered = 'This task is not with you right now, so there is nothing to send again.';
+  static const tookServerValue = 'Your text was removed and the card now shows the server\'s copy.';
+  static const waitingTitle = 'Saved here · waiting';
+  static const waitingBody = 'It goes on its own as soon as the line is back.';
+
+
+  static const errorGeneric = 'Something went wrong.';
+  static const startupStorageBody = 'This device would not let the program read its own secure storage, so it cannot open your data.';
+  static const startupStorageAdvice = 'Close the program and open it again. If it says this again, restart the PC; the program has changed nothing on disk.';
+  static const startupStorageRetry = 'Try again';
+  static const notifications = 'Communication notifications';
+
+  static const appName = 'G-Empire';
+  static const signIn = 'Sign in';
+  static const signOut = 'Sign out of this account on this device';
+  static const server = 'Server address';
+  static const email = 'Email';
+  static const password = 'Password';
+  static const pin = 'PIN';
+  static const pinRepeat = 'Confirm PIN';
+  static const open = 'Open';
+  static const setPinOpen = 'Set the PIN and open';
+  static const pinMismatch = 'The two entries do not match. Type it again.';
+  static const fileBlockedTitle = 'This build cannot open your data';
+  static const fileNothingChanged = 'Your data is exactly as it was. Nothing was changed.';
+  static const fileNewerBody = 'A newer version of the program was opened on this device, and it changed the shape of the data saved here in a way this version does not know.';
+  static const fileMismatchBody = 'The data saved on this device was changed by another version of the program, and this version cannot read it.';
+  static const fileVersionsLabel = 'File shape on this device';
+  static const fileBuildLabel = 'Newest shape this build understands';
+  static const fileTableLabel = 'Table';
+  static const fileMissingLabel = 'What it is missing';
+  static const fileAdvice = 'Install the version you were working with on this device, and your data opens as it is.';
+  static const fileKeyBody = 'The PIN was accepted, but this is not the file it opens. It may be another account\'s file on this device, or the file itself may have a problem.';
+  static const fileKeyAdvice = 'Your work on the server is untouched. If this file belongs to another account on this device, sign in as that account. If you are not sure, start fresh on this device and your work is downloaded from the server again.';
+  static const fileLegacyBody = 'This device holds data saved by an earlier version of the program, and this version cannot open it. The data itself is still there.';
+  static const fileLegacyAdvice = 'If you need nothing from the old file, start fresh on this device and choose a new PIN. Otherwise talk to your administrator first.';
+  static const updateProgram = 'Update the program';
+  static const tellAdmin = 'Tell your administrator';
+  static const fileUpdateHint = 'Open the updater and install the same version you were working with on this device.';
+  static const fileAdminHint = 'Send your administrator the numbers above, and say the program refuses to open the data because of them.';
+  static const startFresh = 'Start fresh on this device';
+  static const startFreshTitle = 'Start fresh on this device?';
+  static const startFreshBody = 'This deletes the local copy on this device, and the program downloads your work from the server again. Anything still waiting to sync is lost with it and cannot be recovered. You choose a new PIN for this device afterwards.';
+  static const startFreshConfirm = 'Delete and start fresh';
+  static const updateOfferedVersion = 'Available version: {version}';
+  static const installOfferedVersion = 'Install the available version';
+  static const fileOfferedUpdateAdvice = 'You can try the available version, or tell your administrator if the file still will not open.';
+  static const pinChooseHint = 'Choose a PIN for this device. It is what encrypts your saved copy of the work here.';
+  static const pinEnterHint = 'Enter the PIN to open your local copy.';
+  static const signInHint = 'Sign in once on this device. After that it opens with the PIN, online or offline.';
+  static const stay = 'Back';
+  static const lastSync = 'Last sync';
+  static const queued = 'waiting to sync';
+  static const sessionExpired = 'Your session expired. Sign in again; nothing queued was lost.';
+  static const signOutAnyway = 'Sign out anyway';
+  static const signOutNoQueue = 'Your work on the server stays as it is, and it is here again when you sign in on this device.';
+  static const signOutTitle = 'Sign out of this account on this device?';
+  static const signOutWithQueue = 'You have work saved on this device that has not reached the server. If you sign out it stays here and goes on its own the next time you sign in on this device.';
+  static const syncNow = 'Sync now';
+
+  static String pinTooShort(int min) => 'That PIN is short. It needs at least $min digits.';
+
+  /// The language the app's own words are drawn in.
+  static String tr(String ar, String en) => uiLanguage() ? ar : en;
+}

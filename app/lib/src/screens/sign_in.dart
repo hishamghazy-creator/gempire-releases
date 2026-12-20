@@ -5,8 +5,15 @@ import '../strings.dart';
 import '../theme.dart';
 
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key, required this.app});
+  const SignInScreen({super.key, required this.app, this.onBack});
+
   final AppState app;
+
+  /// Shown only when there is somewhere to go back to: the session expired
+  /// under a file that is still open, and the page behind this screen is still
+  /// there. Null on the first sign-in on this PC, where there is nothing behind
+  /// it and the way forward is the PIN gate.
+  final VoidCallback? onBack;
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -32,7 +39,7 @@ class _SignInScreenState extends State<SignInScreen> {
       serverAddress: _server.text.trim(),
     );
     if (mounted && widget.app.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(arAppMessage(widget.app.error))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(uiMessage(widget.app.error))));
     }
   }
 
@@ -54,26 +61,33 @@ class _SignInScreenState extends State<SignInScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(Ar.appName, style: TextStyle(color: ErpTheme.gold, fontSize: 22, fontWeight: FontWeight.w700)),
+                  Text(En.tr(Ar.appName, En.appName), style: TextStyle(color: ErpTheme.gold, fontSize: 22, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 4),
-                  const Text(Ar.signInHint, style: TextStyle(color: ErpTheme.dim, fontSize: 13)),
+                  Text(En.tr(Ar.signInHint, En.signInHint), style: TextStyle(color: ErpTheme.dim, fontSize: 13)),
                   const SizedBox(height: 22),
-                  TextField(controller: _server, decoration: const InputDecoration(labelText: Ar.server)),
+                  TextField(controller: _server, decoration: InputDecoration(labelText: En.tr(Ar.server, En.server))),
                   const SizedBox(height: 12),
-                  TextField(controller: _email, decoration: const InputDecoration(labelText: Ar.email), autofillHints: const [AutofillHints.email]),
+                  TextField(controller: _email, decoration: InputDecoration(labelText: En.tr(Ar.email, En.email)), autofillHints: const [AutofillHints.email]),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _password,
                     obscureText: true,
                     obscuringCharacter: '*',  // the bundled Arabic face has no bullet (U+2022)
-                    decoration: const InputDecoration(labelText: Ar.password),
+                    decoration: InputDecoration(labelText: En.tr(Ar.password, En.password)),
                     onSubmitted: (_) => _submit(),
                   ),
                   const SizedBox(height: 20),
                   ElevatedButton(
                     onPressed: widget.app.busy ? null : _submit,
-                    child: Text(widget.app.busy ? '...' : Ar.signIn),
+                    child: Text(widget.app.busy ? '...' : En.tr(Ar.signIn, En.signIn)),
                   ),
+                  if (widget.onBack != null) ...[
+                    const SizedBox(height: 6),
+                    TextButton(
+                      onPressed: widget.app.busy ? null : widget.onBack,
+                      child: Text(En.tr(Ar.stay, En.stay), style: TextStyle(color: ErpTheme.dim, fontSize: 12)),
+                    ),
+                  ],
                 ],
               ),
             ),
