@@ -258,7 +258,14 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
                     onInstallAnyway: skipped == null ? null : () => showUpdateScreen(context, _app),
                   );
                 } else {
-                  screen = DesktopWorkspace(key: ValueKey(_app.account?['user_id']), app: _app);
+                  // The program opens on Home, the first row of the rail, as the web does.
+                  // The class default stays /production-board: three tests build
+                  // the workspace with no route to exercise the board's mount.
+                  screen = DesktopWorkspace(
+                    key: ValueKey(_app.account?['user_id']),
+                    app: _app,
+                    initialRoute: '/',
+                  );
                 }
                 // The strip sits above whichever screen is showing, so an
                 // update is never a dialog over half-typed work.
