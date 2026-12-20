@@ -21,7 +21,7 @@ class PerformanceKpiEmptyBody extends StatelessWidget {
       eyebrow: t('مركز القيادة', 'Command Center'),
       title: t('مؤشرات الأداء', 'KPI & Performance'),
       description: t(
-        'التسليم في الوقت المحدد والمساهمة التشغيلية، مقاسة من بيانات إنجاز فعلية — وليست استبيانًا ولا تخمينًا.',
+        'التسليم في الوقت المحدد والمساهمة التشغيلية، مُقاسة من بيانات إنجاز فعلية — وليست استبيانًا ولا تخمينًا.',
         'On-time delivery and operational contribution, measured from real completion data, not a survey or a guess.',
       ),
       refreshLabel: t('تحديث', 'Refresh'),

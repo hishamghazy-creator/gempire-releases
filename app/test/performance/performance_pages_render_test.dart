@@ -488,7 +488,8 @@ void main() {
     });
     await pumpShell(tester, '/performance/overview', api);
     expect(find.byType(PerformanceOverviewPage), findsOneWidget);
-    expect(find.text('6 مؤشرات الأداء الرئيسية'), findsOneWidget);
+    // The web prints these footers in English on its Arabic page.
+    expect(find.text('6 KPIs defined'), findsOneWidget);
     await capture(tester, 'PERF_0_HUB_AR');
   });
 

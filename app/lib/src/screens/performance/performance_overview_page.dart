@@ -77,13 +77,11 @@ class _PerformanceOverviewPageState extends State<PerformanceOverviewPage> {
       }
       final arabic = Directionality.of(context) == TextDirection.rtl;
       String t(String ar, String en) => arabic ? ar : en;
-      String total(
-        int index,
-        String manyAr,
-        String manyEn,
-        String oneAr,
-        String oneEn,
-      ) {
+      // The web prints these three footers in English on its Arabic page -
+      // "0 KPIs defined", "0 reports", "0 definitions" - so the desktop prints
+      // them in English too, in both languages. A footer that read Arabic here
+      // would be a second wording for a line the web already has.
+      String total(int index, String many, String one) {
         final result = answers?[index];
         if (result?.ok != true) {
           return t('العدد غير متاح', 'Count unavailable');
@@ -92,8 +90,7 @@ class _PerformanceOverviewPageState extends State<PerformanceOverviewPage> {
         if (number is! int || number < 0) {
           return t('العدد غير متاح', 'Count unavailable');
         }
-        if (number == 1) return arabic ? oneAr : oneEn;
-        return '$number ${arabic ? manyAr : manyEn}';
+        return number == 1 ? one : '$number $many';
       }
 
       return FinancePageBody(
@@ -112,13 +109,7 @@ class _PerformanceOverviewPageState extends State<PerformanceOverviewPage> {
                   'مؤشرات الأداء الرئيسية المحددة ومدى تتبع النشاط لها.',
                   'Defined KPIs and how the business is tracking against them.',
                 ),
-                footer: total(
-                  0,
-                  'مؤشرات الأداء الرئيسية',
-                  'KPIs defined',
-                  'مؤشر واحد',
-                  '1 KPI defined',
-                ),
+                footer: total(0, 'KPIs defined', '1 KPI defined'),
                 onPressed: () => widget.onOpen('/performance'),
               ),
               OverviewCard(
@@ -127,7 +118,7 @@ class _PerformanceOverviewPageState extends State<PerformanceOverviewPage> {
                   'تقارير تشغيلية ومالية تم إنشاؤها.',
                   'Generated operational and financial reports.',
                 ),
-                footer: total(1, 'تقارير', 'reports', 'تقرير واحد', '1 report'),
+                footer: total(1, 'reports', '1 report'),
                 onPressed: () => widget.onOpen('/reports'),
               ),
               OverviewCard(
@@ -136,13 +127,7 @@ class _PerformanceOverviewPageState extends State<PerformanceOverviewPage> {
                   'تعريفات مستوى الخدمة وساعات المهام التي تتبعها.',
                   'Service-level definitions and the task clocks tracking them.',
                 ),
-                footer: total(
-                  2,
-                  'تعريفات',
-                  'definitions',
-                  'تعريف واحد',
-                  '1 definition',
-                ),
+                footer: total(2, 'definitions', '1 definition'),
                 onPressed: () => widget.onOpen('/sla'),
               ),
             ],
