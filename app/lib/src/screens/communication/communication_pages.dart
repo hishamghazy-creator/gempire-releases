@@ -483,7 +483,12 @@ class _MeetingProvidersPageState extends State<MeetingProvidersPage> {
                           child: Align(
                             alignment: AlignmentDirectional.centerStart,
                             child: Text(
-                              _providerLabel(provider.providerCode),
+                              // The server's own name for the provider. The
+                              // code is a registry key, not a label: the live
+                              // registry says google_meet and microsoft_teams,
+                              // and a switch over guessed codes drew them as
+                              // Google_meet and Microsoft_teams.
+                              provider.providerName,
                               style: const TextStyle(
                                 color: DesktopTokens.ink,
                                 fontSize: 12.5,
@@ -570,17 +575,6 @@ String _failureText(ApiResult result, bool arabic) => switch (result.kind) {
       ? 'السيرفر رفض الطلب (${result.status ?? '؟'}).'
       : 'The server refused (${result.status ?? '?'}).',
   _ => arabic ? 'مقدرناش نقرا الصفحة دلوقتي.' : 'This page could not be read just now.',
-};
-
-/// The server's own enum values, said the way a person reads them. The raw code
-/// stays in a tooltip so nothing is lost; it just stops being the label.
-String _providerLabel(String code) => switch (code) {
-  'native' => 'Built-in',
-  'jitsi' => 'Jitsi Meet',
-  'zoom' => 'Zoom',
-  'teams' => 'Microsoft Teams',
-  'meet' => 'Google Meet',
-  _ => _capitalised(code),
 };
 
 String _scopeLabel(String scopeType) => switch (scopeType) {

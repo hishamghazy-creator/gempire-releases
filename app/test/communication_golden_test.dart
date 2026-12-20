@@ -262,9 +262,14 @@ final Map<String, Object?> _fixtures = {
     {'policy_id': 4, 'scope': {'scope_type': 'department', 'department_id': 2}, 'current_version': 1, 'updated_at': '2026-12-12T09:00:00Z'},
     {'policy_id': 5, 'scope': {'scope_type': 'client', 'client_id': 7}, 'current_version': 2, 'updated_at': '2026-12-14T09:00:00Z'},
   ],
+  // The live registry's five codes and the server's own names for them. The
+  // two that used to be missing here are the ones the page drew wrongly on
+  // real data: a fixture of three codes could never catch it.
   '/communications/providers': [
-    {'provider_code': 'native', 'provider_name': 'الغرفة المدمجة', 'is_native': true, 'is_enabled': true},
+    {'provider_code': 'google_meet', 'provider_name': 'Google Meet', 'is_native': false, 'is_enabled': false},
     {'provider_code': 'jitsi', 'provider_name': 'Jitsi Meet', 'is_native': false, 'is_enabled': true},
+    {'provider_code': 'microsoft_teams', 'provider_name': 'Microsoft Teams', 'is_native': false, 'is_enabled': false},
+    {'provider_code': 'native', 'provider_name': 'G-Empire Native', 'is_native': true, 'is_enabled': true},
     {'provider_code': 'zoom', 'provider_name': 'Zoom', 'is_native': false, 'is_enabled': false},
   ],
 };
