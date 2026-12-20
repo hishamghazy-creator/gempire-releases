@@ -329,16 +329,8 @@ class EnSettings {
 }
 
 
-/// Which language the settings page draws in.
-///
-/// The app's own source is the stored display choice - the same one the
-/// workspace seeds itself from, so the page and the shell cannot disagree. A
-/// test replaces this with its own answer, because the real one reaches the OS
-/// key store.
-bool Function() settingsLanguage = () => DisplayPrefs.instance.arabic;
-
 /// The word this page draws, in the language the workspace is in.
 ///
 /// One place, because the alternative is 131 call sites each deciding for
 /// themselves.
-String t(String ar, String en) => settingsLanguage() ? ar : en;
+String t(String ar, String en) => uiLanguage() ? ar : en;

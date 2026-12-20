@@ -18,6 +18,13 @@ import 'package:flutter/foundation.dart';
 
 import '../secure_store.dart';
 
+/// Which language the app's own words are drawn in.
+///
+/// The real answer is this PC's stored choice - the same one the workspace
+/// seeds itself from, so a page and the shell cannot disagree. A test replaces
+/// this with its own answer, because the real one reaches the OS key store.
+bool Function() uiLanguage = () => DisplayPrefs.instance.arabic;
+
 class DisplayPrefs extends ChangeNotifier {
   DisplayPrefs({KeyValueStore? store}) : _store = store ?? OsKeyValueStore();
 

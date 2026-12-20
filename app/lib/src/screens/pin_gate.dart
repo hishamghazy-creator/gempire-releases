@@ -53,12 +53,12 @@ class _PinGateScreenState extends State<PinGateScreen> {
   Future<void> _submit() async {
     final pin = _pin.text.trim();
     if (pin.length < Ar.minPinDigits) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(Ar.pinTooShort)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(En.tr(Ar.pinTooShort, En.pinTooShort(Ar.minPinDigits)))));
       return;
     }
     if (_creating) {
       if (pin != _confirm.text.trim()) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(Ar.pinMismatch)));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(En.tr(Ar.pinMismatch, En.pinMismatch))));
         return;
       }
       await widget.app.choosePin(pin);
@@ -102,7 +102,7 @@ class _PinGateScreenState extends State<PinGateScreen> {
                   Text(widget.app.userName, style: const TextStyle(color: ErpTheme.gold, fontSize: 17, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   Text(
-                    _creating ? Ar.pinChooseHint : Ar.pinEnterHint,
+                    _creating ? En.tr(Ar.pinChooseHint, En.pinChooseHint) : En.tr(Ar.pinEnterHint, En.pinEnterHint),
                     style: const TextStyle(color: ErpTheme.dim, fontSize: 13),
                   ),
                   const SizedBox(height: 18),
@@ -111,7 +111,7 @@ class _PinGateScreenState extends State<PinGateScreen> {
                     obscureText: true,
                     obscuringCharacter: '*',  // the bundled Arabic face has no bullet (U+2022)
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: Ar.pin),
+                    decoration: InputDecoration(labelText: En.tr(Ar.pin, En.pin)),
                     onSubmitted: (_) => _creating ? null : _submit(),
                   ),
                   if (_creating) ...[
@@ -121,19 +121,19 @@ class _PinGateScreenState extends State<PinGateScreen> {
                       obscureText: true,
                       obscuringCharacter: '*',  // the bundled Arabic face has no bullet (U+2022)
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: Ar.pinRepeat),
+                      decoration: InputDecoration(labelText: En.tr(Ar.pinRepeat, En.pinRepeat)),
                       onSubmitted: (_) => _submit(),
                     ),
                   ],
                   const SizedBox(height: 18),
                   ElevatedButton(
                     onPressed: widget.app.busy ? null : _submit,
-                    child: Text(_creating ? Ar.setPinOpen : Ar.open),
+                    child: Text(_creating ? En.tr(Ar.setPinOpen, En.setPinOpen) : En.tr(Ar.open, En.open)),
                   ),
                   const SizedBox(height: 6),
                   TextButton(
                     onPressed: widget.app.busy ? null : () => widget.app.signOut(),
-                    child: const Text(Ar.signOut, style: TextStyle(color: ErpTheme.dim, fontSize: 12)),
+                    child: Text(En.tr(Ar.signOut, En.signOut), style: TextStyle(color: ErpTheme.dim, fontSize: 12)),
                   ),
                 ],
               ),
@@ -174,47 +174,47 @@ class _FileBlockedPanel extends StatelessWidget {
     // this build cannot open it.
     final legacy = failure is LegacyPinRecordException;
     return FileBlockedFrame(
-      title: Ar.fileBlockedTitle,
+      title: En.tr(Ar.fileBlockedTitle, En.fileBlockedTitle),
       children: [
         const SizedBox(height: 14),
         Text(
           tooNew != null
-              ? Ar.fileNewerBody
+              ? En.tr(Ar.fileNewerBody, En.fileNewerBody)
               : mismatch != null
-                  ? Ar.fileMismatchBody
+                  ? En.tr(Ar.fileMismatchBody, En.fileMismatchBody)
                   : legacy
-                      ? Ar.fileLegacyBody
-                      : Ar.fileKeyBody,
+                      ? En.tr(Ar.fileLegacyBody, En.fileLegacyBody)
+                      : En.tr(Ar.fileKeyBody, En.fileKeyBody),
           style: const TextStyle(color: ErpTheme.text, fontSize: 13.5, height: 1.6),
         ),
         const SizedBox(height: 10),
         // The one sentence that must not be missed or softened.
-        Text(Ar.fileNothingChanged,
+        Text(En.tr(Ar.fileNothingChanged, En.fileNothingChanged),
             style: const TextStyle(color: ErpTheme.green, fontSize: 13, height: 1.6)),
         const SizedBox(height: 16),
         if (tooNew != null) ...[
           if (offered != null) ...[
-            Text(Ar.updateOfferedVersion.replaceAll('{version}', '\u2066${offered.display}\u2069'),
+            Text(En.tr(Ar.updateOfferedVersion, En.updateOfferedVersion).replaceAll('{version}', '\u2066${offered.display}\u2069'),
                 style: const TextStyle(color: ErpTheme.gold, fontSize: 13)),
             const SizedBox(height: 10),
           ],
-          _Number(label: Ar.fileVersionsLabel, value: '${tooNew.fileVersion}'),
+          _Number(label: En.tr(Ar.fileVersionsLabel, En.fileVersionsLabel), value: '${tooNew.fileVersion}'),
           const SizedBox(height: 6),
-          _Number(label: Ar.fileBuildLabel, value: '${tooNew.buildVersion}'),
+          _Number(label: En.tr(Ar.fileBuildLabel, En.fileBuildLabel), value: '${tooNew.buildVersion}'),
         ],
         if (mismatch != null) ...[
-          _Number(label: Ar.fileTableLabel, value: mismatch.table),
+          _Number(label: En.tr(Ar.fileTableLabel, En.fileTableLabel), value: mismatch.table),
           const SizedBox(height: 6),
-          _Number(label: Ar.fileMissingLabel, value: mismatch.missing.join(' · ')),
+          _Number(label: En.tr(Ar.fileMissingLabel, En.fileMissingLabel), value: mismatch.missing.join(' · ')),
         ],
         const SizedBox(height: 16),
         Text(legacy
-            ? Ar.fileLegacyAdvice
+            ? En.tr(Ar.fileLegacyAdvice, En.fileLegacyAdvice)
             : keyMismatch
-                ? Ar.fileKeyAdvice
+                ? En.tr(Ar.fileKeyAdvice, En.fileKeyAdvice)
                 : tooNew != null && offered != null
-                    ? Ar.fileOfferedUpdateAdvice
-                    : Ar.fileAdvice,
+                    ? En.tr(Ar.fileOfferedUpdateAdvice, En.fileOfferedUpdateAdvice)
+                    : En.tr(Ar.fileAdvice, En.fileAdvice),
             style: const TextStyle(color: ErpTheme.dim, fontSize: 12.5, height: 1.6)),
         const SizedBox(height: 18),
         Wrap(
@@ -227,23 +227,23 @@ class _FileBlockedPanel extends StatelessWidget {
             // not the answer, so it is not offered there.
             if (!keyMismatch && !legacy && (tooNew == null || screen.onInstallAnyway == null))
               ElevatedButton(
-                onPressed: screen.onUpdateProgram ?? () => _say(context, Ar.fileUpdateHint),
-                child: const Text(Ar.updateProgram),
+                onPressed: screen.onUpdateProgram ?? () => _say(context, En.tr(Ar.fileUpdateHint, En.fileUpdateHint)),
+                child: Text(En.tr(Ar.updateProgram, En.updateProgram)),
               ),
             keyMismatch || legacy
                 ? ElevatedButton(
-                    onPressed: screen.onTellAdministrator ?? () => _say(context, Ar.fileAdminHint),
-                    child: const Text(Ar.tellAdmin),
+                    onPressed: screen.onTellAdministrator ?? () => _say(context, En.tr(Ar.fileAdminHint, En.fileAdminHint)),
+                    child: Text(En.tr(Ar.tellAdmin, En.tellAdmin)),
                   )
                 : OutlinedButton(
-                    onPressed: screen.onTellAdministrator ?? () => _say(context, Ar.fileAdminHint),
-                    child: const Text(Ar.tellAdmin),
+                    onPressed: screen.onTellAdministrator ?? () => _say(context, En.tr(Ar.fileAdminHint, En.fileAdminHint)),
+                    child: Text(En.tr(Ar.tellAdmin, En.tellAdmin)),
                   ),
             // The offer is a way to try a newer build, not a guarantee that
             // this exact build wrote the file or can open it.
             if (tooNew != null && screen.onInstallAnyway != null)
               ElevatedButton(onPressed: screen.onInstallAnyway,
-                  child: const Text(Ar.installOfferedVersion)),
+                  child: Text(En.tr(Ar.installOfferedVersion, En.installOfferedVersion))),
           ],
         ),
         if (app.error != null) ...[
@@ -256,14 +256,14 @@ class _FileBlockedPanel extends StatelessWidget {
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(
             onPressed: app.busy ? null : () => _startFresh(context),
-            child: const Text(Ar.startFresh, style: TextStyle(color: ErpTheme.gold, fontSize: 12.5)),
+            child: Text(En.tr(Ar.startFresh, En.startFresh), style: TextStyle(color: ErpTheme.gold, fontSize: 12.5)),
           ),
         ),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(
             onPressed: app.busy ? null : () => app.signOut(),
-            child: const Text(Ar.signOut, style: TextStyle(color: ErpTheme.dim, fontSize: 12)),
+            child: Text(En.tr(Ar.signOut, En.signOut), style: TextStyle(color: ErpTheme.dim, fontSize: 12)),
           ),
         ),
       ],
@@ -277,11 +277,11 @@ class _FileBlockedPanel extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: ErpTheme.card,
-        title: const Text(Ar.startFreshTitle, style: TextStyle(fontSize: 15)),
-        content: const Text(Ar.startFreshBody, style: TextStyle(fontSize: 13, height: 1.6)),
+        title: Text(En.tr(Ar.startFreshTitle, En.startFreshTitle), style: TextStyle(fontSize: 15)),
+        content: Text(En.tr(Ar.startFreshBody, En.startFreshBody), style: TextStyle(fontSize: 13, height: 1.6)),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text(Ar.stay)),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text(Ar.startFreshConfirm)),
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(En.tr(Ar.stay, En.stay))),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(En.tr(Ar.startFreshConfirm, En.startFreshConfirm))),
         ],
       ),
     );

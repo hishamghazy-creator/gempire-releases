@@ -9,6 +9,7 @@ library;
 
 import 'dart:convert';
 
+import 'settings/display_prefs.dart';
 import 'startup_diagnostics.dart';
 
 class Ar {
@@ -641,3 +642,56 @@ String arDate(String? iso) {
 
 String arTime(DateTime t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+/// The app's own words in English, for the screens that had Arabic only.
+///
+/// The PIN, the local encrypted file, the offline queue and the updater are
+/// desktop-only ideas: the web has no sentence for almost any of them (three of
+/// the gate's thirty-four exist there at all). So these are written here, in
+/// the web's register, and the ones the web does have are its own wording -
+/// "Sign in", "Back", "Open", "Email", "Password".
+class En {
+  static const appName = 'G-Empire';
+  static const signIn = 'Sign in';
+  static const signOut = 'Sign out of this account on this device';
+  static const server = 'Server address';
+  static const email = 'Email';
+  static const password = 'Password';
+  static const pin = 'PIN';
+  static const pinRepeat = 'Confirm PIN';
+  static const open = 'Open';
+  static const setPinOpen = 'Set the PIN and open';
+  static const pinMismatch = 'The two entries do not match. Type it again.';
+  static const fileBlockedTitle = 'This build cannot open your data';
+  static const fileNothingChanged = 'Your data is exactly as it was. Nothing was changed.';
+  static const fileNewerBody = 'A newer version of the program was opened on this device, and it changed the shape of the data saved here in a way this version does not know.';
+  static const fileMismatchBody = 'The data saved on this device was changed by another version of the program, and this version cannot read it.';
+  static const fileVersionsLabel = 'File shape on this device';
+  static const fileBuildLabel = 'Newest shape this build understands';
+  static const fileTableLabel = 'Table';
+  static const fileMissingLabel = 'What it is missing';
+  static const fileAdvice = 'Install the version you were working with on this device, and your data opens as it is.';
+  static const fileKeyBody = 'The PIN was accepted, but this is not the file it opens. It may be another account\'s file on this device, or the file itself may have a problem.';
+  static const fileKeyAdvice = 'Your work on the server is untouched. If this file belongs to another account on this device, sign in as that account. If you are not sure, start fresh on this device and your work is downloaded from the server again.';
+  static const fileLegacyBody = 'This device holds data saved by an earlier version of the program, and this version cannot open it. The data itself is still there.';
+  static const fileLegacyAdvice = 'If you need nothing from the old file, start fresh on this device and choose a new PIN. Otherwise talk to your administrator first.';
+  static const updateProgram = 'Update the program';
+  static const tellAdmin = 'Tell your administrator';
+  static const fileUpdateHint = 'Open the updater and install the same version you were working with on this device.';
+  static const fileAdminHint = 'Send your administrator the numbers above, and say the program refuses to open the data because of them.';
+  static const startFresh = 'Start fresh on this device';
+  static const startFreshTitle = 'Start fresh on this device?';
+  static const startFreshBody = 'This deletes the local copy on this device, and the program downloads your work from the server again. Anything still waiting to sync is lost with it and cannot be recovered. You choose a new PIN for this device afterwards.';
+  static const startFreshConfirm = 'Delete and start fresh';
+  static const updateOfferedVersion = 'Available version: {version}';
+  static const installOfferedVersion = 'Install the available version';
+  static const fileOfferedUpdateAdvice = 'You can try the available version, or tell your administrator if the file still will not open.';
+  static const pinChooseHint = 'Choose a PIN for this device. It is what encrypts your saved copy of the work here.';
+  static const pinEnterHint = 'Enter the PIN to open your local copy.';
+  static const signInHint = 'Sign in once on this device. After that it opens with the PIN, online or offline.';
+  static const stay = 'Back';
+  static String pinTooShort(int min) => 'That PIN is short. It needs at least $min digits.';
+
+  /// The language the app's own words are drawn in.
+  static String tr(String ar, String en) => uiLanguage() ? ar : en;
+}

@@ -61,31 +61,31 @@ class _SignInScreenState extends State<SignInScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(Ar.appName, style: TextStyle(color: ErpTheme.gold, fontSize: 22, fontWeight: FontWeight.w700)),
+                  Text(En.tr(Ar.appName, En.appName), style: TextStyle(color: ErpTheme.gold, fontSize: 22, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 4),
-                  const Text(Ar.signInHint, style: TextStyle(color: ErpTheme.dim, fontSize: 13)),
+                  Text(En.tr(Ar.signInHint, En.signInHint), style: TextStyle(color: ErpTheme.dim, fontSize: 13)),
                   const SizedBox(height: 22),
-                  TextField(controller: _server, decoration: const InputDecoration(labelText: Ar.server)),
+                  TextField(controller: _server, decoration: InputDecoration(labelText: En.tr(Ar.server, En.server))),
                   const SizedBox(height: 12),
-                  TextField(controller: _email, decoration: const InputDecoration(labelText: Ar.email), autofillHints: const [AutofillHints.email]),
+                  TextField(controller: _email, decoration: InputDecoration(labelText: En.tr(Ar.email, En.email)), autofillHints: const [AutofillHints.email]),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _password,
                     obscureText: true,
                     obscuringCharacter: '*',  // the bundled Arabic face has no bullet (U+2022)
-                    decoration: const InputDecoration(labelText: Ar.password),
+                    decoration: InputDecoration(labelText: En.tr(Ar.password, En.password)),
                     onSubmitted: (_) => _submit(),
                   ),
                   const SizedBox(height: 20),
                   ElevatedButton(
                     onPressed: widget.app.busy ? null : _submit,
-                    child: Text(widget.app.busy ? '...' : Ar.signIn),
+                    child: Text(widget.app.busy ? '...' : En.tr(Ar.signIn, En.signIn)),
                   ),
                   if (widget.onBack != null) ...[
                     const SizedBox(height: 6),
                     TextButton(
                       onPressed: widget.app.busy ? null : widget.onBack,
-                      child: const Text(Ar.stay, style: TextStyle(color: ErpTheme.dim, fontSize: 12)),
+                      child: Text(En.tr(Ar.stay, En.stay), style: TextStyle(color: ErpTheme.dim, fontSize: 12)),
                     ),
                   ],
                 ],
