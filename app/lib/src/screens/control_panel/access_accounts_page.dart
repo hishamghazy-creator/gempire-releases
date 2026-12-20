@@ -375,9 +375,15 @@ class _AccessAccountsPageState extends State<AccessAccountsPage> {
                       // so they are taller than the framework's default row.
                       dataRowMinHeight: 64,
                       dataRowMaxHeight: 88,
+                      columnSpacing: 36,
                       columns: [
-                        DataColumn(label: Text(t('الموظف', 'Employee'))),
-                        DataColumn(label: Text(t('القسم', 'Department'))),
+                        DataColumn(label: CpWide(Text(t('الموظف', 'Employee')))),
+                        DataColumn(
+                          label: CpWide(
+                            Text(t('القسم', 'Department')),
+                            width: 190,
+                          ),
+                        ),
                         DataColumn(label: Text(t('تسجيل الدخول', 'Sign-in'))),
                         DataColumn(label: Text(t('المسؤول التقني', 'Technical admin'))),
                         DataColumn(label: Text(t('', ''))),
@@ -387,16 +393,23 @@ class _AccessAccountsPageState extends State<AccessAccountsPage> {
                           DataRow(
                             cells: [
                               DataCell(
-                                Text(
-                                  employee.name,
-                                  style: const TextStyle(
-                                    color: DesktopTokens.ink,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
+                                CpWide(
+                                  Text(
+                                    employee.name,
+                                    style: const TextStyle(
+                                      color: DesktopTokens.ink,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ),
-                              DataCell(Text(_departmentName(employee.departmentId, t))),
+                              DataCell(
+                                CpWide(
+                                  Text(_departmentName(employee.departmentId, t)),
+                                  width: 190,
+                                ),
+                              ),
                               DataCell(
                                 ConstrainedBox(
                                   constraints: const BoxConstraints(maxWidth: 420),

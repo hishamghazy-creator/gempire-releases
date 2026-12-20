@@ -11,6 +11,7 @@ import '../../strings.dart' show arDate;
 import '../finance/finance_widgets.dart';
 import '../hr/hr_data.dart';
 import '../hr/hr_widgets.dart';
+import 'control_panel_kit.dart';
 
 /// لوحة التحكم: the privileged administration hub, card for card with the web's
 /// `/control-panel`.
@@ -731,9 +732,10 @@ class _AuditTable extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       child: DataTable(
         headingRowColor: WidgetStateProperty.all(DesktopTokens.column),
+        columnSpacing: 36,
         columns: [
-          DataColumn(label: Text(t('متى', 'When'))),
-          DataColumn(label: Text(t('الجهة الفاعلة', 'Actor'))),
+          DataColumn(label: CpWide(Text(t('متى', 'When')), width: 210)),
+          DataColumn(label: CpWide(Text(t('الجهة الفاعلة', 'Actor')))),
           DataColumn(label: Text(t('إجراء', 'Action'))),
           DataColumn(label: Text(t('الكيان', 'Entity'))),
         ],
@@ -741,8 +743,8 @@ class _AuditTable extends StatelessWidget {
           for (final row in list)
             DataRow(
               cells: [
-                DataCell(Text(_when(row.occurredAt, rtl))),
-                DataCell(Text(row.actor)),
+                DataCell(CpWide(Text(_when(row.occurredAt, rtl)), width: 210)),
+                DataCell(CpWide(Text(row.actor))),
                 DataCell(Text(row.action)),
                 DataCell(Text(row.entity)),
               ],

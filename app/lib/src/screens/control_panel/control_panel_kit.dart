@@ -123,3 +123,20 @@ String cpFailure(ApiResult result, String what, {required bool rtl}) {
         : 'The server refused the request${result.status == null ? '' : ' (${result.status})'}.',
   };
 }
+
+/// A first-column cell with room to breathe.
+///
+/// A [DataTable] sizes every column to its content, so a short name squeezes
+/// the column the eye reads first and the rows crowd to one edge. The web
+/// gives that column a real width; this does the same for every table in the
+/// control-panel group, from one place, so the pages cannot drift apart.
+class CpWide extends StatelessWidget {
+  const CpWide(this.child, {super.key, this.width = 300});
+
+  final Widget child;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) =>
+      SizedBox(width: width, child: child);
+}
