@@ -28,6 +28,22 @@ void main() {
     expect(find.text('في الانتظار'), findsOneWidget);
   });
 
+  testWidgets('a card that cannot delete says why instead of hiding the button', (tester) async {
+    await tester.pumpWidget(_wrap(
+      const ProductionBoardCard(
+        task: post,
+        ar: true,
+        isContent: false,
+        deleteReason: 'الحذف محتاج نت',
+      ),
+    ));
+    // The card's verbs live in its expanded body.
+    await tester.tap(find.byKey(const ValueKey('board-expand-11')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('board-delete-11')), findsNothing);
+    expect(find.byKey(const ValueKey('board-delete-reason-11')), findsOneWidget);
+  });
+
   testWidgets('a card with nothing waiting draws no chip', (tester) async {
     await tester.pumpWidget(_wrap(
       const ProductionBoardCard(task: post, ar: true, isContent: false),

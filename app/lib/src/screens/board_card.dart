@@ -129,6 +129,7 @@ class ProductionBoardCard extends StatefulWidget {
     this.onAttachFile,
     this.onAddLink,
     this.queued = false,
+    this.deleteReason,
   });
   final BoardPost task;
   final BoardCardDetails? details;
@@ -174,6 +175,14 @@ class ProductionBoardCard extends StatefulWidget {
   /// without this the only trace of it would be the app bar's count, and a
   /// change nobody can see is the one that gets made twice.
   final bool queued;
+
+  /// Why the card draws no Delete button right now, in the person's own
+  /// language, when there is something worth saying. Null draws nothing.
+  ///
+  /// A button that is simply absent is a dead control by another name: the
+  /// person cannot tell whether they may not delete this card or whether the
+  /// program is offline. This is the sentence that tells them.
+  final String? deleteReason;
 
   @override
   State<ProductionBoardCard> createState() => _ProductionBoardCardState();
@@ -484,6 +493,27 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
           label: ar ? BoardAr.delete : BoardEn.delete,
           danger: true,
           onPressed: widget.onDelete,
+        )
+      else if (widget.deleteReason != null)
+        Padding(
+          padding: const EdgeInsetsDirectional.only(top: 4),
+          child: Row(
+            children: [
+              const Icon(Icons.cloud_off_outlined, size: 14, color: BoardPaint.badgeWarning),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  widget.deleteReason!,
+                  key: ValueKey('board-delete-reason-${task.postId}'),
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    height: 1.4,
+                    color: BoardPaint.badgeWarning,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
     ];
 
