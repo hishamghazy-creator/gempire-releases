@@ -159,11 +159,12 @@ class _FinancialPermissionsPageState extends State<FinancialPermissionsPage> {
           ),
           const SizedBox(height: DesktopTokens.space20),
           FinanceSurface(
-            // The web draws the fourteen codes whether or not a user is
-            // loaded: before a load they are simply all clear, and saving
-            // waits for a user. The page does the same rather than hiding the
-            // list behind an empty state the web does not have.
-            child: Column(
+            // The web draws nothing under the button until a user is loaded:
+            // its own page at user 0, before the load, is empty. So this page
+            // draws nothing either, rather than a hint the web does not have.
+            child: _loadedFor == null
+                ? const SizedBox.shrink()
+                : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // The web lays the fourteen codes out in two columns.
