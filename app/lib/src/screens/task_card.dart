@@ -39,12 +39,12 @@ class _TaskCardScreenState extends State<TaskCardScreen> {
           appBar: AppBar(
             title: Row(
               children: [
-                Text('${Ar.task} رقم ${task.taskId}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                Text('${En.tr(Ar.task, En.task)} رقم ${task.taskId}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 const SizedBox(width: 12),
                 // The badge follows the newest write, not just the row: words
                 // this PC could not keep are not "synced" by any reading.
                 if (unsaved.isNotEmpty)
-                  const SyncBadge('rejected', label: Ar.notSavedHere)
+                  SyncBadge('rejected', label: En.tr(Ar.notSavedHere, En.notSavedHere))
                 else
                   SyncBadge(task.syncState),
               ],
@@ -56,7 +56,7 @@ class _TaskCardScreenState extends State<TaskCardScreen> {
                   child: Text(
                     widget.app.lastSync == null
                         ? Ar.neverSynced
-                        : '${Ar.lastSynced} ${arTime(widget.app.lastSync!)}',
+                        : '${En.tr(Ar.lastSynced, En.lastSynced)} ${arTime(widget.app.lastSync!)}',
                     style: const TextStyle(color: ErpTheme.dim, fontSize: 11.5),
                   ),
                 ),
@@ -69,7 +69,7 @@ class _TaskCardScreenState extends State<TaskCardScreen> {
                     : const Icon(Icons.sync, size: 18),
               ),
               IconButton(
-                tooltip: Ar.close,
+                tooltip: En.tr(Ar.close, En.close),
                 onPressed: () => Navigator.of(context).maybePop(),
                 icon: const Icon(Icons.close, size: 19),
               ),
@@ -87,32 +87,32 @@ class _TaskCardScreenState extends State<TaskCardScreen> {
                   _Chip(text: arStatus(task.status), color: ErpTheme.text),
                   const SizedBox(width: 8),
                   if ((task.dueDate ?? '').isNotEmpty)
-                    _Chip(text: '${Ar.due} ${arDate(task.dueDate)}', color: ErpTheme.dim),
+                    _Chip(text: '${En.tr(Ar.due, En.due)} ${arDate(task.dueDate)}', color: ErpTheme.dim),
                   const Spacer(),
                   OutlinedButton(
                     onPressed: () => _edit(context),
-                    child: const Text(Ar.editTitleStatus),
+                    child: Text(En.tr(Ar.editTitleStatus, En.editTitleStatus)),
                   ),
                 ],
               ),
               _WriteStates(app: widget.app, task: task, unsaved: unsaved),
               const SizedBox(height: 26),
-              const Text(Ar.comments, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
+              Text(En.tr(Ar.comments, En.comments), style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
               const SizedBox(height: 8),
               for (final c in comments) _CommentRow(op: c),
               if (comments.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(bottom: 8),
-                  child: Text(Ar.noComments, style: TextStyle(color: ErpTheme.dim, fontSize: 12.5)),
+                  child: Text(En.tr(Ar.noComments, En.noComments), style: TextStyle(color: ErpTheme.dim, fontSize: 12.5)),
                 ),
               const SizedBox(height: 10),
               TextField(
                 controller: _comment,
                 minLines: 2,
                 maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: Ar.writeComment,
-                  hintText: Ar.commentHint,
+                decoration: InputDecoration(
+                  labelText: En.tr(Ar.writeComment, En.writeComment),
+                  hintText: En.tr(Ar.commentHint, En.commentHint),
                 ),
               ),
               const SizedBox(height: 10),
@@ -125,11 +125,11 @@ class _TaskCardScreenState extends State<TaskCardScreen> {
                     widget.app.addComment(task.taskId, text);
                     _comment.clear();
                   },
-                  child: const Text(Ar.saveComment),
+                  child: Text(En.tr(Ar.saveComment, En.saveComment)),
                 ),
               ),
               const SizedBox(height: 26),
-              const Text(Ar.files, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
+              Text(En.tr(Ar.files, En.files), style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
               const SizedBox(height: 8),
               _AttachControl(online: widget.app.online),
             ],
@@ -151,15 +151,15 @@ class _TaskCardScreenState extends State<TaskCardScreen> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: ErpTheme.card,
-        title: const Text(Ar.editCard, style: TextStyle(fontSize: 15)),
+        title: Text(En.tr(Ar.editCard, En.editCard), style: TextStyle(fontSize: 15)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: title, decoration: const InputDecoration(labelText: Ar.title)),
+            TextField(controller: title, decoration: InputDecoration(labelText: En.tr(Ar.title, En.title))),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: status,
-              decoration: const InputDecoration(labelText: Ar.status),
+              decoration: InputDecoration(labelText: En.tr(Ar.status, En.status)),
               items: [
                 for (final st in [current, ...allowed.where((s) => s != current)])
                   DropdownMenuItem(value: st, child: Text(arStatus(st), style: const TextStyle(fontSize: 13))),
@@ -169,7 +169,7 @@ class _TaskCardScreenState extends State<TaskCardScreen> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text(Ar.cancel)),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(En.tr(Ar.cancel, En.cancel))),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
@@ -199,11 +199,11 @@ class _AttachControl extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: null,
             icon: const Icon(Icons.attach_file, size: 16),
-            label: const Text(Ar.attach),
+            label: Text(En.tr(Ar.attach, En.attach)),
           ),
           const SizedBox(width: 10),
-          const Expanded(
-            child: Text(Ar.attachNotReady,
+          Expanded(
+            child: Text(En.tr(Ar.attachNotReady, En.attachNotReady),
                 style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
           ),
         ],
@@ -219,13 +219,13 @@ class _AttachControl extends StatelessWidget {
         children: [
           const Icon(Icons.cloud_off_outlined, size: 17, color: ErpTheme.amber),
           const SizedBox(width: 10),
-          const Expanded(
+          Expanded(
             child: Text(
-              Ar.attachOffline,
+              En.tr(Ar.attachOffline, En.attachOffline),
               style: TextStyle(color: ErpTheme.amber, fontSize: 12.5),
             ),
           ),
-          TextButton(onPressed: null, child: const Text(Ar.attach)),
+          TextButton(onPressed: null, child: Text(En.tr(Ar.attach, En.attach))),
         ],
       ),
     );
@@ -257,9 +257,9 @@ class _CommentRow extends StatelessWidget {
     final label = landed
         ? Ar.sent
         : switch (op.state) {
-            'conflict' => Ar.conflict,
-            'rejected' => Ar.refused,
-            _ => Ar.waiting,
+            'conflict' => En.tr(Ar.conflict, En.conflict),
+            'rejected' => En.tr(Ar.refused, En.refused),
+            _ => En.tr(Ar.waiting, En.waiting),
           };
     final reason = arSyncNote(op.lastError);
     return Container(
@@ -379,14 +379,14 @@ class _UnsavedBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _StateBox(
-      title: Ar.unsavedTitle,
+      title: En.tr(Ar.unsavedTitle, En.unsavedTitle),
       color: ErpTheme.red,
       children: [
         for (final write in writes) ...[
           Text(_words(write), style: const TextStyle(fontSize: 13)),
           const SizedBox(height: 4),
           Text(
-            '${Ar.unsavedBody} ${arUnsavedReason(code: write.code, message: write.message)}',
+            '${En.tr(Ar.unsavedBody, En.unsavedBody)} ${arUnsavedReason(code: write.code, message: write.message)}',
             style: const TextStyle(color: ErpTheme.red, fontSize: 12, height: 1.5),
           ),
           const SizedBox(height: 8),
@@ -394,9 +394,9 @@ class _UnsavedBlock extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              ElevatedButton(onPressed: () => _retry(context, write), child: const Text(Ar.tryAgain)),
-              OutlinedButton(onPressed: () => _copy(context, write), child: const Text(Ar.copyOut)),
-              TextButton(onPressed: () => _dismiss(context, write), child: const Text(Ar.dismissUnsaved)),
+              ElevatedButton(onPressed: () => _retry(context, write), child: Text(En.tr(Ar.tryAgain, En.tryAgain))),
+              OutlinedButton(onPressed: () => _copy(context, write), child: Text(En.tr(Ar.copyOut, En.copyOut))),
+              TextButton(onPressed: () => _dismiss(context, write), child: Text(En.tr(Ar.dismissUnsaved, En.dismissUnsaved))),
             ],
           ),
           const SizedBox(height: 10),
@@ -416,7 +416,7 @@ class _UnsavedBlock extends StatelessWidget {
   void _retry(BuildContext context, UnsavedWrite write) {
     final queued = app.retryUnsaved(write.id);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(queued ? Ar.waitingTitle : Ar.stillCannotSave)),
+      SnackBar(content: Text(queued ? En.tr(Ar.waitingTitle, En.waitingTitle) : Ar.stillCannotSave)),
     );
   }
 
@@ -427,11 +427,11 @@ class _UnsavedBlock extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: ErpTheme.card,
-        title: const Text(Ar.dismissUnsavedTitle, style: TextStyle(fontSize: 15)),
-        content: const Text(Ar.dismissUnsavedBody, style: TextStyle(fontSize: 13, height: 1.6)),
+        title: Text(En.tr(Ar.dismissUnsavedTitle, En.dismissUnsavedTitle), style: TextStyle(fontSize: 15)),
+        content: Text(En.tr(Ar.dismissUnsavedBody, En.dismissUnsavedBody), style: TextStyle(fontSize: 13, height: 1.6)),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text(Ar.stay)),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text(Ar.dismissUnsavedConfirm)),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(En.tr(Ar.dismissUnsavedConfirm, En.dismissUnsavedConfirm))),
         ],
       ),
     );
@@ -441,7 +441,7 @@ class _UnsavedBlock extends StatelessWidget {
   Future<void> _copy(BuildContext context, UnsavedWrite write) async {
     await Clipboard.setData(ClipboardData(text: _words(write)));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(Ar.copiedOut)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(En.tr(Ar.copiedOut, En.copiedOut))));
   }
 }
 
@@ -460,7 +460,7 @@ class _RefusedBlock extends StatelessWidget {
     // is nothing to send back, and offering it would be a button that lies.
     final theirs = app.tasks.any((t) => t.taskId == task.taskId);
     return _StateBox(
-      title: Ar.refusedTitle,
+      title: En.tr(Ar.refusedTitle, En.refusedTitle),
       color: ErpTheme.red,
       children: [
         for (final op in writes) ...[
@@ -474,13 +474,13 @@ class _RefusedBlock extends StatelessWidget {
           runSpacing: 8,
           children: [
             if (theirs)
-              ElevatedButton(onPressed: () => _retry(context), child: const Text(Ar.tryAgain)),
-            OutlinedButton(onPressed: () => _takeServer(context), child: const Text(Ar.takeServerValue)),
+              ElevatedButton(onPressed: () => _retry(context), child: Text(En.tr(Ar.tryAgain, En.tryAgain))),
+            OutlinedButton(onPressed: () => _takeServer(context), child: Text(En.tr(Ar.takeServerValue, En.takeServerValue))),
           ],
         ),
         if (!theirs) ...[
           const SizedBox(height: 6),
-          const Text(Ar.retryNotOffered, style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
+          Text(En.tr(Ar.retryNotOffered, En.retryNotOffered), style: TextStyle(color: ErpTheme.dim, fontSize: 11.5)),
         ],
       ],
     );
@@ -488,7 +488,7 @@ class _RefusedBlock extends StatelessWidget {
 
   String _ownWords(OutboxOp op) {
     final own = op.ownChanges;
-    if (own.isEmpty) return Ar.yourText;
+    if (own.isEmpty) return En.tr(Ar.yourText, En.yourText);
     return own.entries.map((e) => '${arFieldName(e.key)}: ${e.value}').join(' · ');
   }
 
@@ -511,7 +511,7 @@ class _RefusedBlock extends StatelessWidget {
 
   void _takeServer(BuildContext context) {
     app.takeServerValue(task.taskId);
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(Ar.tookServerValue)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(En.tr(Ar.tookServerValue, En.tookServerValue))));
   }
 }
 
@@ -523,10 +523,10 @@ class _WaitingBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _StateBox(
-        title: Ar.waitingTitle,
+        title: En.tr(Ar.waitingTitle, En.waitingTitle),
         color: ErpTheme.amber,
         children: [
-          const Text(Ar.waitingBody, style: TextStyle(color: ErpTheme.dim, fontSize: 12)),
+          Text(En.tr(Ar.waitingBody, En.waitingBody), style: TextStyle(color: ErpTheme.dim, fontSize: 12)),
           const SizedBox(height: 8),
           for (final op in ops) _WaitingRow(op: op),
         ],

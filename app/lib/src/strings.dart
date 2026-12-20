@@ -664,6 +664,57 @@ String arTime(DateTime t) =>
 /// the web's register, and the ones the web does have are its own wording -
 /// "Sign in", "Back", "Open", "Email", "Password".
 class En {
+  static const attendance = 'Attendance punch';
+  static const accountMenu = 'Account';
+  static const today = 'Today';
+  static const edit = 'Edit';
+  static const task = 'Task';
+  static const close = 'Close';
+  static const comments = 'Comments';
+  static const title = 'Title';
+  static const status = 'Status';
+  static const cancel = 'Cancel';
+  static const attach = 'Attach files';
+  static const overdue = 'Late';
+  static const boardView = 'Board view';
+  static const nothingAssigned = 'Nothing is assigned to you right now.';
+  static const notSavedNoLongerYours = 'Not saved · no longer yours';
+  static const noDate = 'No date';
+  static const thisWeek = 'This week';
+  static const later = 'Later';
+  static const due = 'Due';
+  static const notSavedHere = 'Not saved on this device';
+  static const yourText = 'Your text';
+  static const noLongerShared = 'This record is no longer shared with you';
+  static const lastSynced = 'Last synced';
+  static const editTitleStatus = 'Edit title and status';
+  static const noComments = 'No comments yet.';
+  static const writeComment = 'Write a comment';
+  static const commentHint = 'Saved on this device first, and sent when the connection comes back.';
+  static const saveComment = 'Save comment';
+  static const files = 'Files';
+  static const editCard = 'Edit card';
+  static const attachNotReady = 'Attaching files is not in this build yet.';
+  static const attachOffline = 'Attaching files needs a connection.';
+  static const conflict = 'Not saved · conflict';
+  static const refused = 'Not saved · refused';
+  static const waiting = 'Saved here · waiting';
+  static const unsavedTitle = 'This device could not save what you wrote';
+  static const unsavedBody = 'This text is not saved on this device, and it is lost if you close the program.';
+  static const tryAgain = 'Try again';
+  static const copyOut = 'Copy the text';
+  static const dismissUnsaved = 'Discard this copy';
+  static const dismissUnsavedTitle = 'Discard this text?';
+  static const dismissUnsavedBody = 'It leaves the screen and is never sent to the server. If you still need it, copy it first.';
+  static const dismissUnsavedConfirm = 'Discard';
+  static const copiedOut = 'Copied. Paste it wherever you like.';
+  static const refusedTitle = 'The server refused your write';
+  static const takeServerValue = 'Take the server\'s';
+  static const retryNotOffered = 'This task is not with you right now, so there is nothing to send again.';
+  static const tookServerValue = 'Your text was removed and the card now shows the server\'s copy.';
+  static const waitingTitle = 'Saved here · waiting';
+  static const waitingBody = 'It goes on its own as soon as the line is back.';
+
 
   static const errorGeneric = 'Something went wrong.';
   static const startupStorageBody = 'This device would not let the program read its own secure storage, so it cannot open your data.';
