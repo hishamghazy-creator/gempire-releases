@@ -39,7 +39,7 @@ class _SignInScreenState extends State<SignInScreen> {
       serverAddress: _server.text.trim(),
     );
     if (mounted && widget.app.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(arAppMessage(widget.app.error))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(uiMessage(widget.app.error))));
     }
   }
 

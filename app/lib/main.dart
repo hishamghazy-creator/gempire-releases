@@ -239,13 +239,13 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
       home: !_loaded
           ? _startupStorageFailed
               ? FileBlockedFrame(
-                  title: Ar.fileBlockedTitle,
+                  title: En.tr(Ar.fileBlockedTitle, En.fileBlockedTitle),
                   children: [
                     const SizedBox(height: 14),
-                    const Text(Ar.startupStorageBody,
+                    Text(En.tr(Ar.startupStorageBody, En.startupStorageBody),
                         style: TextStyle(color: ErpTheme.text, fontSize: 13.5, height: 1.6)),
                     const SizedBox(height: 16),
-                    const Text(Ar.startupStorageAdvice,
+                    Text(En.tr(Ar.startupStorageAdvice, En.startupStorageAdvice),
                         style: TextStyle(color: ErpTheme.dim, fontSize: 12.5, height: 1.6)),
                     const SizedBox(height: 18),
                     Align(
@@ -253,7 +253,7 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
                       child: ElevatedButton(
                         key: const ValueKey('startup-storage-retry'),
                         onPressed: _retryStartup,
-                        child: const Text(Ar.startupStorageRetry),
+                        child: Text(En.tr(Ar.startupStorageRetry, En.startupStorageRetry)),
                       ),
                     ),
                   ],

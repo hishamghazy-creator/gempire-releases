@@ -66,7 +66,7 @@ class _PinGateScreenState extends State<PinGateScreen> {
       await widget.app.unlock(pin);
     }
     if (mounted && widget.app.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(arAppMessage(widget.app.error))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(uiMessage(widget.app.error))));
     }
   }
 
@@ -248,7 +248,7 @@ class _FileBlockedPanel extends StatelessWidget {
         ),
         if (app.error != null) ...[
           const SizedBox(height: 10),
-          Text(arAppMessage(app.error),
+          Text(uiMessage(app.error),
               style: const TextStyle(color: ErpTheme.red, fontSize: 12.5, height: 1.6)),
         ],
         const SizedBox(height: 4),

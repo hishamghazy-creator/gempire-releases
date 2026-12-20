@@ -619,6 +619,19 @@ const _appMessages = <String, String>{
 
 final _hasArabic = RegExp(r'[\u0600-\u06FF]');
 
+/// The same message in the language the app is drawing.
+///
+/// The app's own errors are English sentences already, so English shows them as
+/// they are; anything that is not English is replaced by one plain sentence
+/// rather than shown raw, because a raw exception is not a sentence.
+String uiMessage(String? raw) {
+  if (uiLanguage()) return arAppMessage(raw);
+  final text = (raw ?? '').trim();
+  if (text.isEmpty) return '';
+  if (_hasArabic.hasMatch(text)) return En.errorGeneric;
+  return text.replaceFirst(RegExp(r'^(Bad state|Exception): '), '');
+}
+
 String arAppMessage(String? raw) {
   if (raw == null || raw.isEmpty) return '';
   final text = raw.trim();
@@ -651,6 +664,11 @@ String arTime(DateTime t) =>
 /// the web's register, and the ones the web does have are its own wording -
 /// "Sign in", "Back", "Open", "Email", "Password".
 class En {
+
+  static const errorGeneric = 'Something went wrong.';
+  static const startupStorageBody = 'This device would not let the program read its own secure storage, so it cannot open your data.';
+  static const startupStorageAdvice = 'Close the program and open it again. If it says this again, restart the PC; the program has changed nothing on disk.';
+  static const startupStorageRetry = 'Try again';
   static const notifications = 'Communication notifications';
 
   static const appName = 'G-Empire';
