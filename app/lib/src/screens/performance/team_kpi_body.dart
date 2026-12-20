@@ -46,8 +46,11 @@ class TeamKpiBody extends StatelessWidget {
       // 'Team KPIs' with this string. The audit's table gives the longer one.
       title: t('مؤشرات الفريق', 'Team KPIs'),
       description: t(
-        'آخر 30 يوم. المدير بيشوف الكل وبيقدر يضيف مؤشرات جديدة، وكل واحد بيشوف أرقامه.',
-        'Last 30 days. Managers see everyone and can add their own KPIs; everyone else sees their own numbers.',
+        // The server answers with the month to date: the page sends no from/to,
+        // so a 30-day window was a promise the data did not keep. The sentence
+        // says what the figures actually cover.
+        'الشهر الحالي حتى الآن. المدير بيشوف الكل وبيقدر يضيف مؤشرات جديدة، وكل واحد بيشوف أرقامه.',
+        'The month so far. Managers see everyone and can add their own KPIs; everyone else sees their own numbers.',
       ),
       refreshLabel: loading
           ? t('جارٍ التحديث...', 'Refreshing...')

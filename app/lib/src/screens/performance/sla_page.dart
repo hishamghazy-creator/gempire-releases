@@ -89,12 +89,15 @@ class _SlaPageState extends State<SlaPage> {
       }
       final configured = rows?.where((row) => row.isConfigured).length;
 
-      // The web's own page head: eyebrow SC-43 (a ticket code left in its
-      // interface), the long title, and the sentence about configuring targets
-      // by client tier and service type. It carries no refresh button, so
-      // neither does this one.
+      // The web's page head, minus one thing: the web prints a ticket code,
+      // SC-43, as its eyebrow - a leftover in its markup, not a section name.
+      // Parity with a bug is not parity, so the eyebrow is the section this
+      // page lives in, the same 'الأداء' / 'Performance' the sibling KPI page
+      // draws (team_kpi_body.dart). The long title and the sentence about
+      // configuring targets by client tier and service type are the web's own.
+      // It carries no refresh button, so neither does this one.
       return FinancePageBody(
-        eyebrow: 'SC-43',
+        eyebrow: t('الأداء', 'Performance'),
         title: t(
           'إعدادات اتفاقية مستوى الخدمة (SLA)',
           'SLA settings',
