@@ -228,44 +228,50 @@ class _ArchivedRoomsPageState extends State<ArchivedRoomsPage> {
               description: _t('المحادثة اللي بتأرشفها تظهر هنا وتقدر ترجّعها.', 'A room you archive appears here and can be restored.'),
               icon: Icons.archive_outlined,
             )
-          : ListView.separated(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: _rooms.length,
-              separatorBuilder: (_, _) => const Divider(height: 1, color: DesktopTokens.hairline),
-              itemBuilder: (context, index) {
-                final room = _rooms[index];
-                final label = room.title?.trim().isNotEmpty == true ? room.title! : '#${room.roomId}';
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          label,
-                          style: const TextStyle(color: DesktopTokens.ink, fontSize: 12.5, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      CommChip(room.roomType, tone: CommTone.neutral),
-                      const SizedBox(width: 10),
-                      Text(
-                        commDay(room.archivedAt, arabic: _arabic),
-                        style: const TextStyle(color: DesktopTokens.meta, fontSize: 11),
-                      ),
-                      const SizedBox(width: 10),
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: DesktopTokens.ink,
-                          side: const BorderSide(color: DesktopTokens.hairline),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-                          textStyle: commTextStyle(context, size: 11.5, weight: FontWeight.w600),
-                        ),
-                        onPressed: _busy ? null : () => _restore(room.roomId),
-                        child: Text(_t('رجّع', 'Restore')),
-                      ),
+          // The web's table: الغرفة | النوع | مؤرشف, the room type raw, the
+          // archived stamp with its time of day, and استعادة at the end.
+          : SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CommTableRow(
+                    header: true,
+                    cells: [
+                      CommCell(_t('الغرفة', 'Room'), head: true),
+                      CommCell(_t('النوع', 'Type'), width: 110, head: true),
+                      CommCell(_t('مؤرشف', 'Archived'), width: 240, head: true),
+                      const SizedBox(width: 110),
                     ],
                   ),
-                );
-              },
+                  for (final room in _rooms)
+                    CommTableRow(
+                      cells: [
+                        CommCell(
+                          room.title?.trim().isNotEmpty == true ? room.title! : commRef(room.roomId),
+                          strong: true,
+                        ),
+                        CommCell(room.roomType, width: 110, color: DesktopTokens.secondary),
+                        CommCell(commStamp(room.archivedAt, arabic: _arabic), width: 240, color: DesktopTokens.meta),
+                        SizedBox(
+                          width: 110,
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: DesktopTokens.ink,
+                                side: const BorderSide(color: DesktopTokens.hairline),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                                textStyle: commTextStyle(context, size: 11.5, weight: FontWeight.w600),
+                              ),
+                              onPressed: _busy ? null : () => _restore(room.roomId),
+                              child: Text(_t('استعادة', 'Restore')),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
             ),
     );
   }
