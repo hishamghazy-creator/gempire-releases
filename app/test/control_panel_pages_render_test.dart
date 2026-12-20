@@ -28,6 +28,7 @@ import 'package:gempire_desktop/src/screens/control_panel/escalations_page.dart'
 import 'package:gempire_desktop/src/screens/control_panel/follow_ups_page.dart';
 import 'package:gempire_desktop/src/screens/control_panel/system_page.dart';
 import 'package:gempire_desktop/src/screens/control_panel/workspace_modules_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/workspace_visibility_page.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
 Future<void> _loadFont(String family, String path) async {
@@ -183,6 +184,29 @@ Map<String, Object?> _communication() => {
     ],
   },
   '/communications/policies': {'items': <Object?>[]},
+};
+
+Map<String, Object?> _visibility() => {
+  '/internal/workspace/visibility': {
+    'module': 'work',
+    'description': 'Tasks, Operations Pipeline, Cancellations, Approvals, Publishing Station.',
+    'role_defaults': {
+      'owner': true,
+      'operations_manager': true,
+      'operations_coordinator': true,
+      'account_manager': true,
+      'team_leader': true,
+      'team_member': true,
+    },
+    'departments': [
+      {'name': 'MANAGMENT TEAM', 'is_visible': null},
+      {'name': 'ACCOUNT MANAGMENT', 'is_visible': null},
+      {'name': 'CONTENT TEAM', 'is_visible': null},
+      {'name': 'DESIGN TEAM', 'is_visible': null},
+      {'name': 'PHOTOGRAPHY', 'is_visible': null},
+      {'name': 'VIDEOGRAPHY', 'is_visible': null},
+    ],
+  },
 };
 
 Map<String, Object?> _escalations() => {
@@ -379,6 +403,17 @@ void main() {
     expect(find.text('114'), findsWidgets);
     expect(find.text('app_user'), findsOneWidget);
     expect(find.text('53'), findsOneWidget);
+  });
+
+  testWidgets('control panel: workspace visibility', (tester) async {
+    await _render(
+      tester,
+      ControlPanelWorkspaceVisibilityPage(api: _api(_visibility())),
+      'control_workspace_visibility.png',
+    );
+    expect(find.text('ظهور مساحة العمل'), findsOneWidget);
+    expect(find.text('Owner'), findsOneWidget);
+    expect(find.text('MANAGMENT TEAM'), findsOneWidget);
   });
 
   testWidgets('escalations: the empty queue', (tester) async {

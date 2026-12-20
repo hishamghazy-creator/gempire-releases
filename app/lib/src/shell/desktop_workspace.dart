@@ -19,6 +19,7 @@ import '../screens/control_panel/escalations_page.dart';
 import '../screens/control_panel/follow_ups_page.dart';
 import '../screens/control_panel/system_page.dart';
 import '../screens/control_panel/workspace_modules_page.dart';
+import '../screens/control_panel/workspace_visibility_page.dart';
 import '../screens/communication/comm_models.dart';
 import '../screens/communication/communication_center_page.dart';
 import '../screens/communication/communication_pages.dart';
@@ -112,6 +113,7 @@ const kScreenRoutes = <String>{
   '/control-panel/backup',
   '/control-panel/backup-schedule',
   '/control-panel/workspace-modules',
+  '/control-panel/workspace-visibility',
   '/control-panel/system',
   // The work and log rows the web keeps outside the group but on the rail.
   '/escalations',
@@ -463,6 +465,8 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
             return ControlPanelBackupSchedulePage(api: api);
           case '/control-panel/workspace-modules':
             return ControlPanelWorkspaceModulesPage(api: api);
+          case '/control-panel/workspace-visibility':
+            return ControlPanelWorkspaceVisibilityPage(api: api);
           case '/control-panel/system':
             return ControlPanelSystemPage(api: api);
           case '/escalations':

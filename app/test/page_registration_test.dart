@@ -39,6 +39,7 @@ import 'package:gempire_desktop/src/screens/control_panel/escalations_page.dart'
 import 'package:gempire_desktop/src/screens/control_panel/follow_ups_page.dart';
 import 'package:gempire_desktop/src/screens/control_panel/system_page.dart';
 import 'package:gempire_desktop/src/screens/control_panel/workspace_modules_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/workspace_visibility_page.dart';
 import 'package:gempire_desktop/src/screens/leave_page.dart';
 import 'package:gempire_desktop/src/screens/notifications.dart';
 import 'package:gempire_desktop/src/screens/performance/kpi_performance_page.dart';
@@ -95,6 +96,7 @@ const pageRoutes = <String, Type>{
   '/control-panel/backup': ControlPanelBackupPage,
   '/control-panel/backup-schedule': ControlPanelBackupSchedulePage,
   '/control-panel/workspace-modules': ControlPanelWorkspaceModulesPage,
+  '/control-panel/workspace-visibility': ControlPanelWorkspaceVisibilityPage,
   '/control-panel/system': ControlPanelSystemPage,
   '/escalations': EscalationsPage,
   '/follow-ups': FollowUpsPage,
