@@ -177,6 +177,21 @@ class OutboxOp {
   /// shown to them after the record stops being theirs.
   Map<String, dynamic> get ownChanges =>
       ((payload['changes'] as Map?) ?? const {}).cast<String, dynamic>();
+
+  /// What this person is shown for the record while the write waits, when it
+  /// is not a field the server merges.
+  ///
+  /// A queued move, for instance, has no field of its own to merge: the server
+  /// decides which stage row the card lands on. Its `shown` values put the
+  /// card where the person sent it so the board does not argue with them, and
+  /// they are never sent as a merge and never used to decide the write landed.
+  Map<String, dynamic> get shownChanges =>
+      ((payload['shown'] as Map?) ?? const {}).cast<String, dynamic>();
+
+  /// The route parameters of an action (`move`, `submit`, ...). An update has
+  /// none: its whole meaning is [ownChanges].
+  Map<String, dynamic>? get actionBody =>
+      (payload['body'] as Map?)?.cast<String, dynamic>();
 }
 
 class MutationOutcome {

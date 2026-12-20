@@ -163,6 +163,10 @@ class AppState extends ChangeNotifier {
   /// data port). Null while locked: the key is out of the process then.
   LocalStore? get store => _store;
 
+  /// The sync engine, for the screens that queue a write themselves (the
+  /// board's own verbs). Null before an account is open.
+  SyncEngine? get engine => _engine;
+
   bool get signedIn => account != null;
   bool get ready => _engine != null;
   String get userName => (account?['name'] as String?) ?? '';
