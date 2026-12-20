@@ -443,31 +443,56 @@ class FinanceEmptyState extends StatelessWidget {
   final String eyebrow;
   final String title, description;
 
+  /// The web's empty state is a strip, not loose text: the title and the
+  /// sentence sit inside a tinted, hairlined box on the card. The words matched
+  /// before this and the box did not, which is the difference a person reads as
+  /// two different programs.
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 34),
+    padding: const EdgeInsets.only(top: 16, bottom: 8),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (eyebrow.isNotEmpty) ...[
           Center(child: FinanceEyebrow(eyebrow)),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
         ],
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: _style(context, 24, bold: true),
-        ),
-        const SizedBox(height: 28),
-        Text(
-          description,
-          textAlign: TextAlign.center,
-          style: _style(context, 15, muted: true),
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: DesktopTokens.space24,
+            vertical: DesktopTokens.space20,
+          ),
+          decoration: BoxDecoration(
+            color: DesktopTokens.accentSoft.withValues(alpha: 0.35),
+            border: Border.all(
+              color: DesktopTokens.accent.withValues(alpha: 0.45),
+            ),
+            borderRadius: BorderRadius.circular(DesktopTokens.radiusSmall),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: _style(context, 17, bold: true),
+              ),
+              if (description.isNotEmpty) ...[
+                const SizedBox(height: DesktopTokens.space12),
+                Text(
+                  description,
+                  textAlign: TextAlign.center,
+                  style: _style(context, 13.5, muted: true),
+                ),
+              ],
+            ],
+          ),
         ),
       ],
     ),
   );
 }
+
 
 class FinanceSurface extends StatelessWidget {
   const FinanceSurface({super.key, required this.child});
