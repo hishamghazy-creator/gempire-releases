@@ -955,13 +955,22 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
           const Icon(Icons.videocam_outlined, size: 16, color: DesktopTokens.secondary),
           const SizedBox(width: 8),
           if (session == null) ...[
-            Text(
-              _t('مفيش اجتماع شغال', 'No active meeting'),
-              style: const TextStyle(color: DesktopTokens.meta, fontSize: 11.5),
+            Flexible(
+              child: Text(
+                _t('لا يوجد اجتماع نشط', 'No active meeting'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: DesktopTokens.meta, fontSize: 11.5),
+              ),
             ),
-            const Spacer(),
+            const SizedBox(width: 10),
+            // The web labels both dropdowns: المزوّد and النوع. Without the
+            // second one the type was hard-coded to video, so an audio
+            // meeting could not be started from here at all.
+            Text(_t('المزوّد', 'Provider'), style: const TextStyle(color: DesktopTokens.meta, fontSize: 11)),
+            const SizedBox(width: 6),
             SizedBox(
-              width: 150,
+              width: 140,
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
                   value: _providerCode.isEmpty ? null : _providerCode,
@@ -977,6 +986,25 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
                 ),
               ),
             ),
+            const SizedBox(width: 10),
+            Text(_t('النوع', 'Type'), style: const TextStyle(color: DesktopTokens.meta, fontSize: 11)),
+            const SizedBox(width: 6),
+            SizedBox(
+              width: 116,
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: _meetingType,
+                  isExpanded: true,
+                  dropdownColor: DesktopTokens.overlay,
+                  style: commTextStyle(context, size: 12, weight: FontWeight.w400),
+                  items: [
+                    DropdownMenuItem(value: 'video', child: Text(_t('فيديو', 'Video'))),
+                    DropdownMenuItem(value: 'voice', child: Text(_t('صوت فقط', 'Voice only'))),
+                  ],
+                  onChanged: (value) => setState(() => _meetingType = value ?? 'video'),
+                ),
+              ),
+            ),
             const SizedBox(width: 8),
             OutlinedButton(
               style: OutlinedButton.styleFrom(
@@ -986,7 +1014,7 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
                 textStyle: commTextStyle(context, size: 12, weight: FontWeight.w600),
               ),
               onPressed: _busy || _providerCode.isEmpty ? null : () => _startMeeting(room.roomId),
-              child: Text(_t('ابدأ اجتماع', 'Start meeting')),
+              child: Text(_t('بدء الاجتماع', 'Start meeting')),
             ),
           ] else ...[
             Expanded(

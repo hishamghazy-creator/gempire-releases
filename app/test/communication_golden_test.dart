@@ -419,6 +419,18 @@ void main() {
     );
   });
 
+  testWidgets('communication center: the meeting block carries provider and type', (tester) async {
+    await _open(tester, '/communications');
+    await tester.ensureVisible(find.text('فريق ميديجلو').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('فريق ميديجلو').first);
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(DesktopWorkspace),
+      matchesGoldenFile('goldens/comm_center_meeting.png'),
+    );
+  });
+
   testWidgets('communication notifications', (tester) async {
     await _open(tester, '/communications/notifications');
     await expectLater(
