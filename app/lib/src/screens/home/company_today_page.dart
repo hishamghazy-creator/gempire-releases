@@ -119,6 +119,7 @@ class _CompanyTodayPageState extends State<CompanyTodayPage> {
   List<_ExceptionRow> _exceptions = const [];
   int? _cachedRecords;
   String? _quickNote;
+  String? _feedNote;
 
   PageApi get _api => widget.api;
   int? get _myId => widget.app.account?['user_id'] as int?;
@@ -774,11 +775,59 @@ class _CompanyTodayPageState extends State<CompanyTodayPage> {
     );
   }
 
+  /// Every unread notification, read - the same queued write the bell uses.
+  /// One row that the server already has as read is a no-op, so pressing twice
+  /// is harmless.
+  void _markAllRead() {
+    final unread = widget.app.notifications
+        .where((notification) => notification.unread)
+        .toList();
+    for (final notification in unread) {
+      widget.app.markNotificationRead(notification.notificationId);
+    }
+    setState(() {
+      _feedNote = unread.isEmpty
+          ? _t('مفيش إشعارات جديدة.', 'Nothing is unread.')
+          : _t(
+              'اتعلّم ${unread.length} إشعار كمقروء.',
+              '${unread.length} notifications marked read.',
+            );
+    });
+  }
+
+  /// Mobile alerts are switched on from the phone, which is the device that
+  /// carries them. The card says so rather than drawing a button that cannot
+  /// do anything on a PC.
+  Future<void> _explainMobileAlerts() => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(_t('تنبيهات الموبايل', 'Mobile alerts')),
+      content: Text(
+        _t(
+          'تنبيهات الموبايل بتتشغّل من تطبيق الموبايل، وهو الجهاز اللي بيستقبلها. مفيش تنبيهات موبايل على الكمبيوتر.',
+          'Mobile alerts are turned on from the phone app, which is the device that receives them. A PC has no mobile alerts.',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(_t('تمام', 'OK')),
+        ),
+      ],
+    ),
+  );
+
   /// 8. Everything the system recorded, in the order the server sends it.
   ///
-  /// The two buttons are drawn because the web draws them. They are not wired:
-  /// the owner feed's own write paths are not in this build, and a button that
-  /// posts a guessed path is worse than one that says it is not ready.
+  /// The web draws two buttons on this card and both are live here.
+  ///
+  /// علّم الكل كمقروء marks every unread notification read through the engine's
+  /// own write - the same queued `notification/read` the bell uses - so it
+  /// works offline and cannot double-post.
+  ///
+  /// شغّل تنبيهات الموبايل is a phone setting: this build has no push channel,
+  /// so the button says where alerts are turned on instead of pretending to
+  /// have turned them on.
   Widget _activity() {
     final title = _t(
       'كل اللي سجّله النظام ($_unseen)',
@@ -789,7 +838,7 @@ class _CompanyTodayPageState extends State<CompanyTodayPage> {
       title: title,
       trailing: FinanceButton(
         label: _t('علّم الكل كمقروء', 'Mark all read'),
-        onPressed: null,
+        onPressed: _markAllRead,
       ),
       headingGap: DesktopTokens.space16,
       child: Column(
@@ -799,10 +848,17 @@ class _CompanyTodayPageState extends State<CompanyTodayPage> {
             alignment: AlignmentDirectional.centerStart,
             child: FinanceButton(
               label: _t('شغّل تنبيهات الموبايل', 'Turn on mobile alerts'),
-              onPressed: null,
+              onPressed: () => unawaited(_explainMobileAlerts()),
             ),
           ),
           const SizedBox(height: DesktopTokens.space12),
+          if (_feedNote != null) ...[
+            Text(
+              _feedNote!,
+              style: const TextStyle(color: DesktopTokens.accent, fontSize: 12.5),
+            ),
+            const SizedBox(height: DesktopTokens.space12),
+          ],
           if (_feed.isEmpty)
             HrEmpty(_t('مفيش حاجة اتسجلت لسه.', 'Nothing recorded yet.'))
           else
