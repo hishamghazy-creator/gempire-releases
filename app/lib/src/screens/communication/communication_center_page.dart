@@ -714,9 +714,12 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
     );
   }
 
+  /// "2 مشاركين" / "2 participants", one form each: the web counts with
+  /// L.Count, so Arabic reads مشارك for one and مشاركين for the rest.
   String _participantsLabel(CommRoom room) {
     final count = room.present.length;
-    return _t('$count مشارك', '$count participant${count == 1 ? '' : 's'}');
+    final unit = _t(count == 1 ? 'مشارك' : 'مشاركين', count == 1 ? 'participant' : 'participants');
+    return '$count $unit';
   }
 
   String _roomLabel(CommRoom room) {
@@ -913,7 +916,8 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${_messageSender(message)} · ${commWhen(message.createdAt, arabic: _arabic)}',
+              // The web stamps a message with the same DateBidi the tables use.
+              '${_messageSender(message)} · ${commStamp(message.createdAt, arabic: _arabic)}',
               style: const TextStyle(color: DesktopTokens.meta, fontSize: 10.5),
             ),
             const SizedBox(height: 3),

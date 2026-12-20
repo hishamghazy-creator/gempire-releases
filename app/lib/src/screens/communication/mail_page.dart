@@ -614,9 +614,11 @@ class _InternalMailPageState extends State<InternalMailPage> {
   }
 
   Widget _folderRail(MailFolderCounts? counts) {
+    // The web's FolderBadge counts three folders and no more: the Inbox's
+    // unread, the drafts and the trash. Starred and Sent carry no number, so
+    // neither does this rail.
     int badge(String folder) => switch (folder) {
       'inbox' => counts?.inboxUnread ?? 0,
-      'starred' => counts?.starred ?? 0,
       'drafts' => counts?.drafts ?? 0,
       'trash' => counts?.trash ?? 0,
       _ => 0,
