@@ -15,6 +15,12 @@ import 'package:gempire_desktop/src/page_api.dart';
 import 'package:gempire_desktop/src/screens/attendance.dart';
 import 'package:gempire_desktop/src/screens/attendance/attendance_register_page.dart';
 import 'package:gempire_desktop/src/screens/clients/clients_list_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/access_accounts_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/access_permissions_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/control_panel_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/financial_permissions_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/roles_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/service_lines_page.dart';
 import 'package:gempire_desktop/src/screens/communication/communication_center_page.dart';
 import 'package:gempire_desktop/src/screens/communication/communication_pages.dart';
 import 'package:gempire_desktop/src/screens/communication/mail_page.dart';
@@ -85,6 +91,13 @@ const pageRoutes = <String, Type>{
   '/finance/payroll/records': PayrollRecordsPage,
   '/finance/periods': FinancialPeriodsPage,
   '/finance/reports': FinancialReportsPage,
+  // لوحة التحكم, and the two permission pages the web keeps outside the group.
+  '/control-panel': ControlPanelPage,
+  '/control-panel/service-lines': ServiceLinesPage,
+  '/control-panel/roles': RolesPage,
+  '/control-panel/access-permissions': AccessPermissionsPage,
+  '/access': AccessAccountsPage,
+  '/finance/permissions': FinancialPermissionsPage,
 };
 
 
@@ -94,23 +107,17 @@ const pageRoutes = <String, Type>{
 /// test) and the route says so if it is ever opened. Adding a screen means
 /// deleting the row from here, which is what keeps this list honest.
 const gapRoutes = <String>{
-  '/access',
   '/assignment-exceptions',
   '/audit-log',
-  '/control-panel',
-  '/control-panel/access-permissions',
   '/control-panel/backup',
   '/control-panel/backup-schedule',
   '/control-panel/communication',
-  '/control-panel/roles',
-  '/control-panel/service-lines',
   '/control-panel/system',
   '/control-panel/workspace-modules',
   '/escalations',
   '/finance/payroll/advances',
   '/finance/payroll/bonuses',
   '/finance/payroll/deductions',
-  '/finance/permissions',
   '/finance/reports/aging',
   '/finance/reports/expenses',
   '/finance/reports/receivables',

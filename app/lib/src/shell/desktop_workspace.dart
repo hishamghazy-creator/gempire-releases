@@ -10,6 +10,12 @@ import '../screens/attendance/attendance_register_page.dart';
 import '../screens/board.dart';
 import '../screens/clients/client_page.dart';
 import '../screens/clients/clients_list_page.dart';
+import '../screens/control_panel/access_accounts_page.dart';
+import '../screens/control_panel/access_permissions_page.dart';
+import '../screens/control_panel/control_panel_page.dart';
+import '../screens/control_panel/financial_permissions_page.dart';
+import '../screens/control_panel/roles_page.dart';
+import '../screens/control_panel/service_lines_page.dart';
 import '../screens/communication/comm_models.dart';
 import '../screens/communication/communication_center_page.dart';
 import '../screens/communication/communication_pages.dart';
@@ -106,6 +112,16 @@ const kScreenRoutes = <String>{
   // الإعدادات. A rail row on the web too: the group and the row are both
   // الإعدادات, so it must open and appear.
   '/settings',
+  // لوحة التحكم: the privileged administration group. The overview, the two
+  // pages behind its cards that this build draws, and the two permission
+  // pages the web keeps outside the group (/access under identity, and the
+  // financial permissions under finance).
+  '/control-panel',
+  '/control-panel/access-permissions',
+  '/control-panel/roles',
+  '/control-panel/service-lines',
+  '/access',
+  '/finance/permissions',
 };
 
 /// The routes that belong to one record: `/clients/{id}`, `/projects/{id}`.
@@ -470,6 +486,27 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
             return FinancialPeriodsPage(api: api);
           case '/finance/reports':
             return FinancialReportsPage(api: api);
+          // /finance/permissions: the money grants, one user at a time.
+          case '/finance/permissions':
+            return FinancialPermissionsPage(api: api);
+          // لوحة التحكم: the overview reads the same six endpoints the web
+          // reads, and a card whose page this build has no screen for is drawn
+          // without a press rather than opening a stated gap.
+          case '/control-panel':
+            return ControlPanelPage(
+              api: api,
+              onOpen: open,
+              hasScreen: kScreenRoutes.contains,
+            );
+          case '/control-panel/service-lines':
+            return ServiceLinesPage(api: api);
+          case '/control-panel/roles':
+            return RolesPage(api: api);
+          case '/control-panel/access-permissions':
+            return AccessPermissionsPage(api: api);
+          // الحسابات والأمان: every employee's sign-in account and sessions.
+          case '/access':
+            return AccessAccountsPage(api: api);
           // /kpi is registered now: the adapter that fills the eleven-column
           // table reads the server's own KpiRow fields, so the page draws real
           // figures instead of an empty table.
