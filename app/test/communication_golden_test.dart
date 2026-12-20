@@ -262,6 +262,20 @@ final Map<String, Object?> _fixtures = {
     {'policy_id': 4, 'scope': {'scope_type': 'department', 'department_id': 2}, 'current_version': 1, 'updated_at': '2026-12-12T09:00:00Z'},
     {'policy_id': 5, 'scope': {'scope_type': 'client', 'client_id': 7}, 'current_version': 2, 'updated_at': '2026-12-14T09:00:00Z'},
   ],
+  '/internal/employees': {
+    'items': [
+      {'user_id': 1, 'name': 'هشام غازي', 'department_id': 1, 'is_active': true},
+      {'user_id': 4, 'name': 'ألاء', 'department_id': 2, 'is_active': true},
+      {'user_id': 6, 'name': 'مصطفى غازي', 'department_id': 2, 'is_active': true},
+      {'user_id': 7, 'name': 'بسنت', 'department_id': 3, 'is_active': true},
+      {'user_id': 8, 'name': 'تقى', 'department_id': 3, 'is_active': true},
+    ],
+  },
+  '/departments': [
+    {'department_id': 1, 'department_name': 'الإدارة', 'status': 'active'},
+    {'department_id': 2, 'department_name': 'ميديجلو', 'status': 'active'},
+    {'department_id': 3, 'department_name': 'السوشيال ميديا', 'status': 'active'},
+  ],
   // The live registry's five codes and the server's own names for them. The
   // two that used to be missing here are the ones the page drew wrongly on
   // real data: a fixture of three codes could never catch it.
@@ -388,6 +402,20 @@ void main() {
     await expectLater(
       find.byType(DesktopWorkspace),
       matchesGoldenFile('goldens/comm_center_room.png'),
+    );
+  });
+
+  testWidgets('communication center: a card opens the new panel', (tester) async {
+    await _open(tester, '/communications');
+    // The web's cards are buttons: clicking one opens an inline panel under
+    // the cards, titled جديد plus the card's name.
+    await tester.tap(find.text('دردشة الموظفين'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Start chat'));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(DesktopWorkspace),
+      matchesGoldenFile('goldens/comm_center_new.png'),
     );
   });
 

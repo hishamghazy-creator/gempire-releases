@@ -43,7 +43,7 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
   List<CommRoom> _archived = const [];
   List<CommProvider> _providers = const [];
   List<CommMessage> _messages = const [];
-  List<MailDirectoryEntry> _directory = const [];
+  final List<MailDirectoryEntry> _directory = const [];
 
   /// The employee names this page can put on a room. Loaded once, because a
   /// room that says "Employee #4" instead of a name is a room nobody trusts.
@@ -61,9 +61,18 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
   final _draft = TextEditingController();
   final _attachUrl = TextEditingController();
   final _newTitle = TextEditingController();
-  final _peopleSearch = TextEditingController();
-  final _participants = <MailDirectoryEntry>[];
-  String _newType = 'direct';
+  final _newGroupTitle = TextEditingController();
+
+  /// The people a panel can put in a room: the server's employee list, with
+  /// the department each one sits in, so a department tick can be expanded to
+  /// its members the way the web expands it.
+  List<({int id, String name, int? departmentId})> _staff = const [];
+  List<({int id, String name})> _departments = const [];
+
+  int? _newEmployeeId;
+  final _newGroupEmployees = <int>{};
+  final _newGroupDepartments = <int>{};
+  final _newMeetingEmployees = <int>{};
 
   String _meetingType = 'video';
   String _providerCode = '';
@@ -89,7 +98,7 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
     _draft.dispose();
     _attachUrl.dispose();
     _newTitle.dispose();
-    _peopleSearch.dispose();
+    _newGroupTitle.dispose();
     super.dispose();
   }
 
@@ -106,6 +115,12 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
         : const ApiResult.ok(<dynamic>[]);
     final people = _people.isEmpty
         ? await widget.api.get('/internal/mail/directory', query: {'limit': '200'})
+        : const ApiResult.ok(<dynamic>[]);
+    final staff = _staff.isEmpty
+        ? await widget.api.get('/internal/employees')
+        : const ApiResult.ok(<dynamic>[]);
+    final departments = _departments.isEmpty
+        ? await widget.api.get('/departments')
         : const ApiResult.ok(<dynamic>[]);
     if (!mounted || revision != _revision) return;
     if (rooms.kind == ApiResultKind.unauthorized) widget.onUnauthorized?.call();
@@ -127,6 +142,10 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
       if (archived.kind == ApiResultKind.ok) _archived = CommRoom.listFromJson(archived.json);
       if (people.kind == ApiResultKind.ok && _people.isEmpty) {
         _people = MailDirectoryEntry.listFromJson(people.json);
+      }
+      if (staff.kind == ApiResultKind.ok && _staff.isEmpty) _staff = _staffFrom(staff.json);
+      if (departments.kind == ApiResultKind.ok && _departments.isEmpty) {
+        _departments = _departmentsFrom(departments.json);
       }
     });
     final roomId = _selectedRoomId;
@@ -217,40 +236,113 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
     await _loadMessages(roomId);
   }
 
-  Future<void> _createRoom() async {
-    final title = _newTitle.text.trim();
-    if (_participants.isEmpty || _creating) return;
+  /// The creator, sent the way the web sends them: a manager in the room
+  /// from the first request, so a direct room is two people before the server
+  /// checks its composition rule.
+  Map<String, Object?> _self() => {
+    'identity_type': 'employee',
+    'identity_id': widget.currentUserId,
+    'participant_role': 'manager',
+  };
+
+  Map<String, Object?> _member(int userId) => {
+    'identity_type': 'employee',
+    'identity_id': userId,
+    'participant_role': 'member',
+  };
+
+  Future<CommRoom?> _postRoom({
+    required String type,
+    required String? title,
+    required List<Map<String, Object?>> participants,
+  }) async {
+    if (_creating) return null;
     setState(() => _creating = true);
     final result = await widget.api.post(
       '/communications/rooms',
-      body: {
-        'room_type': _newType,
-        'title': title.isEmpty ? null : title,
-        'participants': [
-          for (final person in _participants)
-            {'identity_type': 'employee', 'identity_id': person.userId, 'participant_role': 'member'},
-        ],
-      },
+      body: {'room_type': type, 'title': title, 'participants': participants},
     );
-    if (!mounted) return;
+    if (!mounted) return null;
     if (result.kind != ApiResultKind.ok) {
       setState(() {
         _creating = false;
         _note = _failure(result);
       });
-      return;
+      return null;
     }
     final room = CommRoom.fromJson(result.json);
     setState(() {
       _creating = false;
-      _participants.clear();
-      _newTitle.clear();
-      _peopleSearch.clear();
-      _directory = const [];
       _notice = _t('اتعملت المحادثة', 'Conversation created');
     });
     await _load();
     if (room != null) await _selectRoom(room.roomId);
+    return room;
+  }
+
+  Future<void> _createEmployeeChat() async {
+    final target = _newEmployeeId;
+    if (target == null) return;
+    final room = await _postRoom(
+      type: 'direct',
+      title: null,
+      participants: [
+        if (widget.currentUserId != null) _self(),
+        _member(target),
+      ],
+    );
+    if (room != null && mounted) {
+      setState(() {
+        _newEmployeeId = null;
+        _card = '';
+      });
+    }
+  }
+
+  Future<void> _createGroupChat() async {
+    final ids = <int>{
+      ..._newGroupEmployees,
+      for (final department in _newGroupDepartments)
+        for (final person in _staff)
+          if (person.departmentId == department) person.id,
+      if (widget.currentUserId != null) widget.currentUserId!,
+    };
+    final title = _newGroupTitle.text.trim();
+    final room = await _postRoom(
+      type: 'group',
+      title: title.isEmpty ? null : title,
+      participants: [
+        for (final id in ids)
+          if (id == widget.currentUserId) _self() else _member(id),
+      ],
+    );
+    if (room != null && mounted) {
+      setState(() {
+        _newGroupEmployees.clear();
+        _newGroupDepartments.clear();
+        _newGroupTitle.clear();
+        _card = '';
+      });
+    }
+  }
+
+  Future<void> _createMeeting() async {
+    final ids = <int>{
+      ..._newMeetingEmployees,
+      if (widget.currentUserId != null) widget.currentUserId!,
+    };
+    final room = await _postRoom(
+      type: 'group',
+      title: 'Meeting',
+      participants: [
+        for (final id in ids)
+          if (id == widget.currentUserId) _self() else _member(id),
+      ],
+    );
+    if (room == null) return;
+    setState(() => _newMeetingEmployees.clear());
+    await _startMeeting(room.roomId);
+    if (mounted) setState(() => _card = '');
   }
 
   Future<void> _archiveRoom(int roomId, {required bool restore}) async {
@@ -301,19 +393,6 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
       } else {
         _note = _failure(result);
       }
-    });
-  }
-
-  Future<void> _searchPeople(String query) async {
-    final result = await widget.api.get(
-      '/internal/mail/directory',
-      query: {'limit': '8', if (query.trim().isNotEmpty) 'search': query.trim()},
-    );
-    if (!mounted) return;
-    setState(() {
-      _directory = result.kind == ApiResultKind.ok
-          ? MailDirectoryEntry.listFromJson(result.json)
-          : const [];
     });
   }
 
@@ -466,7 +545,7 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
   }
 
   String _providerCount() {
-    final n = _providers.length;
+    final n = _providers.where((p) => p.isEnabled).length;
     return '$n ${_t(n == 1 ? 'مزوّد متاح' : 'مزوّدين متاحين', n == 1 ? 'provider available' : 'providers available')}';
   }
 
@@ -938,7 +1017,146 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
     );
   }
 
+  /// The card's own name, as the web's CardTitle writes it: the web leaves
+  /// these six names in English on an otherwise Arabic page, so both
+  /// languages read the same here.
+  String _cardTitle(String card) => switch (card) {
+    'employee-chat' => 'Employee Chat',
+    'group-chat' => 'Group Chat',
+    'meeting' => 'Meeting Room',
+    'client-chat' => 'Client Chat',
+    'client-group-chat' => 'Client Group Chat',
+    'client-meeting' => 'Client Meeting Room',
+    _ => card,
+  };
+
+  Widget _fieldLabel(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 5),
+    child: Text(text, style: const TextStyle(color: DesktopTokens.secondary, fontSize: 11.5)),
+  );
+
+  Widget _panelButton(String label, {VoidCallback? onPressed, bool primary = true}) {
+    final style = primary
+        ? FilledButton.styleFrom(
+            backgroundColor: DesktopTokens.accent,
+            foregroundColor: DesktopTokens.onAccent,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            textStyle: commTextStyle(context, weight: FontWeight.w700, size: 12.5),
+          )
+        : OutlinedButton.styleFrom(
+            foregroundColor: DesktopTokens.ink,
+            side: const BorderSide(color: DesktopTokens.hairline),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            textStyle: commTextStyle(context, size: 12.5, weight: FontWeight.w600),
+          );
+    return primary
+        ? FilledButton(style: style, onPressed: onPressed, child: Text(label))
+        : OutlinedButton(style: style, onPressed: onPressed, child: Text(label));
+  }
+
+  Widget _personPicker(String label, Set<int> selected) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _fieldLabel(label),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final person in _staff)
+            FilterChip(
+              label: Text(person.name, style: const TextStyle(fontSize: 11.5)),
+              selected: selected.contains(person.id),
+              backgroundColor: DesktopTokens.sunken,
+              selectedColor: DesktopTokens.accentSoft,
+              checkmarkColor: DesktopTokens.accent,
+              side: const BorderSide(color: DesktopTokens.hairline),
+              onSelected: (on) => setState(() {
+                if (on) {
+                  selected.add(person.id);
+                } else {
+                  selected.remove(person.id);
+                }
+              }),
+            ),
+        ],
+      ),
+    ],
+  );
+
+  Widget _providerTypeRow() => Row(
+    children: [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _fieldLabel('Provider'),
+            Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: DesktopTokens.sunken,
+                border: Border.all(color: DesktopTokens.hairline),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: _providerCode.isEmpty ? null : _providerCode,
+                  isExpanded: true,
+                  dropdownColor: DesktopTokens.overlay,
+                  style: commTextStyle(context, size: 12.5, weight: FontWeight.w400),
+                  hint: Text(_t('المزوّد', 'Provider'), style: const TextStyle(color: DesktopTokens.meta, fontSize: 12.5)),
+                  items: [
+                    for (final provider in _providers)
+                      DropdownMenuItem(value: provider.providerCode, child: Text(provider.providerName)),
+                  ],
+                  onChanged: (value) => setState(() => _providerCode = value ?? ''),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _fieldLabel('Type'),
+            Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: DesktopTokens.sunken,
+                border: Border.all(color: DesktopTokens.hairline),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: _meetingType,
+                  isExpanded: true,
+                  dropdownColor: DesktopTokens.overlay,
+                  style: commTextStyle(context, size: 12.5, weight: FontWeight.w400),
+                  items: [
+                    DropdownMenuItem(value: 'video', child: Text(_t('فيديو', 'Video'))),
+                    DropdownMenuItem(value: 'voice', child: Text(_t('صوت فقط', 'Voice only'))),
+                  ],
+                  onChanged: (value) => setState(() => _meetingType = value ?? 'video'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  /// The web opens one inline panel under the cards when a card is clicked:
+  /// the eyebrow جديد, the card's own name, a close control, that card's
+  /// fields and one button. It used to be a permanent محادثة جديدة box with a
+  /// type dropdown, a title and an employee search, which the web never had.
   Widget _createPanel() {
+    final card = _card;
+    if (card.isEmpty) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -947,125 +1165,169 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
         borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            _t('محادثة جديدة', 'New conversation'),
-            style: const TextStyle(color: DesktopTokens.ink, fontSize: 14, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: 168,
-                child: Container(
-                  height: 48,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: DesktopTokens.sunken,
-                    border: Border.all(color: DesktopTokens.hairline),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _newType,
-                      isExpanded: true,
-                      dropdownColor: DesktopTokens.overlay,
-                      style: commTextStyle(context, size: 12.5, weight: FontWeight.w400),
-                      items: [
-                        DropdownMenuItem(value: 'direct', child: Text(_t('مباشرة', 'Direct'))),
-                        DropdownMenuItem(value: 'group', child: Text(_t('مجموعة', 'Group'))),
-                      ],
-                      onChanged: (value) => setState(() => _newType = value ?? 'direct'),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
               Expanded(
-                child: CommField(
-                  controller: _newTitle,
-                  hint: _t('اسم المحادثة (اختياري)', 'Conversation title (optional)'),
-                  height: 48,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _t('جديد', 'New'),
+                      style: const TextStyle(
+                        color: DesktopTokens.accent,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        fontVariations: [FontVariation.weight(700)],
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _cardTitle(card),
+                      style: const TextStyle(color: DesktopTokens.ink, fontSize: 15, fontWeight: FontWeight.w700),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 220,
-                child: CommField(
-                  controller: _peopleSearch,
-                  hint: _t('ضيف موظف بالاسم', 'Add an employee by name'),
-                  prefixIcon: Icons.person_add_alt,
-                  height: 48,
-                  onChanged: _searchPeople,
-                ),
+              _panelButton(
+                _t('إغلاق', 'Close'),
+                primary: false,
+                onPressed: () => setState(() => _card = ''),
               ),
             ],
           ),
-          if (_directory.isNotEmpty || _participants.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final person in _participants)
-                  InputChip(
-                    label: Text(person.name, style: const TextStyle(fontSize: 11.5)),
-                    backgroundColor: DesktopTokens.raised,
-                    side: const BorderSide(color: DesktopTokens.hairline),
-                    onDeleted: () => setState(() => _participants.remove(person)),
-                  ),
-                for (final entry in _directory)
-                  if (!_participants.any((p) => p.userId == entry.userId))
-                    ActionChip(
-                      avatar: const Icon(Icons.add, size: 14, color: DesktopTokens.secondary),
-                      label: Text(entry.name, style: const TextStyle(fontSize: 11.5)),
-                      backgroundColor: DesktopTokens.sunken,
-                      side: const BorderSide(color: DesktopTokens.hairline),
-                      onPressed: () => setState(() {
-                        _participants.add(entry);
-                        _directory = const [];
-                        _peopleSearch.clear();
-                      }),
-                    ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: DesktopTokens.accent,
-                  foregroundColor: DesktopTokens.onAccent,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  textStyle: commTextStyle(context, weight: FontWeight.w700, size: 12.5),
-                ),
-                onPressed: _participants.isEmpty || _creating ? null : _createRoom,
-                icon: const Icon(Icons.add_comment_outlined, size: 15),
-                label: Text(_creating ? _t('بيعمل…', 'Creating…') : _t('ابدأ المحادثة', 'Start conversation')),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                _t('${_participants.length} مشارك', '${_participants.length} participant(s)'),
-                style: const TextStyle(color: DesktopTokens.meta, fontSize: 11.5),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(
-                  _t(
-                    'المحادثات مع العملاء بتتعمل من الويب لحد ما اختيار العميل يتبنى هنا.',
-                    'Conversations with clients are started on the web until client picking is built here.',
-                  ),
-                  style: const TextStyle(color: DesktopTokens.meta, fontSize: 11),
-                ),
-              ),
-            ],
-          ),
+          const SizedBox(height: 14),
+          ..._createFields(card),
         ],
       ),
     );
+  }
+
+  List<Widget> _createFields(String card) => switch (card) {
+    'employee-chat' => [
+      _fieldLabel('Employee'),
+      Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: DesktopTokens.sunken,
+          border: Border.all(color: DesktopTokens.hairline),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<int>(
+            value: _newEmployeeId,
+            isExpanded: true,
+            dropdownColor: DesktopTokens.overlay,
+            style: commTextStyle(context, size: 12.5, weight: FontWeight.w400),
+            hint: const Text('Select an employee', style: TextStyle(color: DesktopTokens.meta, fontSize: 12.5)),
+            items: [
+              for (final person in _staff)
+                DropdownMenuItem(value: person.id, child: Text(person.name)),
+            ],
+            onChanged: (value) => setState(() => _newEmployeeId = value),
+          ),
+        ),
+      ),
+      const SizedBox(height: 14),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: _panelButton(
+          _creating ? 'Starting...' : 'Start chat',
+          onPressed: _newEmployeeId == null || _creating ? null : _createEmployeeChat,
+        ),
+      ),
+    ],
+    'group-chat' => [
+      _fieldLabel('Group name (optional)'),
+      CommField(controller: _newGroupTitle, height: 44),
+      const SizedBox(height: 14),
+      _personPicker('Employees', _newGroupEmployees),
+      const SizedBox(height: 14),
+      _fieldLabel('Departments (adds every current member)'),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final department in _departments)
+            FilterChip(
+              label: Text(department.name, style: const TextStyle(fontSize: 11.5)),
+              selected: _newGroupDepartments.contains(department.id),
+              backgroundColor: DesktopTokens.sunken,
+              selectedColor: DesktopTokens.accentSoft,
+              checkmarkColor: DesktopTokens.accent,
+              side: const BorderSide(color: DesktopTokens.hairline),
+              onSelected: (on) => setState(() {
+                if (on) {
+                  _newGroupDepartments.add(department.id);
+                } else {
+                  _newGroupDepartments.remove(department.id);
+                }
+              }),
+            ),
+        ],
+      ),
+      const SizedBox(height: 14),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: _panelButton(
+          _creating ? 'Creating...' : 'Save',
+          onPressed: _newGroupEmployees.isEmpty || _creating ? null : _createGroupChat,
+        ),
+      ),
+    ],
+    'meeting' => [
+      _personPicker('Employees to invite', _newMeetingEmployees),
+      const SizedBox(height: 14),
+      _providerTypeRow(),
+      const SizedBox(height: 14),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: _panelButton(
+          _creating ? 'Starting...' : 'Start meeting',
+          onPressed: _newMeetingEmployees.isEmpty || _creating || _providers.isEmpty ? null : _createMeeting,
+        ),
+      ),
+    ],
+    'client-chat' || 'client-group-chat' || 'client-meeting' => [
+      Text(
+        _t(
+          'المحادثات مع العملاء بتتعمل من الويب لحد ما اختيار العميل يتبنى هنا.',
+          'Conversations with clients are started on the web until client picking is built here.',
+        ),
+        style: const TextStyle(color: DesktopTokens.meta, fontSize: 12, height: 1.55),
+      ),
+    ],
+    _ => [const SizedBox.shrink()],
+  };
+
+  /// `GET /internal/employees` -> the people a panel can invite, minus the
+  /// signed-in person, each with the department that a tick expands to.
+  static List<({int id, String name, int? departmentId})> _staffFrom(Object? json) {
+    final items = json is Map ? json['items'] : json;
+    if (items is! List) return const [];
+    return [
+      for (final row in items)
+        if (row is Map && row['user_id'] is int)
+          (
+            id: row['user_id'] as int,
+            name: '${row['name'] ?? ''}',
+            departmentId: row['department_id'] is int ? row['department_id'] as int : null,
+          ),
+    ];
+  }
+
+  /// `GET /departments` -> the department names the group panel offers.
+  static List<({int id, String name})> _departmentsFrom(Object? json) {
+    final items = json is Map ? json['items'] : json;
+    if (items is! List) return const [];
+    return [
+      for (final row in items)
+        if (row is Map && row['department_id'] is int)
+          (id: row['department_id'] as int, name: '${row['department_name'] ?? ''}'),
+    ];
   }
 
   Widget _archivedPanel() {
