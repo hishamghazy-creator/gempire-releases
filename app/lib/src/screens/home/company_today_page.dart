@@ -12,7 +12,9 @@ import '../../page_api.dart';
 import '../finance/finance_widgets.dart';
 import '../hr/hr_data.dart';
 import '../hr/hr_widgets.dart';
+import '../../settings/display_prefs.dart';
 import '../../shell/workspace_chrome.dart';
+import 'quick_access_picker.dart';
 import 'feed_actions.dart';
 
 /// The Home page: the web's "/" (لوحة التحكم), card for card.
@@ -73,6 +75,15 @@ const _projectStatusAr = <String, String>{
   'Active': 'نشط',
 };
 
+/// The web's four quick-access tiles, in its order: the words it prints, the
+/// route it sends each one to, and the icon it draws on it.
+const kQuickTiles = <({String route, String ar, String en, String icon})>[
+  (route: '/work-station', ar: 'نظرة عامة', en: 'Overview', icon: 'work-station'),
+  (route: '/my-work', ar: 'عملي', en: 'My work', icon: 'my-work'),
+  (route: '/projects', ar: 'المشاريع', en: 'Projects', icon: 'projects'),
+  (route: '/my-card', ar: 'كارت الموظف', en: 'Employee card', icon: 'employees'),
+];
+
 const _mirrorTypes = <String>[
   'employee',
   'client',
@@ -102,6 +113,7 @@ class _CompanyTodayPageState extends State<CompanyTodayPage> {
   Map<String, int> _publishCounts = const <String, int>{};
   List<_ExceptionRow> _exceptions = const [];
   int? _cachedRecords;
+  String? _quickNote;
 
   PageApi get _api => widget.api;
   int? get _myId => widget.app.account?['user_id'] as int?;
@@ -111,7 +123,20 @@ class _CompanyTodayPageState extends State<CompanyTodayPage> {
   @override
   void initState() {
     super.initState();
+    // The quick-access tiles are a stored display choice, and the store is read
+    // once at start-up: the card redraws when the choice lands, not on a timer.
+    DisplayPrefs.instance.addListener(_onDisplayPrefs);
     unawaited(_load());
+  }
+
+  void _onDisplayPrefs() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    DisplayPrefs.instance.removeListener(_onDisplayPrefs);
+    super.dispose();
   }
 
   @override
@@ -398,36 +423,36 @@ class _CompanyTodayPageState extends State<CompanyTodayPage> {
 
   // ---------------------------------------------------------------- cards --
 
-  /// 1. The quick-access tiles. The web's four routes are /work-station,
-  /// /my-work, /projects and /my-card; this build has a screen for the last
-  /// one only, and a tile without a page behind it is drawn without a press -
-  /// the same rule the human-resources hub follows.
+  /// 1. The quick-access tiles: the web's own card, tile for tile.
+  ///
+  /// Each tile opens the route the web sends it to. The set belongs to the
+  /// person: إضافة and تخصيص both open the web's own panel ("choose what
+  /// appears in quick access"), and the choice is kept on this PC with the
+  /// other display choices.
   Widget _quickAccess() {
+    final prefs = DisplayPrefs.instance;
+    final rail = widget.app.navRail;
     final tiles = <Widget>[
-      _QuickTile(
-        label: _t('نظرة عامة', 'Overview'),
-        icon: 'dashboard',
-        onPressed: null,
-      ),
-      _QuickTile(
-        label: _t('عملي', 'My work'),
-        icon: 'my-work',
-        onPressed: null,
-      ),
-      _QuickTile(
-        label: _t('المشاريع', 'Projects'),
-        icon: 'projects',
-        onPressed: null,
-      ),
-      _QuickTile(
-        label: _t('كارت الموظف', 'Employee card'),
-        icon: 'my-card',
-        onPressed: () => widget.onOpen('/my-card'),
-      ),
+      for (final tile in kQuickTiles)
+        if (prefs.quickRoutes.contains(tile.route))
+          _QuickTile(
+            label: _t(tile.ar, tile.en),
+            icon: tile.icon,
+            onPressed: () => widget.onOpen(tile.route),
+          ),
+      // A page the person added from the picker. Its words are the rail's own,
+      // so a tile and its menu row cannot drift apart.
+      for (final route in prefs.quickRoutes)
+        if (!kQuickTiles.any((tile) => tile.route == route))
+          _QuickTile(
+            label: rail.rowFor(route)?.label(_arabic ? 'ar' : 'en') ?? route,
+            icon: rail.rowFor(route)?.icon,
+            onPressed: () => widget.onOpen(route),
+          ),
       _QuickTile(
         label: _t('إضافة', 'Add'),
         icon: null,
-        onPressed: null,
+        onPressed: () => unawaited(_openQuickPicker()),
       ),
     ];
     return FinancePanel(
@@ -435,16 +460,56 @@ class _CompanyTodayPageState extends State<CompanyTodayPage> {
       title: _t('الوصول السريع', 'Quick access'),
       trailing: FinanceButton(
         label: _t('تخصيص', 'Customize'),
-        onPressed: null,
+        onPressed: () => unawaited(_openQuickPicker()),
       ),
       headingGap: DesktopTokens.space24,
-      child: Wrap(
-        spacing: DesktopTokens.space20,
-        runSpacing: DesktopTokens.space16,
-        alignment: WrapAlignment.end,
-        children: tiles,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: DesktopTokens.space20,
+            runSpacing: DesktopTokens.space16,
+            alignment: WrapAlignment.end,
+            children: tiles,
+          ),
+          if (_quickNote != null) ...[
+            const SizedBox(height: DesktopTokens.space12),
+            Text(
+              _quickNote!,
+              style: const TextStyle(color: DesktopTokens.meta, fontSize: 12),
+            ),
+          ],
+        ],
       ),
     );
+  }
+
+  /// The web's picker, opened from both of its own controls. The chosen set is
+  /// applied at once and stored; a device that refuses the write keeps it for
+  /// this session and the card says so.
+  Future<void> _openQuickPicker() async {
+    final chosen = await showDialog<Set<String>>(
+      context: context,
+      builder: (context) => QuickAccessPicker(
+        rail: widget.app.navRail,
+        openable: widget.quickChoices,
+        selected: DisplayPrefs.instance.quickRoutes,
+        arabic: _arabic,
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    final kept = await DisplayPrefs.instance.saveQuickRoutes(
+      chosen.toList()..sort(),
+    );
+    if (!mounted) return;
+    setState(() {
+      _quickNote = kept
+          ? null
+          : _t(
+              'الاختيار شغال في الجلسة دي بس.',
+              'The choice is in force for this session only.',
+            );
+    });
   }
 
   /// 2. The punch. The web's card is a working check-in, so this one is too:

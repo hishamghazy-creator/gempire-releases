@@ -27,6 +27,16 @@ class DisplayPrefs extends ChangeNotifier {
   static const _kReduceMotion = 'settings.display.reduce_motion';
   static const _kSyncDiagnostics = 'settings.display.sync_diagnostics';
   static const _kIdleMinutes = 'settings.display.idle_minutes';
+  static const _kQuickRoutes = 'home.quick.routes';
+
+  /// The web's own four quick-access tiles, in its order: نظرة عامة, عملي,
+  /// المشاريع, كارت الموظف. The routes are the ones the web sends them to.
+  static const defaultQuickRoutes = <String>[
+    '/work-station',
+    '/my-work',
+    '/projects',
+    '/my-card',
+  ];
 
   /// The desktop's own default before anyone chooses: five minutes, the rule
   /// `IdleLock` has always carried.
@@ -38,6 +48,7 @@ class DisplayPrefs extends ChangeNotifier {
   bool _reduceMotion = false;
   bool _syncDiagnostics = false;
   int? _idleMinutes;
+  Set<String> _quickRoutes = {...defaultQuickRoutes};
 
   /// True once the store has been read (or has refused to answer). Until then
   /// the defaults above are what the app runs with.
@@ -54,6 +65,11 @@ class DisplayPrefs extends ChangeNotifier {
   /// has chosen here yet, and [defaultIdleMinutes] applies.
   int? get idleMinutes => _idleMinutes;
 
+  /// The tiles on the Home page's quick-access card: the person's own set,
+  /// which starts as the web's four. Kept on this PC; the web keeps its own on
+  /// the account, and this build has no write for that preference.
+  Set<String> get quickRoutes => _quickRoutes;
+
   /// The value to apply right now: the stored choice, or the default.
   int get effectiveIdleMinutes => _idleMinutes ?? defaultIdleMinutes;
 
@@ -69,6 +85,16 @@ class DisplayPrefs extends ChangeNotifier {
       final raw = await _store.read(_kIdleMinutes);
       final minutes = raw == null ? null : int.tryParse(raw);
       _idleMinutes = (minutes != null && minutes >= 0) ? minutes : null;
+      final savedRoutes = await _store.read(_kQuickRoutes);
+      // An empty saved set is a person who removed every tile, not a store
+      // that has never been written, so it is kept as it is.
+      if (savedRoutes != null) {
+        _quickRoutes = savedRoutes
+            .split(',')
+            .map((route) => route.trim())
+            .where((route) => route.isNotEmpty)
+            .toSet();
+      }
     } catch (_) {
       // keep the defaults
     }
@@ -89,6 +115,18 @@ class DisplayPrefs extends ChangeNotifier {
       kept = false;
     }
     return kept;
+  }
+
+  /// Applies and stores the quick-access tiles.
+  Future<bool> saveQuickRoutes(List<String> routes) async {
+    _quickRoutes = routes.toSet();
+    notifyListeners();
+    try {
+      await _store.write(_kQuickRoutes, routes.join(','));
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Applies and stores the idle choice. Zero means "only the moon button".

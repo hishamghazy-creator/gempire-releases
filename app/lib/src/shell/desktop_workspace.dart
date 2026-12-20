@@ -384,7 +384,12 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
         }
         switch (destination.route) {
           case '/':
-            return CompanyTodayPage(app: app, api: api, onOpen: open);
+            return CompanyTodayPage(
+              app: app,
+              api: api,
+              onOpen: open,
+              quickChoices: kScreenRoutes,
+            );
           case '/my-day':
             return MyDayPage(
               api: api,
