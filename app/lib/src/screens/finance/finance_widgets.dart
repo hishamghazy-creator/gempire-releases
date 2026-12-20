@@ -4,6 +4,8 @@
 import 'package:flutter/material.dart';
 
 import '../../design/desktop_tokens.dart';
+import '../offline/offline_copy.dart';
+import '../offline/offline_notice.dart';
 
 /// Layout measurements for the finance page body. The shell supplies its own
 /// header, rail, direction and language. This widget has neither of them.
@@ -429,13 +431,27 @@ TextStyle _style(
 
 /// Centered empty state in the current finance read-only pages. Null or
 /// malformed data must not invoke this widget.
+///
+/// With no line it does not draw its own words at all: an empty state that
+/// says "nothing here" while nothing was ever asked is the claim this round
+/// removes. It draws the shared offline body instead, which says what this PC
+/// has and what it does not. A page whose message is about a write that was
+/// refused - a sentence that is true offline - passes [offlineAware] false.
 class FinanceEmptyState extends StatelessWidget {
   const FinanceEmptyState({
     super.key,
     this.eyebrow = '',
     required this.title,
     required this.description,
+    this.offlineAware = true,
+    this.offlineKind = OfflineClass.notCarried,
   });
+  /// Whether this empty state speaks for a read the line could not answer.
+  /// False for a message about a refused write, which is true with no line.
+  final bool offlineAware;
+
+  /// Which of the shared offline sentences it draws instead of its own.
+  final OfflineClass offlineKind;
 
   /// The line above the title. Empty where the web draws none - the panel's own
   /// eyebrow and title are the heading there, and a second line above the empty
@@ -448,49 +464,57 @@ class FinanceEmptyState extends StatelessWidget {
   /// before this and the box did not, which is the difference a person reads as
   /// two different programs.
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 8),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (eyebrow.isNotEmpty) ...[
-          Center(child: FinanceEyebrow(eyebrow)),
-          const SizedBox(height: 16),
-        ],
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: DesktopTokens.space24,
-            vertical: DesktopTokens.space20,
-          ),
-          decoration: BoxDecoration(
-            color: DesktopTokens.accentSoft.withValues(alpha: 0.35),
-            border: Border.all(
-              color: DesktopTokens.accent.withValues(alpha: 0.45),
+  Widget build(BuildContext context) {
+    if (offlineAware && OfflineScope.isOffline(context)) {
+      return OfflineEmptyBody(
+        arabic: Directionality.of(context) == TextDirection.rtl,
+        kind: offlineKind,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (eyebrow.isNotEmpty) ...[
+            Center(child: FinanceEyebrow(eyebrow)),
+            const SizedBox(height: 16),
+          ],
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: DesktopTokens.space24,
+              vertical: DesktopTokens.space20,
             ),
-            borderRadius: BorderRadius.circular(DesktopTokens.radiusSmall),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: _style(context, 17, bold: true),
+            decoration: BoxDecoration(
+              color: DesktopTokens.accentSoft.withValues(alpha: 0.35),
+              border: Border.all(
+                color: DesktopTokens.accent.withValues(alpha: 0.45),
               ),
-              if (description.isNotEmpty) ...[
-                const SizedBox(height: DesktopTokens.space12),
+              borderRadius: BorderRadius.circular(DesktopTokens.radiusSmall),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 Text(
-                  description,
+                  title,
                   textAlign: TextAlign.center,
-                  style: _style(context, 13.5, muted: true),
+                  style: _style(context, 17, bold: true),
                 ),
+                if (description.isNotEmpty) ...[
+                  const SizedBox(height: DesktopTokens.space12),
+                  Text(
+                    description,
+                    textAlign: TextAlign.center,
+                    style: _style(context, 13.5, muted: true),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 

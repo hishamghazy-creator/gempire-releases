@@ -9,6 +9,8 @@ import '../widgets/status_banner.dart';
 import '../widgets/leave_request.dart';
 import 'board_card.dart';
 import 'board_pipeline.dart';
+import 'offline/offline_copy.dart';
+import 'offline/offline_notice.dart';
 import 'board_wide_card.dart';
 import 'board_role_gate.dart';
 import 'post_files.dart';
@@ -489,12 +491,13 @@ class _BoardScreenState extends State<BoardScreen> {
           : 'You are not allowed to do this.',
     BoardViewState.loading =>
       ar ? 'بنحمّل اللوحة...' : 'Loading the board...',
-    BoardViewState.offline =>
-      ar
-          ? 'غير متصل. مش قادرين نحمّل اللوحة.'
-          : "Offline. Couldn't load the board.",
+    // The offline line is not here: it is the amber notice, drawn below, with
+    // the same words as every other screen.
+    BoardViewState.offline => '',
+    // Nothing has been tried yet when this is the state: the board has not
+    // loaded, which is not the same as the server refusing it.
     BoardViewState.unavailable ||
-    null => ar ? 'مش قادرين نحمّل اللوحة.' : "Couldn't load the board.",
+    null => ar ? 'اللوحة لسه ما اتحمّلتش.' : 'The board has not loaded yet.',
     // The web has no board-wide empty line: the column already says it.
     BoardViewState.ready => '',
   };
@@ -730,10 +733,25 @@ class _BoardScreenState extends State<BoardScreen> {
             if (stages.isEmpty && orphans.isEmpty && published.isEmpty)
               Expanded(
                 child: Center(
-                  child: Text(
-                    _emptyMessage,
-                    style: const TextStyle(color: ErpTheme.dim),
-                  ),
+                  child: data?.viewState == BoardViewState.offline
+                      // The board is the one screen built to draw with no
+                      // line, so it says what it is showing: the copy saved on
+                      // this machine.
+                      ? OfflineNotice(
+                          arabic: ar,
+                          body: OfflineCopy.carried(ar),
+                          footnote: widget.app.lastSync == null
+                              ? null
+                              : OfflineCopy.freshness(
+                                  widget.app.lastSync!,
+                                  ar,
+                                ),
+                          margin: const EdgeInsets.all(20),
+                        )
+                      : Text(
+                          _emptyMessage,
+                          style: const TextStyle(color: ErpTheme.dim),
+                        ),
                 ),
               )
             else

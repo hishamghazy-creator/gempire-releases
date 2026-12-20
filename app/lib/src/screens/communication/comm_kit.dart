@@ -4,6 +4,8 @@
 import 'package:flutter/material.dart';
 
 import '../../design/desktop_tokens.dart';
+import '../offline/offline_copy.dart';
+import '../offline/offline_notice.dart';
 
 /// The small shared pieces the communication screens are built from: a chip, a
 /// compact icon button, a pill and the two-line empty state. Layout and pages
@@ -326,7 +328,18 @@ class CommEmpty extends StatelessWidget {
   final IconData? icon;
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context) {
+    // None of the communication screens' data is a type the sync engine
+    // carries, so with no line there is nothing here and nothing coming: the
+    // shared body says that, instead of an empty inbox that reads as an inbox
+    // with no mail.
+    if (OfflineScope.isOffline(context)) {
+      return OfflineEmptyBody(
+        arabic: Directionality.of(context) == TextDirection.rtl,
+        kind: OfflineClass.notCarried,
+      );
+    }
+    return Center(
     child: Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -367,7 +380,8 @@ class CommEmpty extends StatelessWidget {
         ],
       ),
     ),
-  );
+    );
+  }
 }
 
 /// `٣ ديسمبر ٢٠٢٦` is the rail's own Arabic date; a mail list also needs the

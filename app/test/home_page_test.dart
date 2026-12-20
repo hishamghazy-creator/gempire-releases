@@ -112,22 +112,36 @@ void main() {
     expect(find.textContaining('مساء الخير، HISHAM GHAZY'), findsOneWidget);
     expect(find.text('الإشارة لا الضجيج.'), findsOneWidget);
     expect(find.text('السبت 19 ديسمبر'), findsOneWidget);
-    expect(find.text('البصمة متسجلتش'), findsOneWidget);
+    // The punch label stays a dash until today's record has actually arrived:
+    // a page that says "not punched yet" from a read that never came back is
+    // the claim this round removed.
+    expect(find.text('البصمة متسجلتش'), findsNothing);
     app.dispose();
   });
 
-  testWidgets('a card with nothing to show says so instead of going blank', (
-    tester,
-  ) async {
+  testWidgets('a card with nothing to show says why, and not that the company '
+      'has nothing', (tester) async {
     final app = AppState()..seed(userName: 'HISHAM GHAZY');
     await _pump(tester, PageApi.fake(const ApiResult.offline()), app);
 
+    // With no line these three cards were never asked, so none of them may
+    // report an answer. The sentences name the missing connection instead of
+    // "no exceptions", "nothing due" and "nobody online".
     expect(
       find.text('لا توجد استثناءات. كل ما يعرفه النظام يسير بشكل طبيعي.'),
+      findsNothing,
+    );
+    expect(find.text('مفيش مهام مستحقة عليك دلوقتي.'), findsNothing);
+    expect(find.text('مفيش حد ظاهر دلوقتي.'), findsNothing);
+    expect(
+      find.textContaining('مفيش مهام محفوظة على الجهاز لسه'),
       findsOneWidget,
     );
-    expect(find.text('مفيش مهام مستحقة عليك دلوقتي.'), findsOneWidget);
-    expect(find.text('مفيش حد ظاهر دلوقتي.'), findsOneWidget);
+    expect(find.textContaining('مش معروف مين أونلاين'), findsOneWidget);
+    expect(
+      find.textContaining('الاستثناءات بتتحسب على السيرفر'),
+      findsOneWidget,
+    );
     app.dispose();
   });
 

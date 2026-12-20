@@ -12,6 +12,8 @@ import '../clients/client_widgets.dart';
 import '../finance/finance_dropdown.dart';
 import '../finance/finance_reader.dart';
 import '../finance/finance_widgets.dart';
+import '../offline/offline_copy.dart';
+import '../offline/offline_notice.dart';
 import 'project_data.dart';
 import 'project_strings.dart';
 
@@ -243,25 +245,37 @@ class _ProjectsListPageState extends State<ProjectsListPage> {
           const SizedBox(height: DesktopTokens.space12),
           ClientTextField(controller: _search, hint: _t(Pj.searchHint)),
           const SizedBox(height: DesktopTokens.space12),
-          Text(
-            Pj.showingCount(rows.length, data?.projects.length ?? 0, _arabic),
-            style: const TextStyle(fontSize: 12, color: DesktopTokens.meta),
-          ),
+          // "Showing 0 of 0 projects in your scope" is a count of an answer
+          // nobody gave: with no line there is no total to report.
+          if (OfflineScope.isOnline(context))
+            Text(
+              Pj.showingCount(rows.length, data?.projects.length ?? 0, _arabic),
+              style: const TextStyle(fontSize: 12, color: DesktopTokens.meta),
+            ),
           const SizedBox(height: DesktopTokens.space16),
           if (refreshing && data == null)
             _loading()
           else if (data == null)
-            FinanceEmptyState(
-              eyebrow: _t(Pj.offlineTitle),
-              title: _t(Pj.loadFailedTitle),
-              description: _t(Pj.loadFailedBody),
-            )
+            // Offline is not a failed load: nothing was asked, so nothing
+            // failed. The screen says what it has - nothing yet - instead of
+            // reporting an error it never received.
+            OfflineScope.isOffline(context)
+                ? OfflineEmptyBody(arabic: _arabic, kind: OfflineClass.carried)
+                : FinanceEmptyState(
+                    eyebrow: _t(Pj.offlineTitle),
+                    title: _t(Pj.loadFailedTitle),
+                    description: _t(Pj.loadFailedBody),
+                  )
           else if (data.projects.isEmpty)
-            FinanceEmptyState(
-              eyebrow: _t(Pj.myProjects),
-              title: _t(Pj.noProjectsTitle),
-              description: _t(Pj.noProjectsBody),
-            )
+            // "The server returned no projects in your scope" is only true
+            // when the server answered. With no line it was never asked.
+            OfflineScope.isOffline(context)
+                ? OfflineEmptyBody(arabic: _arabic, kind: OfflineClass.carried)
+                : FinanceEmptyState(
+                    eyebrow: _t(Pj.myProjects),
+                    title: _t(Pj.noProjectsTitle),
+                    description: _t(Pj.noProjectsBody),
+                  )
           else
             _body(data, rows),
         ],

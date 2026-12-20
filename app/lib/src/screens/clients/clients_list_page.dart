@@ -9,6 +9,8 @@ import '../../page_api.dart';
 import '../finance/finance_dropdown.dart';
 import '../finance/finance_reader.dart';
 import '../finance/finance_widgets.dart';
+import '../offline/offline_copy.dart';
+import '../offline/offline_notice.dart';
 import 'client_data.dart';
 import 'client_strings.dart';
 import 'client_widgets.dart';
@@ -625,11 +627,12 @@ class _ClientsListPageState extends State<ClientsListPage> {
       );
     }
     if (result?.kind == ApiResultKind.offline) {
-      return FinanceEmptyState(
-        eyebrow: _s('بدون اتصال', 'Offline'),
-        title: _s('مفيش نسخة محفوظة', 'No cached clients'),
-        description: _t(Cl.offlineBody),
-      );
+      // The client list is one of the types this PC carries, so the sentence
+      // is the same one every other screen uses: nothing saved here yet, and
+      // the first sync will bring it. "No cached clients" next to a strip that
+      // says the saved copy is what you are looking at was two stories about
+      // one missing line.
+      return OfflineEmptyBody(arabic: _arabic, kind: OfflineClass.carried);
     }
     if (result?.kind == ApiResultKind.failed ||
         result?.kind == ApiResultKind.notFound) {
@@ -641,10 +644,13 @@ class _ClientsListPageState extends State<ClientsListPage> {
     }
     final clients = _visible;
     if (clients.isEmpty) {
+      // With no line the empty gallery is not "no clients": it is the shared
+      // offline body, which says what this PC has.
       return FinanceEmptyState(
         eyebrow: _s('لا يوجد عملاء', 'No clients'),
         title: _t(Cl.emptyTitle),
         description: _t(Cl.emptyBody),
+        offlineKind: OfflineClass.carried,
       );
     }
     return LayoutBuilder(

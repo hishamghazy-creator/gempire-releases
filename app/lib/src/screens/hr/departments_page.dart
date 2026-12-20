@@ -9,6 +9,8 @@ import 'package:gempire_sync/gempire_sync.dart';
 import '../../design/desktop_tokens.dart';
 import '../../page_api.dart';
 import '../finance/finance_widgets.dart';
+import '../offline/offline_copy.dart';
+import '../offline/offline_notice.dart';
 import 'hr_data.dart';
 import 'hr_widgets.dart';
 
@@ -34,6 +36,11 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
   Map<int, String> _people = const {};
   int? _roles;
   bool _loading = true;
+
+  /// True when the last read never left this PC. Departments are not one of
+  /// the types the engine carries, so the screen says the data is not on this
+  /// machine rather than "no departments".
+  bool _offline = false;
 
   // The three writes the web has on this page and this one did not: add a
   // department, switch one off, and name a role's approved level.
@@ -172,6 +179,7 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
     final people = results[1];
     final roles = results[2];
     setState(() {
+      _offline = departments.kind == ApiResultKind.offline;
       _departments = departments.ok && departments.list != null
           ? [for (final row in departments.list!) DepartmentRow.fromJson(row)]
           : null;
@@ -281,7 +289,10 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
         else ...[
           HrSectionHeading(
             t('الأقسام', 'Departments'),
-            trailing: Text(
+            trailing: _offline
+                // A total of zero with no line is a zero nobody counted.
+                ? null
+                : Text(
               '${t('الإجمالي', 'Total')} ${departments?.length ?? 0}',
               style: const TextStyle(
                 color: DesktopTokens.meta,
@@ -294,7 +305,12 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
               horizontal: DesktopTokens.space24,
               vertical: DesktopTokens.space12,
             ),
-            child: (departments == null || departments.isEmpty)
+            child: _offline && (departments == null || departments.isEmpty)
+                // Departments are not a type the sync engine carries, so with
+                // no line there is nothing here and nothing to come: "no
+                // departments" would be a claim about the company.
+                ? OfflineEmptyBody(arabic: rtl, kind: OfflineClass.notCarried)
+                : (departments == null || departments.isEmpty)
                 ? HrEmpty(t('مفيش أقسام.', 'No departments.'))
                 : Column(
                     children: [

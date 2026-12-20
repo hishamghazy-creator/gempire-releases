@@ -15,6 +15,7 @@ import '../shell/desktop_shell.dart';
 import 'finance/finance_widgets.dart';
 import 'hr/hr_data.dart';
 import 'hr/hr_widgets.dart';
+import 'offline/offline_notice.dart';
 
 /// Attendance, drawn the way the web draws it.
 ///
@@ -486,7 +487,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       ),
       descriptionLines: 2,
       children: [
-        if (_error != null) ...[
+        // The strip above the page already says there is no line, and this
+        // page's own banner said it a second time. One message, not two.
+        if (_error != null && OfflineScope.isOnline(context)) ...[
           HrStrip(
             text: _error!,
             color: DesktopTokens.warning,
@@ -726,7 +729,14 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               const SizedBox(height: DesktopTokens.space20),
               const Divider(height: 1, color: DesktopTokens.hairline),
               const SizedBox(height: DesktopTokens.space12),
-              if (app.queuedCorrections.isEmpty && app.corrections.isEmpty)
+              // The local queue is here; the server's corrections are not, so
+              // with no line the page does not claim there are none.
+              if (app.queuedCorrections.isEmpty &&
+                  app.corrections.isEmpty &&
+                  OfflineScope.isOffline(context))
+                const SizedBox.shrink()
+              else if (app.queuedCorrections.isEmpty &&
+                  app.corrections.isEmpty)
                 HrEmpty(Ar.noCorrections)
               else ...[
                 for (final op in app.queuedCorrections)

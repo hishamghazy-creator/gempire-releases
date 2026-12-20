@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import '../offline/offline_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
@@ -10,6 +11,10 @@ import 'finance_widgets.dart';
 import 'report_cards.dart';
 import 'report_data.dart';
 import 'finance_labels.dart';
+
+/// Blank while the amber strip is already saying there is no connection.
+String offlineText(BuildContext context, String text) =>
+    OfflineScope.isOffline(context) ? '' : text;
 
 class FinancialReportsPage extends StatefulWidget {
   const FinancialReportsPage({
@@ -91,7 +96,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
       final aging = _decode(2, AgingReportData.fromJson);
       final expenses = _decode(3, ExpensesReportData.fromJson);
       final unavailable = t(
-        'تعذّر تحميل البيانات.',
+        offlineText(context, 'تعذّر تحميل البيانات.'),
         'Could not load this data.',
       );
       return FinancePageBody(

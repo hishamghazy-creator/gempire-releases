@@ -15,6 +15,8 @@ import '../strings.dart';
 import '../widgets/leave_request.dart';
 import 'finance/finance_widgets.dart';
 import 'hr/hr_data.dart';
+import 'offline/offline_copy.dart';
+import 'offline/offline_notice.dart';
 import 'hr/hr_widgets.dart';
 
 /// Leave, drawn the way the web draws it.
@@ -60,6 +62,11 @@ class _LeavePageState extends State<LeavePage> {
   LeaveBalance? _balance;
   List<LeaveEntry> _requests = const [];
   bool _loading = true;
+
+  /// True when the request list was never asked. The balance and the server's
+  /// list are not types this PC carries, so an empty list here is not "no
+  /// requests": it is a page that has nothing to show.
+  bool _offline = false;
   bool _noProfile = false;
   String? _note;
 
@@ -88,6 +95,7 @@ class _LeavePageState extends State<LeavePage> {
 
     final requests = await widget.api.get('/hr/leave');
     if (!mounted) return;
+    _offline = requests.kind == ApiResultKind.offline;
     if (requests.ok && requests.list != null) {
       setState(() {
         _requests = [
@@ -278,7 +286,17 @@ class _LeavePageState extends State<LeavePage> {
               child: CircularProgressIndicator(color: DesktopTokens.accent),
             ),
           ),
-        if (_requests.isEmpty && app.leaveRequests.isEmpty && app.leaves.isEmpty)
+        if (_offline &&
+            _requests.isEmpty &&
+            app.leaveRequests.isEmpty &&
+            app.leaves.isEmpty)
+          // The web's page has no request form and no طلباتي block, so those
+          // stay out. What is left is the record: with no line it is a list
+          // nobody read, and the shared sentence says so instead of "none".
+          OfflineEmptyBody(arabic: rtl, kind: OfflineClass.notCarried)
+        else if (_requests.isEmpty &&
+            app.leaveRequests.isEmpty &&
+            app.leaves.isEmpty)
           HrPanel(child: HrEmpty(Ar.leaveNone))
         else ...[
           for (final entry in _requests) _LeaveCard(entry: entry, arabic: rtl),

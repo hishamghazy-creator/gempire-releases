@@ -7,6 +7,8 @@ import 'package:intl/intl.dart' show DateFormat;
 import '../../page_api.dart';
 import 'finance_date_field.dart';
 import 'finance_dropdown.dart';
+import '../offline/offline_copy.dart';
+import '../offline/offline_notice.dart';
 import 'finance_reader.dart';
 import 'finance_snapshot.dart';
 import 'finance_widgets.dart';
@@ -475,7 +477,15 @@ class _TransactionPageState extends State<_TransactionPage> {
                 if (loading)
                   Center(child: Text(t('جارٍ التحميل...', 'Loading...')))
                 else if (state?.$3 == null)
-                  Center(child: Text(t('تعذّر التحميل.', 'Could not load.')))
+                  OfflineScope.isOffline(context)
+                      ? OfflineEmptyBody(
+                          arabic: Directionality.of(context) ==
+                              TextDirection.rtl,
+                          kind: OfflineClass.notCarried,
+                        )
+                      : Center(
+                          child: Text(t('تعذّر التحميل.', 'Could not load.')),
+                        )
                 else if (state!.$3!.isEmpty)
                   FinanceEmptyState(
                     eyebrow: t('لا توجد نتائج', 'No results'),

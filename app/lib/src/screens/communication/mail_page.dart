@@ -561,6 +561,8 @@ class _InternalMailPageState extends State<InternalMailPage> {
                   // The web's header is the title and the address line, and
                   // nothing else: the unread count is the Inbox badge on the
                   // rail, and Refresh is the first button of the list toolbar.
+                  // No count is drawn here at all, so there is none to withhold
+                  // when the line is down.
                   trailing: const [],
                 ),
               ),

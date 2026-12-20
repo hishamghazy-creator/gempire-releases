@@ -373,7 +373,11 @@ class _CompanyTodayPageState extends State<CompanyTodayPage> {
         onRefresh: () => unawaited(_load()),
         headingAction: _DateBlock(
           date: _longDate(now),
-          punch: _today?.record == null
+          // Nothing was read means nothing to say: a dash, not "he has not
+          // punched". The label only speaks once today's record has arrived.
+          punch: _today == null
+              ? '—'
+              : _today!.record == null
               ? _t('البصمة متسجلتش', 'Not punched yet')
               : _t('البصمة اتسجلت', 'Punched'),
         ),
@@ -714,10 +718,18 @@ class _CompanyTodayPageState extends State<CompanyTodayPage> {
           ),
           child: next.isEmpty
               ? HrEmpty(
-                  _t(
-                    'مفيش مهام مستحقة عليك دلوقتي.',
-                    'Nothing due on you right now.',
-                  ),
+                  // Tasks are saved on this PC, so with no line an empty list
+                  // is "nothing saved yet", not "nothing is due".
+                  widget.app.online
+                      ? _t(
+                          'مفيش مهام مستحقة عليك دلوقتي.',
+                          'Nothing due on you right now.',
+                        )
+                      : _t(
+                          'مفيش مهام محفوظة على الجهاز لسه. أول مزامنة هتجيبها.',
+                          'No tasks are saved on this machine yet. The first '
+                              'sync will bring them.',
+                        ),
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -753,7 +765,13 @@ class _CompanyTodayPageState extends State<CompanyTodayPage> {
       ),
       headingGap: DesktopTokens.space16,
       child: _people.isEmpty
-          ? HrEmpty(_t('مفيش حد ظاهر دلوقتي.', 'Nobody is listed right now.'))
+          // Presence is read from the server: with no line nobody is listed
+          // because nobody was asked.
+          ? HrEmpty(
+              widget.app.online
+                  ? _t('مفيش حد ظاهر دلوقتي.', 'Nobody is listed right now.')
+                  : _t('مش معروف مين أونلاين دلوقتي.', 'Who is online is not known right now.'),
+            )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -860,7 +878,14 @@ class _CompanyTodayPageState extends State<CompanyTodayPage> {
             const SizedBox(height: DesktopTokens.space12),
           ],
           if (_feed.isEmpty)
-            HrEmpty(_t('مفيش حاجة اتسجلت لسه.', 'Nothing recorded yet.'))
+            HrEmpty(
+              widget.app.online
+                  ? _t('مفيش حاجة اتسجلت لسه.', 'Nothing recorded yet.')
+                  : _t(
+                      'السجل بيتقرا من السيرفر، فمفيش حاجة تتقري دلوقتي.',
+                      'The log is read from the server, so there is nothing to read now.',
+                    ),
+            )
           else
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 380),
@@ -942,7 +967,11 @@ class _CompanyTodayPageState extends State<CompanyTodayPage> {
                 _Metric(
                   label: _t('العملاء النشطون', 'Active clients'),
                   value: _clients,
-                  note: _t('الإجمالي $_clients', 'Total $_clients'),
+                  // A total that was never read is a dash, never the word
+                  // "null" and never a zero.
+                  note: _clients == null
+                      ? _t('الإجمالي —', 'Total —')
+                      : _t('الإجمالي $_clients', 'Total $_clients'),
                 ),
                 _Metric(
                   label: _t('المشاريع النشطة', 'Active projects'),
@@ -1070,10 +1099,15 @@ class _CompanyTodayPageState extends State<CompanyTodayPage> {
           headingGap: DesktopTokens.space16,
           child: _exceptions.isEmpty
               ? Text(
-                  _t(
-                    'لا توجد استثناءات. كل ما يعرفه النظام يسير بشكل طبيعي.',
-                    'No exceptions. Everything the system knows is running normally.',
-                  ),
+                  widget.app.online
+                      ? _t(
+                          'لا توجد استثناءات. كل ما يعرفه النظام يسير بشكل طبيعي.',
+                          'No exceptions. Everything the system knows is running normally.',
+                        )
+                      : _t(
+                          'الاستثناءات بتتحسب على السيرفر، فمفيش حاجة تتعرض دلوقتي.',
+                          'Exceptions are worked out on the server, so none can be shown now.',
+                        ),
                   style: const TextStyle(
                     color: DesktopTokens.meta,
                     fontSize: 13.5,

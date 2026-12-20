@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import '../offline/offline_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
@@ -7,6 +8,10 @@ import '../../page_api.dart';
 import 'finance_reader.dart';
 import 'finance_snapshot.dart';
 import 'finance_widgets.dart';
+
+/// Blank while the amber strip is already saying there is no connection.
+String offlineText(BuildContext context, String text) =>
+    OfflineScope.isOffline(context) ? '' : text;
 
 class ExpenseCategoriesPage extends StatefulWidget {
   const ExpenseCategoriesPage({
@@ -104,7 +109,7 @@ class _ExpenseCategoriesPageState extends State<ExpenseCategoriesPage> {
                 ? Center(
                     child: Text(
                       t(
-                        'تعذّر تحميل فئات المصروفات.',
+                        offlineText(context, 'تعذّر تحميل فئات المصروفات.'),
                         'Could not load expense categories.',
                       ),
                     ),
