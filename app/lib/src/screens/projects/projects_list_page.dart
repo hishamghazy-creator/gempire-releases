@@ -1,6 +1,8 @@
 // Keep the same Material import as the app until its dependency migrates.
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
@@ -61,6 +63,22 @@ class _ProjectsListPageState extends State<ProjectsListPage> {
   int? _busyProjectId;
   int? _confirmDeleteId;
 
+  // The create panel behind "+ إضافة مشروع", which the web draws inline above
+  // the table.
+  bool _showAdd = false;
+  bool _creating = false;
+  String? _createNote;
+  final _newName = TextEditingController();
+  final _newInfo = TextEditingController();
+  final _newActivity = TextEditingController();
+  final _newAddress = TextEditingController();
+  final List<TextEditingController> _newBranches = <TextEditingController>[];
+  int? _newClientId;
+  int? _newServiceId;
+  List<({int id, String name})> _clients = const [];
+  List<({int id, String name})> _services = const [];
+  bool _servicesLoading = false;
+
   bool get _arabic => Directionality.of(context) == TextDirection.rtl;
   String _t(Word word) => _arabic ? word.ar : word.en;
 
@@ -90,6 +108,13 @@ class _ProjectsListPageState extends State<ProjectsListPage> {
     _search.removeListener(_onSearchChanged);
     _reader.dispose();
     _search.dispose();
+    _newName.dispose();
+    _newInfo.dispose();
+    _newActivity.dispose();
+    _newAddress.dispose();
+    for (final branch in _newBranches) {
+      branch.dispose();
+    }
     super.dispose();
   }
 
@@ -172,8 +197,8 @@ class _ProjectsListPageState extends State<ProjectsListPage> {
         refreshLabel: refreshing ? _t(Pj.refreshing) : _t(Pj.refresh),
         onRefresh: refreshing ? null : _refresh,
         headingAction: FinanceButton(
-          label: _t(Pj.addProject),
-          onPressed: refreshing ? null : _explainAdd,
+          label: _showAdd ? _t(Pj.closeForm) : _t(Pj.addProject),
+          onPressed: refreshing ? null : _toggleAdd,
         ),
         children: [
           if (_message != null) ...[
@@ -182,6 +207,10 @@ class _ProjectsListPageState extends State<ProjectsListPage> {
               style: const TextStyle(fontSize: 13, color: DesktopTokens.accent),
             ),
             const SizedBox(height: DesktopTokens.space16),
+          ],
+          if (_showAdd) ...[
+            _buildAddPanel(),
+            const SizedBox(height: DesktopTokens.space24),
           ],
           if (widget.lastSync != null) ...[
             _freshnessLine(widget.lastSync!),
@@ -217,16 +246,259 @@ class _ProjectsListPageState extends State<ProjectsListPage> {
     },
   );
 
-  /// The web's "+ إضافة مشروع" opens a create form this round did not cover.
-  /// The button is where the web puts it and says so instead of doing nothing.
-  void _explainAdd() {
-    setState(
-      () => _message = _arabic
-          ? 'إضافة مشروع جديد لسه مش على الديسكتوب. المشروع بيتضاف من الويب.'
-          : 'Adding a project is not on the desktop yet. Projects are created '
-                'on the web.',
+  /// The web's "+ إضافة مشروع": an inline form above the table, not a dialog.
+  /// It opens with the client list the form needs, and closes with the same
+  /// button, exactly as the web's own heading does.
+  Future<void> _toggleAdd() async {
+    if (_showAdd) {
+      setState(() {
+        _showAdd = false;
+        _createNote = null;
+      });
+      return;
+    }
+    setState(() {
+      _showAdd = true;
+      _createNote = null;
+    });
+    if (_clients.isNotEmpty) return;
+    final result = await widget.api.get(
+      '/internal/clients',
+      query: const {'page_size': '100'},
     );
+    if (!mounted) return;
+    final rows = result.ok ? result.list : null;
+    if (rows == null) return;
+    setState(() {
+      _clients = [
+        for (final row in rows)
+          if (row is Map && row['client_id'] is int)
+            (id: row['client_id'] as int, name: '${row['name'] ?? ''}'),
+      ];
+    });
   }
+
+  /// The service picker is the client's own service lines, and it stays shut
+  /// until a client is chosen: the web disables it and says "اختر عميلًا أولًا"
+  /// rather than offering the whole catalogue.
+  Future<void> _loadServices(int clientId) async {
+    setState(() {
+      _servicesLoading = true;
+      _services = const [];
+      _newServiceId = null;
+    });
+    final result = await widget.api.get(
+      '/internal/services',
+      query: {'client_id': '$clientId'},
+    );
+    if (!mounted) return;
+    final rows = result.ok ? result.list : null;
+    setState(() {
+      _servicesLoading = false;
+      _services = [
+        if (rows != null)
+          for (final row in rows)
+            if (row is Map && row['service_id'] is int)
+              (
+                id: row['service_id'] as int,
+                name: '${row['service_line_name'] ?? ''}',
+              ),
+      ];
+    });
+  }
+
+  /// The create the web's حفظ performs: one project, then one branch per extra
+  /// address. A branch is only sent when the project exists, so a refused
+  /// create cannot leave branch rows behind on nothing.
+  Future<void> _create() async {
+    final name = _newName.text.trim();
+    final clientId = _newClientId;
+    if (name.isEmpty || clientId == null || _creating) return;
+    setState(() {
+      _creating = true;
+      _createNote = null;
+    });
+    final api = widget.api;
+    final result = await api.post(
+      '/internal/projects',
+      body: {
+        'name': name,
+        'client_id': clientId,
+        if (_newServiceId != null) 'service_id': _newServiceId,
+        if (_newInfo.text.trim().isNotEmpty)
+          'description': _newInfo.text.trim(),
+        if (_newActivity.text.trim().isNotEmpty)
+          'activity': _newActivity.text.trim(),
+        if (_newAddress.text.trim().isNotEmpty)
+          'address': _newAddress.text.trim(),
+      },
+    );
+    if (!mounted || !identical(widget.api, api)) return;
+    if (!result.ok) {
+      setState(() {
+        _creating = false;
+        _createNote = result.kind == ApiResultKind.offline
+            ? _t(Pj.offlineWrite)
+            : result.status == 403
+            ? _t(Pj.notAllowed)
+            : _t(Pj.writeFailed);
+      });
+      return;
+    }
+    final created = result.map;
+    final createdId = created?['project_id'] is int
+        ? created!['project_id'] as int
+        : created?['id'] is int
+        ? created!['id'] as int
+        : null;
+    var branchRefused = false;
+    if (createdId != null) {
+      for (final branch in _newBranches) {
+        final address = branch.text.trim();
+        if (address.isEmpty) continue;
+        final added = await api.post(
+          '/internal/projects/$createdId/branches',
+          body: {'address': address},
+        );
+        if (!added.ok) branchRefused = true;
+      }
+    }
+    if (!mounted) return;
+    for (final branch in _newBranches) {
+      branch.dispose();
+    }
+    setState(() {
+      _creating = false;
+      _showAdd = false;
+      _newName.clear();
+      _newInfo.clear();
+      _newActivity.clear();
+      _newAddress.clear();
+      _newBranches.clear();
+      _newClientId = null;
+      _newServiceId = null;
+      _services = const [];
+      // A create that landed but whose extra branches were refused is not a
+      // success to report quietly: the line above the table says the write
+      // failed rather than leaving the person with half a project.
+      _createNote = branchRefused ? _t(Pj.writeFailed) : null;
+      _message = branchRefused ? _t(Pj.writeFailed) : _t(Pj.created);
+    });
+    await _refresh();
+  }
+
+  Widget _buildAddPanel() => FinancePanel(
+    eyebrow: _t(Pj.newProjectEyebrow),
+    title: _t(Pj.addProjectTitle),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ClientTextField(
+          label: _t(Pj.projectName),
+          controller: _newName,
+          hint: _t(Pj.projectNameHint),
+        ),
+        const SizedBox(height: DesktopTokens.space20),
+        FinanceFormGrid(
+          fields: [
+            FinanceDropdown<int>(
+              label: _t(Pj.client),
+              options: {
+                0: _t(Pj.chooseClient),
+                for (final client in _clients) client.id: client.name,
+              },
+              value: _newClientId ?? 0,
+              onSelected: (value) {
+                setState(() => _newClientId = value == 0 ? null : value);
+                if (value != 0) unawaited(_loadServices(value));
+              },
+            ),
+            FinanceDropdown<int>(
+              label: _t(Pj.service),
+              options: {
+                0: _newClientId == null
+                    ? _t(Pj.chooseClientFirst)
+                    : _servicesLoading
+                    ? _t(Pj.refreshing)
+                    : _t(Pj.service),
+                for (final service in _services) service.id: service.name,
+              },
+              value: _newServiceId ?? 0,
+              enabled: _newClientId != null,
+              onSelected: (value) =>
+                  setState(() => _newServiceId = value == 0 ? null : value),
+            ),
+          ],
+        ),
+        const SizedBox(height: DesktopTokens.space20),
+        ClientTextField(
+          label: _t(Pj.basicInfo),
+          controller: _newInfo,
+          hint: _t(Pj.basicInfoHint),
+          lines: 2,
+        ),
+        const SizedBox(height: DesktopTokens.space20),
+        FinanceFormGrid(
+          fields: [
+            ClientTextField(
+              label: _t(Pj.businessActivity),
+              controller: _newActivity,
+              hint: _t(Pj.businessActivityHint),
+            ),
+          ],
+        ),
+        const SizedBox(height: DesktopTokens.space20),
+        ClientTextField(
+          label: _t(Pj.mainBranch),
+          controller: _newAddress,
+          hint: _t(Pj.addressHint),
+        ),
+        const SizedBox(height: DesktopTokens.space16),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            _t(Pj.extraBranches),
+            style: const TextStyle(color: DesktopTokens.meta, fontSize: 12.5),
+          ),
+        ),
+        const SizedBox(height: DesktopTokens.space8),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: ClientSmallButton(
+            label: _t(Pj.addAnotherBranch),
+            onPressed: () => setState(
+              () => _newBranches.add(TextEditingController()),
+            ),
+          ),
+        ),
+        for (final branch in _newBranches) ...[
+          const SizedBox(height: DesktopTokens.space16),
+          ClientTextField(
+            label: _t(Pj.mainBranch),
+            controller: branch,
+            hint: _t(Pj.addressHint),
+          ),
+        ],
+        const SizedBox(height: DesktopTokens.space20),
+        if (_createNote != null) ...[
+          Text(
+            _createNote!,
+            style: const TextStyle(fontSize: 13, color: DesktopTokens.accent),
+          ),
+          const SizedBox(height: DesktopTokens.space12),
+        ],
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FinanceButton(
+            label: _creating ? _t(Pj.saving) : _t(Pj.save),
+            onPressed: _creating || _newClientId == null
+                ? null
+                : () => unawaited(_create()),
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _loading() => const Padding(
     padding: EdgeInsets.symmetric(vertical: 48),

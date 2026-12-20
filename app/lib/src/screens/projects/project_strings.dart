@@ -49,6 +49,71 @@ abstract final class Pj {
       ? 'عرض $shown من $total مشروعًا ضمن نطاقك.'
       : 'Showing $shown of $total projects in your scope.';
 
+  // ── The list: the create panel ────────────────────────────────────────────
+  // The web's inline form behind "+ إضافة مشروع", field for field: the words
+  // and the placeholders are read off the live page.
+  // "مشروع جديد" / "New project"
+  static const newProjectEyebrow = (ar: 'مشروع جديد', en: 'New project');
+  // "إضافة مشروع" / "Add project"
+  static const addProjectTitle = (ar: 'إضافة مشروع', en: 'Add project');
+  // "إغلاق" / "Close" - the heading's button while the form is open.
+  static const closeForm = (ar: 'إغلاق', en: 'Close');
+  // "اسم المشروع" / "Project name"
+  static const projectName = (ar: 'اسم المشروع', en: 'Project name');
+  // "مثال: تجديد الهوية للربع الثالث"
+  static const projectNameHint = (
+    ar: 'مثال: تجديد الهوية للربع الثالث',
+    en: 'For example: identity refresh for the third quarter',
+  );
+  // "اختر عميلًا" / "Choose a client"
+  static const chooseClient = (ar: 'اختر عميلًا', en: 'Choose a client');
+  // "الخدمة" / "Service"
+  static const service = (ar: 'الخدمة', en: 'Service');
+  // "اختر عميلًا أولًا" / "Choose a client first"
+  static const chooseClientFirst = (
+    ar: 'اختر عميلًا أولًا',
+    en: 'Choose a client first',
+  );
+  // "المعلومات الأساسية" / "Basic information"
+  static const basicInfo = (ar: 'المعلومات الأساسية', en: 'Basic information');
+  // "ما يغطيه هذا المشروع" / "What this project covers"
+  static const basicInfoHint = (
+    ar: 'ما يغطيه هذا المشروع',
+    en: 'What this project covers',
+  );
+  // "النشاط التجاري" / "Business activity"
+  static const businessActivity = (
+    ar: 'النشاط التجاري',
+    en: 'Business activity',
+  );
+  // "مثال: تجزئة، مطاعم وأغذية، عقارات"
+  static const businessActivityHint = (
+    ar: 'مثال: تجزئة، مطاعم وأغذية، عقارات',
+    en: 'For example: retail, restaurants and food, real estate',
+  );
+  // "الفرع الرئيسي / عنوان الإدارة" / "Main branch / management address"
+  static const mainBranch = (
+    ar: 'الفرع الرئيسي / عنوان الإدارة',
+    en: 'Main branch / management address',
+  );
+  // "الشارع، المدينة، الدولة" / "Street, city, country"
+  static const addressHint = (
+    ar: 'الشارع، المدينة، الدولة',
+    en: 'Street, city, country',
+  );
+  // "فروع / مواقع إضافية (اختياري)"
+  static const extraBranches = (
+    ar: 'فروع / مواقع إضافية (اختياري)',
+    en: 'Extra branches / locations (optional)',
+  );
+  // "+ إضافة فرع آخر" / "+ Add another branch"
+  static const addAnotherBranch = (
+    ar: '+ إضافة فرع آخر',
+    en: '+ Add another branch',
+  );
+  // ADDITION: the desktop says what happened after a create.
+  static const created = (ar: 'المشروع اتعمل.', en: 'The project was created.');
+
   // ── The list: table ───────────────────────────────────────────────────────
   // "المشروع" / "PROJECT"
   static const colProject = (ar: 'المشروع', en: 'Project');
