@@ -328,7 +328,6 @@ class _CommunicationPoliciesPageState extends State<CommunicationPoliciesPage> {
           (label: 'مزودو الاجتماعات', route: '/communications/providers'),
           (label: 'عدّلها', route: '/control-panel/communication'),
         ]),
-        CommChip('${_items.length}', tone: CommTone.neutral),
         CommIconButton(
           icon: Icons.refresh,
           tooltip: _t('تحديث', 'Refresh'),
@@ -355,43 +354,52 @@ class _CommunicationPoliciesPageState extends State<CommunicationPoliciesPage> {
               description: _t('من غير سياسة على نطاق، بيطبق الافتراضي بتاع الشركة.', 'With no policy on a scope, the company default applies.'),
               icon: Icons.policy_outlined,
             )
-          : ListView.separated(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: _items.length,
-              separatorBuilder: (_, _) => const Divider(height: 1, color: DesktopTokens.hairline),
-              itemBuilder: (context, index) {
-                final policy = _items[index];
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 48,
-                        child: Text(commRef(policy.policyId), style: const TextStyle(color: DesktopTokens.meta, fontSize: 11.5)),
-                      ),
-                      SizedBox(
-                        width: 150,
-                        child: Text(
-                          _scopeLabel(policy.scopeType),
-                          style: const TextStyle(color: DesktopTokens.ink, fontSize: 12.5),
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          _capitalised(policy.target),
-                          style: const TextStyle(color: DesktopTokens.secondary, fontSize: 12),
-                        ),
-                      ),
-                      CommChip(_t('نسخة ${policy.currentVersion}', 'v${policy.currentVersion}'), tone: CommTone.accent),
-                      const SizedBox(width: 10),
-                      Text(
-                        commDay(policy.updatedAt, arabic: _arabic),
-                        style: const TextStyle(color: DesktopTokens.meta, fontSize: 11),
-                      ),
+          // The web's own table: #, the raw scope, the target, the version as
+          // a number, and when it last changed. The scope used to be
+          // translated and the version read "نسخة 1".
+          : SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CommTableRow(
+                    header: true,
+                    cells: [
+                      CommCell('#', width: 44, head: true),
+                      CommCell(_t('النطاق', 'Scope'), width: 210, head: true),
+                      CommCell(_t('الهدف', 'Target'), head: true),
+                      CommCell(_t('الإصدار', 'Version'), width: 80, head: true),
+                      CommCell(_t('آخر تعديل', 'Last changed'), width: 220, head: true),
                     ],
                   ),
-                );
-              },
+                  for (final policy in _items)
+                    CommTableRow(
+                      cells: [
+                        CommCell(commRef(policy.policyId), width: 44, color: DesktopTokens.meta),
+                        CommCell(policy.scopeType, width: 210),
+                        CommCell(policy.target, color: DesktopTokens.secondary),
+                        CommCell('${policy.currentVersion}', width: 80, color: DesktopTokens.accent, strong: true),
+                        CommCell(commStamp(policy.updatedAt, arabic: _arabic), width: 220, color: DesktopTokens.meta),
+                      ],
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+                    child: Text(
+                      _t('${_items.length} سياسة', '${_items.length} policies'),
+                      style: const TextStyle(color: DesktopTokens.secondary, fontSize: 12),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                    child: Text(
+                      _t(
+                        'السياسات بتتعمل وتتنسخ من لوحة تحكم التواصل؛ الصفحة دي بتعرضها.',
+                        'Policies are created and versioned on the communication control panel; this page lists them.',
+                      ),
+                      style: const TextStyle(color: DesktopTokens.meta, fontSize: 11.5, height: 1.5),
+                    ),
+                  ),
+                ],
+              ),
             ),
     );
   }
@@ -592,23 +600,6 @@ String _failureText(ApiResult result, bool arabic) => switch (result.kind) {
       : 'The server refused (${result.status ?? '?'}).',
   _ => arabic ? 'مقدرناش نقرا الصفحة دلوقتي.' : 'This page could not be read just now.',
 };
-
-String _scopeLabel(String scopeType) => switch (scopeType) {
-  'company' => 'Company',
-  'department' => 'Department',
-  'organizational_role' => 'Role',
-  'client' => 'Client',
-  'project' => 'Project',
-  'room' => 'Room',
-  _ => _capitalised(scopeType),
-};
-
-/// "department 2" -> "Department 2". Only the first letter; the rest of the
-/// server's word is left alone.
-String _capitalised(String value) {
-  if (value.isEmpty) return value;
-  return '${value[0].toUpperCase()}${value.substring(1)}';
-}
 
 /// The links the web puts in the same header: the two halves of one setting sit
 /// next to each other instead of being reachable only through the rail.

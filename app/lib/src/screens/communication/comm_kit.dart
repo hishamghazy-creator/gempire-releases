@@ -345,6 +345,31 @@ String commWhen(DateTime? value, {required bool arabic}) {
   return arabic ? '$day/$month/${local.year} · $hour:$minute' : '${local.year}-$month-$day $hour:$minute';
 }
 
+/// The web's date and time for a table row, exactly as `L.DateBidi` writes it:
+/// `19 ديسمبر 2026، 11:32 ص` in Arabic and `Dec 19, 2026 at 11:32 AM` in
+/// English, wrapped in bidi isolates so the Arabic words and the numbers keep
+/// their order inside a right-to-left line.
+String commStamp(DateTime? value, {required bool arabic}) {
+  if (value == null) return '—';
+  final local = value.toLocal();
+  const months = [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  ];
+  const monthsEn = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  final hour12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
+  final minute = local.minute.toString().padLeft(2, '0');
+  if (arabic) {
+    final meridiem = local.hour < 12 ? 'ص' : 'م';
+    return '\u2068${local.day} ${months[local.month - 1]} ${local.year}، $hour12:$minute $meridiem\u2069';
+  }
+  final meridiem = local.hour < 12 ? 'AM' : 'PM';
+  return '${monthsEn[local.month - 1]} ${local.day}, ${local.year} at $hour12:$minute $meridiem';
+}
+
 String commDay(DateTime? value, {required bool arabic}) {
   if (value == null) return '—';
   final local = value.toLocal();
