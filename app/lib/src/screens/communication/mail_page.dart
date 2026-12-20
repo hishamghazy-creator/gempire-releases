@@ -6,6 +6,7 @@ import 'package:gempire_sync/gempire_sync.dart';
 
 import '../../design/desktop_tokens.dart';
 import '../../page_api.dart';
+import '../offline/offline_notice.dart';
 import 'comm_kit.dart';
 import 'comm_models.dart';
 
@@ -471,11 +472,14 @@ class _InternalMailPageState extends State<InternalMailPage> {
                       ? _t('بريد بين الموظفين، بمسودات ومرفقات وسلة مهملات.', 'Mail between employees, with drafts, attachments and a Trash.')
                       : _t('عنوانك: ${counts?.myAddress}', 'Your address: ${counts?.myAddress}'),
                   trailing: [
-                    CommChip(
-                      _t('${counts?.inboxUnread ?? 0} غير مقروء', '${counts?.inboxUnread ?? 0} unread'),
-                      tone: (counts?.inboxUnread ?? 0) > 0 ? CommTone.accent : CommTone.neutral,
-                      icon: Icons.mark_email_unread_outlined,
-                    ),
+                    // With no line the inbox was never counted, so no number
+                    // is drawn: a zero would say the mailbox is empty.
+                    if (OfflineScope.isOnline(context))
+                      CommChip(
+                        _t('${counts?.inboxUnread ?? 0} غير مقروء', '${counts?.inboxUnread ?? 0} unread'),
+                        tone: (counts?.inboxUnread ?? 0) > 0 ? CommTone.accent : CommTone.neutral,
+                        icon: Icons.mark_email_unread_outlined,
+                      ),
                     CommIconButton(
                       icon: Icons.refresh,
                       tooltip: _t('تحديث', 'Refresh'),

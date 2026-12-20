@@ -6,6 +6,8 @@ import 'package:gempire_sync/gempire_sync.dart';
 
 import '../../page_api.dart';
 import '../finance/finance_reader.dart';
+import '../offline/offline_copy.dart';
+import '../offline/offline_notice.dart';
 import 'performance_data.dart';
 import 'kpi_setup.dart';
 import 'performance_kpi_empty_body.dart';
@@ -229,10 +231,14 @@ class _TeamKpisPageState extends State<TeamKpisPage> {
           rows: const [],
           onRefresh: _read,
           after: _setupBlock(),
-          message: t(
-            'تعذّر تحميل بيانات الأداء.',
-            'Could not load the performance data.',
-          ),
+          message: OfflineScope.isOffline(context)
+              // Performance figures are not a carried type: nothing was
+              // asked, so nothing failed, and nothing is coming by sync.
+              ? OfflineCopy.notOnThisMachine(arabic)
+              : t(
+                  'تعذّر تحميل بيانات الأداء.',
+                  'Could not load the performance data.',
+                ),
         );
       }
       if (people.isEmpty) {

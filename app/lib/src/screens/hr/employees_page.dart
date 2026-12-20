@@ -9,6 +9,8 @@ import 'package:gempire_sync/gempire_sync.dart';
 import '../../design/desktop_tokens.dart';
 import '../../page_api.dart';
 import '../finance/finance_widgets.dart';
+import '../offline/offline_copy.dart';
+import '../offline/offline_notice.dart';
 import 'hr_data.dart';
 import 'hr_widgets.dart';
 
@@ -30,6 +32,11 @@ class EmployeesPage extends StatefulWidget {
 
 class _EmployeesPageState extends State<EmployeesPage> {
   final _search = TextEditingController();
+
+  /// True when the last read never left this PC. The directory is one of the
+  /// types the engine carries, so the screen says "nothing saved here yet"
+  /// rather than "no matching people".
+  bool _offline = false;
 
   // The «موظف جديد» panel. The web keeps it on the page, above the directory,
   // with one button that opens the form; the form writes to the same endpoint
@@ -97,6 +104,10 @@ class _EmployeesPageState extends State<EmployeesPage> {
     final roles = results[2];
     final titles = results[3];
     setState(() {
+      // Whether the directory was asked at all. An offline answer carries no
+      // rows because the question never left this PC, and that is not the same
+      // fact as a directory with nobody in it.
+      _offline = employees.kind == ApiResultKind.offline;
       final items = employees.map?['items'];
       _employees = items is List
           ? [for (final row in items) EmployeeRow.fromJson(row)]
@@ -356,6 +367,11 @@ class _EmployeesPageState extends State<EmployeesPage> {
               child: CircularProgressIndicator(color: DesktopTokens.accent),
             ),
           )
+        else if (_offline && (all == null || all.isEmpty))
+          // No line, and no copy of the directory on this machine. Saying "no
+          // matching people" here would report an answer nobody gave, and the
+          // chips above would print a zero headcount for every department.
+          OfflineEmptyBody(arabic: rtl, kind: OfflineClass.carried)
         else ...[
           HrPanel(
             eyebrow: t('لوحة التحكم', 'Control panel'),

@@ -8,6 +8,8 @@ import '../../design/desktop_tokens.dart';
 import '../../page_api.dart';
 import '../finance/finance_reader.dart';
 import '../finance/finance_widgets.dart';
+import '../offline/offline_copy.dart';
+import '../offline/offline_notice.dart';
 import 'performance_data.dart';
 import 'performance_kpi_empty_body.dart';
 
@@ -103,14 +105,17 @@ class _KpiPerformancePageState extends State<KpiPerformancePage> {
           refreshLabel: t('تحديث', 'Refresh'),
           onRefresh: _read,
           children: [
-            Center(
-              child: Text(
-                t(
-                  'تعذّر تحميل بيانات الأداء.',
-                  'Could not load the performance data.',
+            if (OfflineScope.isOffline(context))
+              OfflineEmptyBody(arabic: arabic, kind: OfflineClass.notCarried)
+            else
+              Center(
+                child: Text(
+                  t(
+                    'تعذّر تحميل بيانات الأداء.',
+                    'Could not load the performance data.',
+                  ),
                 ),
               ),
-            ),
           ],
         );
       }

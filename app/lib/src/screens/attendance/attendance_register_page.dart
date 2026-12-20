@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import '../../design/desktop_tokens.dart';
 import '../../page_api.dart';
 import '../finance/finance_widgets.dart';
+import '../offline/offline_copy.dart';
+import '../offline/offline_notice.dart';
 import 'attendance_register_data.dart';
 
 /// The attendance register sheet behind the attendance page's door: the day
@@ -505,6 +507,16 @@ class _AttendanceRegisterScreenState extends State<AttendanceRegisterScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // With no line the register was never asked, so the page does not say
+        // the server refused it: the shared body says the data is not on this
+        // machine and where it is.
+        if (OfflineScope.isOffline(context)) ...[
+          OfflineEmptyBody(
+            arabic: Directionality.of(context) == TextDirection.rtl,
+            kind: OfflineClass.notCarried,
+          ),
+          const SizedBox(height: DesktopTokens.space16),
+        ],
         Text(
           _t(
             'مش قادر أقرأ سجل اليوم من السيرفر.',

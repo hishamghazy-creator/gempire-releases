@@ -7,6 +7,7 @@ import '../design/desktop_tokens.dart';
 import '../rail_titles.dart';
 import '../shell/desktop_shell.dart';
 import '../strings.dart';
+import 'offline/offline_notice.dart';
 import '../theme.dart';
 
 /// What the server told this person about their own work, newest first, said
@@ -206,7 +207,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          app.notifications.isEmpty
+                          // Notifications are a type this PC carries, so an
+                          // empty stream with no line means nothing has been
+                          // saved here yet, not that there is nothing to do.
+                          OfflineScope.isOffline(context) &&
+                                  app.notifications.isEmpty
+                              ? _t(
+                                  'مفيش إشعارات محفوظة على الجهاز لسه. أول مزامنة هتجيبها.',
+                                  'No notifications are saved on this machine yet. The first sync will bring them.',
+                                )
+                              : app.notifications.isEmpty
                               ? Ar.noNotifications
                               : _t('مفيش إشعار مطابق للفلتر', 'No notification matches the filter'),
                           style: const TextStyle(color: ErpTheme.text, fontSize: 15, fontWeight: FontWeight.w600),

@@ -4,6 +4,8 @@
 import 'package:flutter/material.dart';
 
 import '../../design/desktop_tokens.dart';
+import '../offline/offline_copy.dart';
+import '../offline/offline_notice.dart';
 
 /// Layout measurements for the finance page body. The shell supplies its own
 /// header, rail, direction and language. This widget has neither of them.
@@ -429,37 +431,55 @@ TextStyle _style(
 
 /// Centered empty state in the current finance read-only pages. Null or
 /// malformed data must not invoke this widget.
+///
+/// With no line it does not draw its own words at all: an empty state that
+/// says "nothing here" while nothing was ever asked is the claim this round
+/// removes. It draws the shared offline body instead, which says what this PC
+/// has and what it does not. A page whose message is about a write that was
+/// refused - a sentence that is true offline - passes [offlineAware] false.
 class FinanceEmptyState extends StatelessWidget {
   const FinanceEmptyState({
     super.key,
     required this.eyebrow,
     required this.title,
     required this.description,
+    this.offlineAware = true,
+    this.offlineKind = OfflineClass.notCarried,
   });
   final String eyebrow, title, description;
+  final bool offlineAware;
+  final OfflineClass offlineKind;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 34),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Center(child: FinanceEyebrow(eyebrow)),
-        const SizedBox(height: 20),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: _style(context, 24, bold: true),
-        ),
-        const SizedBox(height: 28),
-        Text(
-          description,
-          textAlign: TextAlign.center,
-          style: _style(context, 15, muted: true),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    if (offlineAware && OfflineScope.isOffline(context)) {
+      return OfflineEmptyBody(
+        arabic: Directionality.of(context) == TextDirection.rtl,
+        kind: offlineKind,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 34),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(child: FinanceEyebrow(eyebrow)),
+          const SizedBox(height: 20),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: _style(context, 24, bold: true),
+          ),
+          const SizedBox(height: 28),
+          Text(
+            description,
+            textAlign: TextAlign.center,
+            style: _style(context, 15, muted: true),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class FinanceSurface extends StatelessWidget {

@@ -28,6 +28,7 @@ import '../screens/finance/transaction_pages.dart';
 import '../screens/home/company_today_page.dart';
 import '../screens/leave_page.dart';
 import '../screens/notifications.dart';
+import '../screens/offline/offline_notice.dart';
 import '../screens/performance/kpi_performance_page.dart';
 import '../screens/performance/performance_overview_page.dart';
 import '../screens/performance/reports_page.dart';
@@ -134,6 +135,7 @@ class DesktopWorkspace extends StatefulWidget {
     required this.app,
     this.boardDataFactory,
     this.initialRoute = '/production-board',
+    this.initialArabic = true,
   });
   final AppState app;
   final BoardDataFactory? boardDataFactory;
@@ -142,12 +144,17 @@ class DesktopWorkspace extends StatefulWidget {
   /// test opens straight onto the page it is checking.
   final String initialRoute;
 
+  /// The language the workspace opens in. Arabic is what the company reads;
+  /// a frame of the English side asks for English instead of tapping through
+  /// the menu for it.
+  final bool initialArabic;
+
   @override
   State<DesktopWorkspace> createState() => _DesktopWorkspaceState();
 }
 
 class _DesktopWorkspaceState extends State<DesktopWorkspace> {
-  bool _arabic = true;
+  late bool _arabic = widget.initialArabic;
   BoardMount? _boardMount;
   int _mailUnread = 0;
   Timer? _mailBadge;
@@ -318,7 +325,39 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
         : '$base · last sync $when · ${app.queued} waiting';
   }
 
+  /// The page, with the line's own state above it.
+  ///
+  /// Every registered screen passes through here, so no page can be the one
+  /// that forgets to say the line is gone. The strip states the fact and what
+  /// this screen can hold; the page underneath states what it has saved.
   Widget _body(
+    BuildContext context,
+    ShellDestination destination,
+    bool arabic,
+    VoidCallback onBack,
+  ) {
+    final page = _pageBody(context, destination, arabic, onBack);
+    if (app.online) {
+      return OfflineScope(online: true, lastSync: app.lastSync, child: page);
+    }
+    return OfflineScope(
+      online: false,
+      lastSync: app.lastSync,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OfflineNotice.forRoute(
+            route: destination.route,
+            arabic: arabic,
+            lastSync: app.lastSync,
+          ),
+          Expanded(child: page),
+        ],
+      ),
+    );
+  }
+
+  Widget _pageBody(
     BuildContext context,
     ShellDestination destination,
     bool arabic,

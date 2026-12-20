@@ -1,0 +1,187 @@
+// Keep the same Material import as the app until its dependency migrates.
+// ignore_for_file: deprecated_member_use
+
+/// The amber strip that says there is no line, and the panel a screen draws in
+/// place of an empty table.
+///
+/// One widget for every screen, so "offline" looks the same everywhere: the
+/// same amber, the same wifi-off glyph, the same full width and the same
+/// border. The words come from [OfflineCopy], never from the page, so a screen
+/// cannot invent a different story about the same missing connection.
+library;
+
+import 'package:flutter/material.dart';
+
+import '../../design/desktop_tokens.dart';
+import 'offline_copy.dart';
+
+/// Whether the screen underneath can reach the server, for the pages that
+/// draw their own empty state.
+///
+/// The shell puts this around every page body, so a page never has to be told
+/// about the line through its constructor and a page pumped on its own in a
+/// test is online by default (nothing in it claims otherwise).
+class OfflineScope extends InheritedWidget {
+  const OfflineScope({
+    super.key,
+    required this.online,
+    this.lastSync,
+    required super.child,
+  });
+
+  final bool online;
+
+  /// The engine's stamp for the copy saved on this machine, or null when it
+  /// has never synced.
+  final DateTime? lastSync;
+
+  /// No scope above a widget means no reason to say it is offline: a page on
+  /// its own is not missing a connection, it is just a page.
+  static bool isOnline(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<OfflineScope>()?.online ??
+      true;
+
+  static bool isOffline(BuildContext context) => !isOnline(context);
+
+  static DateTime? lastSyncOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<OfflineScope>()?.lastSync;
+
+  @override
+  bool updateShouldNotify(OfflineScope oldWidget) =>
+      oldWidget.online != online || oldWidget.lastSync != lastSync;
+}
+
+/// A full-width amber notice. Placed above the page body by the shell, so it
+/// is on every screen at once and cannot be forgotten by a new page.
+class OfflineNotice extends StatelessWidget {
+  const OfflineNotice({
+    super.key,
+    required this.arabic,
+    required this.body,
+    this.title,
+    this.footnote,
+    this.margin = const EdgeInsets.fromLTRB(
+      DesktopTokens.space20,
+      DesktopTokens.space12,
+      DesktopTokens.space20,
+      0,
+    ),
+  });
+
+  /// The route's own class, so the sentence matches what the screen can hold.
+  factory OfflineNotice.forRoute({
+    Key? key,
+    required String route,
+    required bool arabic,
+    DateTime? lastSync,
+  }) {
+    final kind = offlineClassOf(route);
+    return OfflineNotice(
+      key: key,
+      arabic: arabic,
+      body: OfflineCopy.strip(kind, arabic),
+      // A freshness line only means something when there is a copy here to be
+      // fresh. A screen whose data is not carried has no stamp to show.
+      footnote: lastSync != null &&
+              (kind == OfflineClass.carried || kind == OfflineClass.mixed)
+          ? OfflineCopy.freshness(lastSync, arabic)
+          : null,
+    );
+  }
+
+  final bool arabic;
+  final String body;
+  final String? title;
+  final String? footnote;
+  final EdgeInsets margin;
+
+  @override
+  Widget build(BuildContext context) {
+    final amber = DesktopTokens.warning;
+    final stamp = footnote;
+    return Padding(
+      padding: margin,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(
+          horizontal: DesktopTokens.space16,
+          vertical: DesktopTokens.space12,
+        ),
+        decoration: BoxDecoration(
+          color: amber.withValues(alpha: 0.08),
+          border: Border.all(color: amber.withValues(alpha: 0.55)),
+          borderRadius: BorderRadius.circular(DesktopTokens.radiusSmall),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // The same glyph the rail and the top bar use for a line that is
+            // not there.
+            Icon(Icons.wifi_off, size: 18, color: amber),
+            const SizedBox(width: DesktopTokens.space12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title ?? OfflineCopy.title(arabic),
+                    style: DesktopType.label.style(arabic: arabic, color: amber),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    body,
+                    style: DesktopType.bodySmall.style(
+                      arabic: arabic,
+                      color: amber,
+                    ),
+                  ),
+                  if (stamp != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      stamp,
+                      style: DesktopType.meta.style(
+                        arabic: arabic,
+                        color: amber.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What a screen draws where a table, a list or a figure would be, when it has
+/// nothing saved to show. It never draws a zero or an empty table: an empty
+/// table with no line reads as "the company has none", which is a fact nobody
+/// asked the server for.
+class OfflineEmptyBody extends StatelessWidget {
+  const OfflineEmptyBody({
+    super.key,
+    required this.arabic,
+    required this.kind,
+    this.hasSavedRows = false,
+  });
+
+  final bool arabic;
+  final OfflineClass kind;
+
+  /// True when the screen is already drawing saved rows elsewhere: then the
+  /// sentence says the rows are the saved copy rather than nothing being here.
+  final bool hasSavedRows;
+
+  @override
+  Widget build(BuildContext context) => OfflineNotice(
+    arabic: arabic,
+    body: OfflineCopy.emptyBody(
+      kind: kind,
+      arabic: arabic,
+      hasSavedRows: hasSavedRows,
+    ),
+    margin: const EdgeInsets.symmetric(vertical: DesktopTokens.space16),
+  );
+}

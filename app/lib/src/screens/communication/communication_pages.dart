@@ -7,6 +7,7 @@ import 'package:gempire_sync/gempire_sync.dart';
 import '../../design/desktop_tokens.dart';
 import '../../page_api.dart';
 import '../../shell/desktop_shell.dart';
+import '../offline/offline_notice.dart';
 import 'comm_kit.dart';
 import 'comm_models.dart';
 
@@ -76,7 +77,9 @@ class _CommunicationNotificationsPageState extends State<CommunicationNotificati
         'Only what the communication center raised: a room, a session, a message.',
       ),
       trailing: [
-        CommChip(_t('$unread غير مقروء', '$unread unread'), tone: unread > 0 ? CommTone.accent : CommTone.neutral),
+        // A zero here would be a count of a list nobody read.
+        if (OfflineScope.isOnline(context))
+          CommChip(_t('$unread غير مقروء', '$unread unread'), tone: unread > 0 ? CommTone.accent : CommTone.neutral),
         CommIconButton(
           icon: Icons.refresh,
           tooltip: _t('تحديث', 'Refresh'),
@@ -211,7 +214,8 @@ class _ArchivedRoomsPageState extends State<ArchivedRoomsPage> {
         'Rooms taken out of the list. Restore one and it comes back where it was.',
       ),
       trailing: [
-        CommChip('${_rooms.length}', tone: CommTone.neutral),
+        if (OfflineScope.isOnline(context))
+          CommChip('${_rooms.length}', tone: CommTone.neutral),
         CommIconButton(
           icon: Icons.refresh,
           tooltip: _t('تحديث', 'Refresh'),
@@ -328,7 +332,8 @@ class _CommunicationPoliciesPageState extends State<CommunicationPoliciesPage> {
           (label: 'مزودو الاجتماعات', route: '/communications/providers'),
           (label: 'عدّلها', route: '/control-panel/communication'),
         ]),
-        CommChip('${_items.length}', tone: CommTone.neutral),
+        if (OfflineScope.isOnline(context))
+          CommChip('${_items.length}', tone: CommTone.neutral),
         CommIconButton(
           icon: Icons.refresh,
           tooltip: _t('تحديث', 'Refresh'),
@@ -450,7 +455,8 @@ class _MeetingProvidersPageState extends State<MeetingProvidersPage> {
           (label: 'سياسات التواصل', route: '/communications/policies'),
           (label: 'شغّلهم', route: '/control-panel/communication'),
         ]),
-        CommChip(_t('$enabled شغال من ${_items.length}', '$enabled of ${_items.length} on'), tone: CommTone.neutral),
+        if (OfflineScope.isOnline(context))
+          CommChip(_t('$enabled شغال من ${_items.length}', '$enabled of ${_items.length} on'), tone: CommTone.neutral),
         CommIconButton(
           icon: Icons.refresh,
           tooltip: _t('تحديث', 'Refresh'),

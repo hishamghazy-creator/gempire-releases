@@ -9,6 +9,8 @@ import 'package:gempire_sync/gempire_sync.dart';
 import '../../design/desktop_tokens.dart';
 import '../../page_api.dart';
 import '../finance/finance_widgets.dart';
+import '../offline/offline_copy.dart';
+import '../offline/offline_notice.dart';
 import 'hr_data.dart';
 import 'hr_widgets.dart';
 
@@ -444,14 +446,20 @@ class _MyCardPageState extends State<MyCardPage> {
             ),
           )
         else if (_missing)
-          HrPanel(
-            child: HrEmpty(
-              t(
-                'مش قادرين نقرأ كارت الموظف دلوقتي.',
-                'The employee card could not be read right now.',
-              ),
-            ),
-          )
+          // The person's own card is an employee record: with no line it is
+          // either the copy on this machine or nothing yet, and the shared
+          // body says which. "Could not be read right now" reports a failure
+          // nobody saw.
+          OfflineScope.isOffline(context)
+              ? OfflineEmptyBody(arabic: rtl, kind: OfflineClass.carried)
+              : HrPanel(
+                  child: HrEmpty(
+                    t(
+                      'مش قادرين نقرأ كارت الموظف دلوقتي.',
+                      'The employee card could not be read right now.',
+                    ),
+                  ),
+                )
         else if (card != null) ...[
           HrPanel(
             child: Row(

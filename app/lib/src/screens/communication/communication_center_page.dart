@@ -6,6 +6,7 @@ import 'package:gempire_sync/gempire_sync.dart';
 
 import '../../design/desktop_tokens.dart';
 import '../../page_api.dart';
+import '../offline/offline_notice.dart';
 import 'comm_kit.dart';
 import 'comm_models.dart';
 
@@ -362,13 +363,13 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
                   [
                     _cardSpec('employee-chat', _t('دردشة الموظفين', 'Employee Chat'),
                         _t('محادثة فردية حقيقية مع موظف مصرَّح له.', 'A one-to-one conversation with a permitted employee'),
-                        _roomCount((r) => r.isDirect && r.employeeOnly)),
+                        _roomCount((r) => r.isDirect && r.employeeOnly, context)),
                     _cardSpec('group-chat', _t('دردشة جماعية', 'Group Chat'),
                         _t('موظفون و/أو أقسام كاملة في محادثة واحدة.', 'Employees or whole departments in one conversation'),
-                        _groupCount()),
+                        _groupCount(context)),
                     _cardSpec('meeting', _t('غرفة الاجتماعات', 'Meeting Room'),
                         _t('اجتماعات فيديو/صوت حقيقية، مدمجة في نظام ERP.', 'Real video/audio meetings, embedded in the ERP.'),
-                        _providerCount()),
+                        _providerCount(context)),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -378,13 +379,13 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
                   [
                     _cardSpec('client-chat', _t('محادثة العميل', 'Client Chat'),
                         _t('محادثة مباشرة مع جهة اتصال عميل — العملاء المصرّح لك بهم فقط.', 'A direct conversation with a client contact'),
-                        _roomCount((r) => r.isDirect && r.hasClient)),
+                        _roomCount((r) => r.isDirect && r.hasClient, context)),
                     _cardSpec('client-group-chat', _t('دردشة جماعية مع العميل', 'Client Group Chat'),
                         _t('عدة موظفين ومشاركين من العملاء معًا.', 'Employees and client contacts together'),
-                        _roomCount((r) => r.roomType == 'mixed' || r.roomType == 'client')),
+                        _roomCount((r) => r.roomType == 'mixed' || r.roomType == 'client', context)),
                     _cardSpec('client-meeting', _t('غرفة اجتماعات العميل', 'Client Meeting Room'),
                         _t('اجتماعات حقيقية مع مشاركين معتمدين من العميل.', 'Real meetings with authorized client participants.'),
-                        _providerCount()),
+                        _providerCount(context)),
                   ],
                 ),
                 const SizedBox(height: 18),
@@ -442,18 +443,30 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
 
   /// The web prints the count with its unit ("1 محادثة", "3 مجموعات"); a bare
   /// number makes a person work out what is being counted.
-  String _roomCount(bool Function(CommRoom) test) {
+  ///
+  /// With no line there is no count to print: a zero would say the company has
+  /// no conversations, which is a fact about a list nobody read.
+  String _notCounted(BuildContext context) =>
+      OfflineScope.isOffline(context) ? '—' : '';
+
+  String _roomCount(bool Function(CommRoom) test, BuildContext context) {
+    final unknown = _notCounted(context);
+    if (unknown.isNotEmpty) return unknown;
     final n = _countRooms(test);
     final unit = _t(n == 1 ? 'محادثة' : 'محادثات', n == 1 ? 'conversation' : 'conversations');
     return '$n $unit';
   }
 
-  String _groupCount() {
+  String _groupCount(BuildContext context) {
+    final unknown = _notCounted(context);
+    if (unknown.isNotEmpty) return unknown;
     final n = _countRooms((r) => r.roomType == 'group');
     return '$n ${_t(n == 1 ? 'مجموعة' : 'مجموعات', n == 1 ? 'group' : 'groups')}';
   }
 
-  String _providerCount() {
+  String _providerCount(BuildContext context) {
+    final unknown = _notCounted(context);
+    if (unknown.isNotEmpty) return unknown;
     final n = _providers.length;
     return '$n ${_t(n == 1 ? 'مزوّد متاح' : 'مزوّدين متاحين', n == 1 ? 'provider available' : 'providers available')}';
   }
@@ -572,7 +585,8 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
                     style: const TextStyle(color: DesktopTokens.ink, fontSize: 13, fontWeight: FontWeight.w700),
                   ),
                 ),
-                CommChip('${rooms.length}', tone: CommTone.neutral),
+                if (OfflineScope.isOnline(context))
+                  CommChip('${rooms.length}', tone: CommTone.neutral),
               ],
             ),
           ),
