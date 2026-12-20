@@ -695,7 +695,10 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  '${_roomTypeLabel(room.roomType)} · ${_participantsLabel(room)}',
+                                  // The web prints the server's own word for the
+                                  // room type, direct and group, in the row and in
+                                  // the room's eyebrow; it does not translate it.
+                                  '${room.roomType} · ${_participantsLabel(room)}',
                                   style: const TextStyle(color: DesktopTokens.meta, fontSize: 11.5),
                                 ),
                               ],
@@ -710,14 +713,6 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
       ),
     );
   }
-
-  String _roomTypeLabel(String type) => switch (type) {
-    'direct' => _t('محادثة مباشرة', 'Direct'),
-    'group' => _t('مجموعة', 'Group'),
-    'mixed' => _t('موظفين وعملاء', 'Mixed'),
-    'client' => _t('عميل', 'Client'),
-    _ => type,
-  };
 
   String _participantsLabel(CommRoom room) {
     final count = room.present.length;
@@ -736,7 +731,7 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
       if (names.isNotEmpty) return names.take(2).join(', ');
     }
     final names = others.map(_participantName).take(3).toList();
-    return names.isEmpty ? '${_roomTypeLabel(room.roomType)} ${commRef(room.roomId)}' : names.join(', ');
+    return names.isEmpty ? '${room.roomType} ${commRef(room.roomId)}' : names.join(', ');
   }
 
   String _participantName(CommParticipant participant) {
@@ -785,7 +780,7 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _roomTypeLabel(room.roomType),
+                              room.roomType,
                               style: const TextStyle(
                                 color: DesktopTokens.accent,
                                 fontSize: 11,
@@ -1395,7 +1390,7 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
                   children: [
                     Expanded(
                       child: Text(
-                        '${_roomLabel(room)} · ${_roomTypeLabel(room.roomType)}',
+                        '${_roomLabel(room)} · ${room.roomType}',
                         style: const TextStyle(color: DesktopTokens.ink, fontSize: 12.5),
                       ),
                     ),
