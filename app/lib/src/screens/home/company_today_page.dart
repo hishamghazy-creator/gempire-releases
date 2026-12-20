@@ -50,6 +50,7 @@ class CompanyTodayPage extends StatefulWidget {
     required this.api,
     required this.onOpen,
     this.now,
+    this.quickChoices = const <String>{},
   });
 
   final AppState app;
@@ -61,6 +62,10 @@ class CompanyTodayPage extends StatefulWidget {
 
   /// The clock, injectable so a test can pin the day the greeting names.
   final DateTime Function()? now;
+
+  /// The routes this build draws a screen for, so the quick-access picker only
+  /// offers a page that opens. The shell passes its own registration set.
+  final Set<String> quickChoices;
 
   @override
   State<CompanyTodayPage> createState() => _CompanyTodayPageState();
@@ -739,9 +744,11 @@ class _CompanyTodayPageState extends State<CompanyTodayPage> {
         'أونلاين دلوقتي ($online)',
         'Online now ($online)',
       ),
+      // The web's own door: its team card links this to /presence, the page
+      // that lists every employee with their state and last login.
       trailing: FinanceButton(
         label: _t('تفاصيل الحضور', 'Attendance details'),
-        onPressed: null,
+        onPressed: () => widget.onOpen('/presence'),
       ),
       headingGap: DesktopTokens.space16,
       child: _people.isEmpty
