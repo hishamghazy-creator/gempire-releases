@@ -67,16 +67,16 @@ class _CommunicationNotificationsPageState extends State<CommunicationNotificati
 
   @override
   Widget build(BuildContext context) {
-    final unread = _items.where((n) => n.unread).length;
     return CommListScaffold(
       eyebrow: _t('التواصل', 'Communication'),
       title: _t('إشعارات التواصل', 'Communication notifications'),
       subtitle: _t(
-        'اللي مركز التواصل طلّعه بس: محادثة، جلسة، أو رسالة.',
+        'بس اللي مركز التواصل عمله: غرفة، جلسة، رسالة.',
         'Only what the communication center raised: a room, a session, a message.',
       ),
+      // The web's header is the title, the line under it and Refresh: no
+      // count, no unread chip.
       trailing: [
-        CommChip(_t('$unread غير مقروء', '$unread unread'), tone: unread > 0 ? CommTone.accent : CommTone.neutral),
         CommIconButton(
           icon: Icons.refresh,
           tooltip: _t('تحديث', 'Refresh'),
@@ -207,11 +207,11 @@ class _ArchivedRoomsPageState extends State<ArchivedRoomsPage> {
       eyebrow: _t('التواصل', 'Communication'),
       title: _t('المحادثات المؤرشفة', 'Archived rooms'),
       subtitle: _t(
-        'محادثات اتشالت من القايمة. رجّع واحدة وترجع مكانها.',
+        'غرف اتشالت من القائمة. رجّع واحدة ترجع مكانها.',
         'Rooms taken out of the list. Restore one and it comes back where it was.',
       ),
+      // The web's archived page has no count in its header, only Refresh.
       trailing: [
-        CommChip('${_rooms.length}', tone: CommTone.neutral),
         CommIconButton(
           icon: Icons.refresh,
           tooltip: _t('تحديث', 'Refresh'),
@@ -228,44 +228,50 @@ class _ArchivedRoomsPageState extends State<ArchivedRoomsPage> {
               description: _t('المحادثة اللي بتأرشفها تظهر هنا وتقدر ترجّعها.', 'A room you archive appears here and can be restored.'),
               icon: Icons.archive_outlined,
             )
-          : ListView.separated(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: _rooms.length,
-              separatorBuilder: (_, _) => const Divider(height: 1, color: DesktopTokens.hairline),
-              itemBuilder: (context, index) {
-                final room = _rooms[index];
-                final label = room.title?.trim().isNotEmpty == true ? room.title! : '#${room.roomId}';
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          label,
-                          style: const TextStyle(color: DesktopTokens.ink, fontSize: 12.5, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      CommChip(room.roomType, tone: CommTone.neutral),
-                      const SizedBox(width: 10),
-                      Text(
-                        commDay(room.archivedAt, arabic: _arabic),
-                        style: const TextStyle(color: DesktopTokens.meta, fontSize: 11),
-                      ),
-                      const SizedBox(width: 10),
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: DesktopTokens.ink,
-                          side: const BorderSide(color: DesktopTokens.hairline),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-                          textStyle: commTextStyle(context, size: 11.5, weight: FontWeight.w600),
-                        ),
-                        onPressed: _busy ? null : () => _restore(room.roomId),
-                        child: Text(_t('رجّع', 'Restore')),
-                      ),
+          // The web's table: الغرفة | النوع | مؤرشف, the room type raw, the
+          // archived stamp with its time of day, and استعادة at the end.
+          : SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CommTableRow(
+                    header: true,
+                    cells: [
+                      CommCell(_t('الغرفة', 'Room'), head: true),
+                      CommCell(_t('النوع', 'Type'), width: 110, head: true),
+                      CommCell(_t('مؤرشف', 'Archived'), width: 240, head: true),
+                      const SizedBox(width: 110),
                     ],
                   ),
-                );
-              },
+                  for (final room in _rooms)
+                    CommTableRow(
+                      cells: [
+                        CommCell(
+                          room.title?.trim().isNotEmpty == true ? room.title! : commRef(room.roomId),
+                          strong: true,
+                        ),
+                        CommCell(room.roomType, width: 110, color: DesktopTokens.secondary),
+                        CommCell(commStamp(room.archivedAt, arabic: _arabic), width: 240, color: DesktopTokens.meta),
+                        SizedBox(
+                          width: 110,
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: DesktopTokens.ink,
+                                side: const BorderSide(color: DesktopTokens.hairline),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                                textStyle: commTextStyle(context, size: 11.5, weight: FontWeight.w600),
+                              ),
+                              onPressed: _busy ? null : () => _restore(room.roomId),
+                              child: Text(_t('استعادة', 'Restore')),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
             ),
     );
   }
@@ -328,7 +334,6 @@ class _CommunicationPoliciesPageState extends State<CommunicationPoliciesPage> {
           (label: 'مزودو الاجتماعات', route: '/communications/providers'),
           (label: 'عدّلها', route: '/control-panel/communication'),
         ]),
-        CommChip('${_items.length}', tone: CommTone.neutral),
         CommIconButton(
           icon: Icons.refresh,
           tooltip: _t('تحديث', 'Refresh'),
@@ -355,43 +360,52 @@ class _CommunicationPoliciesPageState extends State<CommunicationPoliciesPage> {
               description: _t('من غير سياسة على نطاق، بيطبق الافتراضي بتاع الشركة.', 'With no policy on a scope, the company default applies.'),
               icon: Icons.policy_outlined,
             )
-          : ListView.separated(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: _items.length,
-              separatorBuilder: (_, _) => const Divider(height: 1, color: DesktopTokens.hairline),
-              itemBuilder: (context, index) {
-                final policy = _items[index];
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 48,
-                        child: Text(commRef(policy.policyId), style: const TextStyle(color: DesktopTokens.meta, fontSize: 11.5)),
-                      ),
-                      SizedBox(
-                        width: 150,
-                        child: Text(
-                          _scopeLabel(policy.scopeType),
-                          style: const TextStyle(color: DesktopTokens.ink, fontSize: 12.5),
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          _capitalised(policy.target),
-                          style: const TextStyle(color: DesktopTokens.secondary, fontSize: 12),
-                        ),
-                      ),
-                      CommChip(_t('نسخة ${policy.currentVersion}', 'v${policy.currentVersion}'), tone: CommTone.accent),
-                      const SizedBox(width: 10),
-                      Text(
-                        commDay(policy.updatedAt, arabic: _arabic),
-                        style: const TextStyle(color: DesktopTokens.meta, fontSize: 11),
-                      ),
+          // The web's own table: #, the raw scope, the target, the version as
+          // a number, and when it last changed. The scope used to be
+          // translated and the version read "نسخة 1".
+          : SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CommTableRow(
+                    header: true,
+                    cells: [
+                      CommCell('#', width: 44, head: true),
+                      CommCell(_t('النطاق', 'Scope'), width: 210, head: true),
+                      CommCell(_t('الهدف', 'Target'), head: true),
+                      CommCell(_t('الإصدار', 'Version'), width: 80, head: true),
+                      CommCell(_t('آخر تعديل', 'Last changed'), width: 220, head: true),
                     ],
                   ),
-                );
-              },
+                  for (final policy in _items)
+                    CommTableRow(
+                      cells: [
+                        CommCell(commRef(policy.policyId), width: 44, color: DesktopTokens.meta),
+                        CommCell(policy.scopeType, width: 210),
+                        CommCell(policy.target, color: DesktopTokens.secondary),
+                        CommCell('${policy.currentVersion}', width: 80, color: DesktopTokens.accent, strong: true),
+                        CommCell(commStamp(policy.updatedAt, arabic: _arabic), width: 220, color: DesktopTokens.meta),
+                      ],
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+                    child: Text(
+                      _t('${_items.length} سياسة', '${_items.length} policies'),
+                      style: const TextStyle(color: DesktopTokens.secondary, fontSize: 12),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                    child: Text(
+                      _t(
+                        'السياسات بتتعمل وتتنسخ من لوحة تحكم التواصل؛ الصفحة دي بتعرضها.',
+                        'Policies are created and versioned on the communication control panel; this page lists them.',
+                      ),
+                      style: const TextStyle(color: DesktopTokens.meta, fontSize: 11.5, height: 1.5),
+                    ),
+                  ),
+                ],
+              ),
             ),
     );
   }
@@ -450,7 +464,6 @@ class _MeetingProvidersPageState extends State<MeetingProvidersPage> {
           (label: 'سياسات التواصل', route: '/communications/policies'),
           (label: 'شغّلهم', route: '/control-panel/communication'),
         ]),
-        CommChip(_t('$enabled شغال من ${_items.length}', '$enabled of ${_items.length} on'), tone: CommTone.neutral),
         CommIconButton(
           icon: Icons.refresh,
           tooltip: _t('تحديث', 'Refresh'),
@@ -467,40 +480,62 @@ class _MeetingProvidersPageState extends State<MeetingProvidersPage> {
               description: _t('غرف الاجتماع بترجع للغرفة المدمجة.', 'Meeting rooms fall back to the built-in room.'),
               icon: Icons.videocam_off_outlined,
             )
-          : ListView.separated(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: _items.length,
-              separatorBuilder: (_, _) => const Divider(height: 1, color: DesktopTokens.hairline),
-              itemBuilder: (context, index) {
-                final provider = _items[index];
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Tooltip(
-                          message: provider.providerCode,
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Text(
-                              _providerLabel(provider.providerCode),
-                              style: const TextStyle(
-                                color: DesktopTokens.ink,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      CommChip(
-                        provider.isEnabled ? _t('شغال', 'On') : _t('مقفول', 'Off'),
-                        tone: provider.isEnabled ? CommTone.ok : CommTone.neutral,
-                      ),
+          // The web's four columns, in its order: the registry code, the
+          // server's name, whether it is built in, and whether it is on. The
+          // code used to live in a tooltip and is_native was dropped.
+          : SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CommTableRow(
+                    header: true,
+                    cells: [
+                      CommCell(_t('الكود', 'Code'), width: 140, head: true),
+                      CommCell(_t('المزوّد', 'Provider'), head: true),
+                      CommCell(_t('مدمج', 'Built in'), width: 96, head: true),
+                      CommCell(_t('شغال', 'On'), width: 96, head: true),
                     ],
                   ),
-                );
-              },
+                  for (final provider in _items)
+                    CommTableRow(
+                      cells: [
+                        CommCell(provider.providerCode, width: 140, color: DesktopTokens.meta),
+                        CommCell(provider.providerName, strong: true),
+                        CommCell(
+                          provider.isNative ? _t('نعم', 'Yes') : '—',
+                          width: 96,
+                          color: DesktopTokens.secondary,
+                        ),
+                        CommCell(
+                          provider.isEnabled ? _t('شغال', 'On') : _t('مقفول', 'Off'),
+                          width: 96,
+                          strong: provider.isEnabled,
+                          color: provider.isEnabled ? DesktopTokens.accent : DesktopTokens.meta,
+                        ),
+                      ],
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+                    child: Text(
+                      _t(
+                        '${_items.length} مزوّدين · $enabled شغّالين',
+                        '${_items.length} providers · $enabled on',
+                      ),
+                      style: const TextStyle(color: DesktopTokens.secondary, fontSize: 12),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                    child: Text(
+                      _t(
+                        'المسؤول التقني بس هو اللي يشغّل أو يقفل مزود، من لوحة تحكم التواصل.',
+                        'Only a technical administrator can switch a provider on or off, on the communication control panel.',
+                      ),
+                      style: const TextStyle(color: DesktopTokens.meta, fontSize: 11.5, height: 1.5),
+                    ),
+                  ),
+                ],
+              ),
             ),
     );
   }
@@ -571,34 +606,6 @@ String _failureText(ApiResult result, bool arabic) => switch (result.kind) {
       : 'The server refused (${result.status ?? '?'}).',
   _ => arabic ? 'مقدرناش نقرا الصفحة دلوقتي.' : 'This page could not be read just now.',
 };
-
-/// The server's own enum values, said the way a person reads them. The raw code
-/// stays in a tooltip so nothing is lost; it just stops being the label.
-String _providerLabel(String code) => switch (code) {
-  'native' => 'Built-in',
-  'jitsi' => 'Jitsi Meet',
-  'zoom' => 'Zoom',
-  'teams' => 'Microsoft Teams',
-  'meet' => 'Google Meet',
-  _ => _capitalised(code),
-};
-
-String _scopeLabel(String scopeType) => switch (scopeType) {
-  'company' => 'Company',
-  'department' => 'Department',
-  'organizational_role' => 'Role',
-  'client' => 'Client',
-  'project' => 'Project',
-  'room' => 'Room',
-  _ => _capitalised(scopeType),
-};
-
-/// "department 2" -> "Department 2". Only the first letter; the rest of the
-/// server's word is left alone.
-String _capitalised(String value) {
-  if (value.isEmpty) return value;
-  return '${value[0].toUpperCase()}${value.substring(1)}';
-}
 
 /// The links the web puts in the same header: the two halves of one setting sit
 /// next to each other instead of being reachable only through the rail.

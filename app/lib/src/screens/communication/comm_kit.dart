@@ -53,6 +53,60 @@ class CommChip extends StatelessWidget {
   }
 }
 
+/// One row of the web's `.data-table`: a header row on the sunken fill, then a
+/// hairline under every row. The caller sizes each cell, so a header and its
+/// rows cannot drift apart.
+class CommTableRow extends StatelessWidget {
+  const CommTableRow({super.key, required this.cells, this.header = false});
+
+  final List<Widget> cells;
+  final bool header;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    decoration: BoxDecoration(
+      color: header ? DesktopTokens.sunken : null,
+      border: const Border(bottom: BorderSide(color: DesktopTokens.hairline)),
+    ),
+    child: Row(children: cells),
+  );
+}
+
+/// One cell of a [CommTableRow]. A null [width] takes the row's free space;
+/// a width pins the column so two tables on two pages line up the same way.
+class CommCell extends StatelessWidget {
+  const CommCell(
+    this.text, {
+    super.key,
+    this.width,
+    this.head = false,
+    this.color,
+    this.strong = false,
+  });
+
+  final String text;
+  final double? width;
+  final bool head;
+  final Color? color;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: color ?? (head ? DesktopTokens.meta : DesktopTokens.ink),
+        fontSize: head ? 11 : 12.5,
+        fontWeight: head || strong ? FontWeight.w700 : FontWeight.w400,
+      ),
+    );
+    return width == null ? Expanded(child: child) : SizedBox(width: width, child: child);
+  }
+}
+
 enum CommTone { neutral, accent, ok, warn, danger }
 
 /// A 34px square icon button that matches the shell's own buttons rather than
@@ -219,6 +273,43 @@ class CommHeading extends StatelessWidget {
   }
 }
 
+/// The web's freshness pill: a dot, then `محدّث · متزامن` and the time it
+/// last synced. The projects and clients lists draw the same pill from their
+/// own files; this one is the communication module's copy so the center can
+/// print it without reaching into another page's widget.
+class CommFreshness extends StatelessWidget {
+  const CommFreshness({super.key, required this.at, required this.arabic});
+
+  final DateTime at;
+  final bool arabic;
+
+  @override
+  Widget build(BuildContext context) {
+    final hour = at.hour % 12 == 0 ? 12 : at.hour % 12;
+    final minute = at.minute.toString().padLeft(2, '0');
+    final meridiem = arabic
+        ? (at.hour < 12 ? 'ص' : 'م')
+        : (at.hour < 12 ? 'AM' : 'PM');
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: const BoxDecoration(color: DesktopTokens.accent, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: DesktopTokens.space8),
+        Text(
+          arabic
+              ? 'محدّث · متزامن $hour:$minute $meridiem'
+              : 'Updated · synced $hour:$minute $meridiem',
+          style: const TextStyle(fontSize: 11.5, height: 1.45, color: DesktopTokens.accent),
+        ),
+      ],
+    );
+  }
+}
+
 /// The centred "nothing here yet" block: an eyebrow, a line, and what to do.
 class CommEmpty extends StatelessWidget {
   const CommEmpty({
@@ -289,6 +380,31 @@ String commWhen(DateTime? value, {required bool arabic}) {
   final hour = local.hour.toString().padLeft(2, '0');
   final minute = local.minute.toString().padLeft(2, '0');
   return arabic ? '$day/$month/${local.year} · $hour:$minute' : '${local.year}-$month-$day $hour:$minute';
+}
+
+/// The web's date and time for a table row, exactly as `L.DateBidi` writes it:
+/// `19 ديسمبر 2026، 11:32 ص` in Arabic and `Dec 19, 2026 at 11:32 AM` in
+/// English, wrapped in bidi isolates so the Arabic words and the numbers keep
+/// their order inside a right-to-left line.
+String commStamp(DateTime? value, {required bool arabic}) {
+  if (value == null) return '—';
+  final local = value.toLocal();
+  const months = [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  ];
+  const monthsEn = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  final hour12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
+  final minute = local.minute.toString().padLeft(2, '0');
+  if (arabic) {
+    final meridiem = local.hour < 12 ? 'ص' : 'م';
+    return '\u2068${local.day} ${months[local.month - 1]} ${local.year}، $hour12:$minute $meridiem\u2069';
+  }
+  final meridiem = local.hour < 12 ? 'AM' : 'PM';
+  return '${monthsEn[local.month - 1]} ${local.day}, ${local.year} at $hour12:$minute $meridiem';
 }
 
 String commDay(DateTime? value, {required bool arabic}) {

@@ -1,6 +1,9 @@
 // Keep the same Material import as the app until its dependency migrates.
 // ignore_for_file: deprecated_member_use
 
+import 'dart:convert';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
@@ -15,13 +18,10 @@ import 'comm_models.dart';
 /// Trash retention the server applies, and a compose window that sends through
 /// the same draft endpoint the web uses.
 ///
-/// What it deliberately does not do: the page seam can send GET and POST only,
-/// so editing a saved draft (PUT), discarding a draft (DELETE) and uploading an
-/// attachment's bytes have no call from here. Sending an edited draft still
-/// works -- it is sent as a new draft and the old copy is moved to Trash -- and
-/// an attachment that arrived on a message is listed with its name and size and
-/// says where it can be opened. Those three are named in the parity report
-/// rather than faked.
+/// What it deliberately does not do: edit a saved draft in place. Sending an
+/// edited draft still works -- it is sent as a new draft and the old copy is
+/// moved to Trash -- and an attachment that arrived on a message is listed with
+/// its name and size and says where it can be opened.
 class InternalMailPage extends StatefulWidget {
   const InternalMailPage({
     super.key,
@@ -445,6 +445,94 @@ class _InternalMailPageState extends State<InternalMailPage> {
     await _load();
   }
 
+  /// The web's Attach files: pick files with the system dialog, then upload
+  /// each one to the saved draft, the same route and the same body the web
+  /// sends -- POST /internal/mail/drafts/{id}/attachments with the bytes as
+  /// data_base64. A draft has to exist first, so one is saved if the window
+  /// has not saved it yet.
+  Future<void> _attachFiles(_Compose compose) async {
+    if (compose.sending) return;
+    final picked = await openFiles();
+    if (picked.isEmpty || !mounted) return;
+    if (compose.draftId == null) {
+      final saved = await _persistDraft(compose);
+      if (!saved || !mounted) return;
+    }
+    final draftId = compose.draftId;
+    if (draftId == null) return;
+    for (final file in picked) {
+      setState(() => compose.uploading.add(file.name));
+      final bytes = await file.readAsBytes();
+      final result = await widget.api.post(
+        '/internal/mail/drafts/$draftId/attachments',
+        body: {
+          'filename': file.name,
+          'content_type': (file.mimeType ?? '').isEmpty ? 'application/octet-stream' : file.mimeType,
+          'data_base64': base64Encode(bytes),
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        compose.uploading.remove(file.name);
+        if (result.kind == ApiResultKind.ok) {
+          final row = result.json is Map ? result.json as Map : const {};
+          compose.attachments.add((
+            attachmentId: row['attachment_id'] is int ? row['attachment_id'] as int : 0,
+            filename: '${row['filename'] ?? file.name}',
+            sizeBytes: row['size_bytes'] is int ? row['size_bytes'] as int : bytes.length,
+          ));
+        } else {
+          compose.error = _writeFailure(result);
+        }
+      });
+    }
+  }
+
+  /// Removing a chip has to remove the file from the draft too, or the
+  /// message would still carry what the person took off: the web calls
+  /// DELETE /internal/mail/drafts/{id}/attachments/{attachmentId}.
+  Future<void> _removeAttachment(_Compose compose, int attachmentId, String filename) async {
+    final draftId = compose.draftId;
+    if (draftId == null || attachmentId == 0) {
+      setState(() => compose.attachments.removeWhere((file) => file.filename == filename));
+      return;
+    }
+    final result = await widget.api.delete('/internal/mail/drafts/$draftId/attachments/$attachmentId');
+    if (!mounted) return;
+    if (result.kind != ApiResultKind.ok && result.kind != ApiResultKind.notFound) {
+      setState(() => compose.error = _writeFailure(result));
+      return;
+    }
+    setState(() => compose.attachments.removeWhere((file) => file.attachmentId == attachmentId));
+  }
+
+  /// The web's Discard draft: delete the saved draft on the server (the route
+  /// is DELETE /internal/mail/drafts/{id}) and close the window. A window with
+  /// nothing saved yet has nothing to discard, so it just closes.
+  Future<void> _discardDraft(_Compose compose) async {
+    final draftId = compose.draftId ?? compose.existingDraftId;
+    if (draftId == null) {
+      setState(() => _compose = null);
+      return;
+    }
+    setState(() => compose.saving = true);
+    final result = await widget.api.delete('/internal/mail/drafts/$draftId');
+    if (!mounted) return;
+    if (result.kind != ApiResultKind.ok && result.kind != ApiResultKind.notFound) {
+      setState(() {
+        compose.saving = false;
+        compose.error = _readFailure(result);
+      });
+      return;
+    }
+    setState(() {
+      _compose = null;
+      _toast = _t('تم تجاهل المسودة.', 'Draft discarded.');
+    });
+    _undo = null;
+    await _load();
+  }
+
   void unawaitedAction(Future<void> Function() work) {
     work();
   }
@@ -470,18 +558,10 @@ class _InternalMailPageState extends State<InternalMailPage> {
                   subtitle: counts?.myAddress == null
                       ? _t('بريد بين الموظفين، بمسودات ومرفقات وسلة مهملات.', 'Mail between employees, with drafts, attachments and a Trash.')
                       : _t('عنوانك: ${counts?.myAddress}', 'Your address: ${counts?.myAddress}'),
-                  trailing: [
-                    CommChip(
-                      _t('${counts?.inboxUnread ?? 0} غير مقروء', '${counts?.inboxUnread ?? 0} unread'),
-                      tone: (counts?.inboxUnread ?? 0) > 0 ? CommTone.accent : CommTone.neutral,
-                      icon: Icons.mark_email_unread_outlined,
-                    ),
-                    CommIconButton(
-                      icon: Icons.refresh,
-                      tooltip: _t('تحديث', 'Refresh'),
-                      onPressed: _loading ? null : () => _load(),
-                    ),
-                  ],
+                  // The web's header is the title and the address line, and
+                  // nothing else: the unread count is the Inbox badge on the
+                  // rail, and Refresh is the first button of the list toolbar.
+                  trailing: const [],
                 ),
               ),
               const Divider(height: 1, color: DesktopTokens.hairline),
@@ -504,11 +584,25 @@ class _InternalMailPageState extends State<InternalMailPage> {
           ),
         ),
         if (_compose != null)
-          PositionedDirectional(
-            end: 28,
-            bottom: 22,
-            child: _composeWindow(_compose!),
-          ),
+          if (_compose!.maximized)
+            Positioned.fill(
+              child: ColoredBox(
+                color: DesktopTokens.canvas.withValues(alpha: 0.82),
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: _composeWindow(_compose!),
+                  ),
+                ),
+              ),
+            )
+          else
+            PositionedDirectional(
+              end: 28,
+              bottom: 22,
+              child: _composeWindow(_compose!),
+            ),
         if (_toast != null)
           PositionedDirectional(
             start: 38,
@@ -520,9 +614,11 @@ class _InternalMailPageState extends State<InternalMailPage> {
   }
 
   Widget _folderRail(MailFolderCounts? counts) {
+    // The web's FolderBadge counts three folders and no more: the Inbox's
+    // unread, the drafts and the trash. Starred and Sent carry no number, so
+    // neither does this rail.
     int badge(String folder) => switch (folder) {
       'inbox' => counts?.inboxUnread ?? 0,
-      'starred' => counts?.starred ?? 0,
       'drafts' => counts?.drafts ?? 0,
       'trash' => counts?.trash ?? 0,
       _ => 0,
@@ -534,10 +630,11 @@ class _InternalMailPageState extends State<InternalMailPage> {
       'drafts': Icons.drafts_outlined,
       'trash': Icons.delete_outline,
     };
+    // The web's own folder names, word for word.
     final labels = {
-      'inbox': _t('الوارد', 'Inbox'),
-      'starred': _t('المميّزة بنجمة', 'Starred'),
-      'sent': _t('المرسل', 'Sent'),
+      'inbox': _t('البريد الوارد', 'Inbox'),
+      'starred': _t('المعلّمة بنجمة', 'Starred'),
+      'sent': _t('اتبعت', 'Sent'),
       'drafts': _t('المسودات', 'Drafts'),
       'trash': _t('سلة المحذوفات', 'Trash'),
     };
@@ -562,7 +659,7 @@ class _InternalMailPageState extends State<InternalMailPage> {
               ),
               onPressed: () => _startCompose(),
               icon: const Icon(Icons.edit_outlined, size: 17),
-              label: Text(_t('رسالة جديدة', 'Compose')),
+              label: Text(_t('إنشاء', 'Compose')),
             ),
             const SizedBox(height: 12),
             for (final folder in _folders)
@@ -639,6 +736,12 @@ class _InternalMailPageState extends State<InternalMailPage> {
                   _selected.addAll(items.map((m) => m.messageId));
                 }
               }),
+      ),
+      const SizedBox(width: 4),
+      CommIconButton(
+        icon: Icons.refresh,
+        tooltip: _t('تحديث', 'Refresh'),
+        onPressed: _loading ? null : () => _load(),
       ),
       const SizedBox(width: 4),
       if (_selected.isNotEmpty) ...[
@@ -1328,13 +1431,15 @@ class _InternalMailPageState extends State<InternalMailPage> {
       'draft' => _t('مسودة', 'Draft'),
       _ => _t('رسالة جديدة', 'New message'),
     };
+    final maximized = compose.maximized;
+    final minimized = compose.minimized;
     return Material(
       color: DesktopTokens.overlay,
       borderRadius: BorderRadius.circular(DesktopTokens.radiusSheet),
       elevation: 14,
       child: SizedBox(
-        width: 468,
-        height: 486,
+        width: maximized ? 980 : 468,
+        height: minimized ? 48 : (maximized ? 640 : 486),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1357,14 +1462,32 @@ class _InternalMailPageState extends State<InternalMailPage> {
                       style: const TextStyle(color: DesktopTokens.meta, fontSize: 11.5),
                     ),
                   ),
+                  // The web's three window controls: minimise to the header,
+                  // full screen, and save & close.
+                  CommIconButton(
+                    icon: minimized ? Icons.open_in_full : Icons.remove,
+                    tooltip: minimized ? _t('توسيع', 'Expand') : _t('تصغير', 'Minimize'),
+                    onPressed: () => setState(() => compose.minimized = !compose.minimized),
+                  ),
+                  CommIconButton(
+                    icon: maximized ? Icons.close_fullscreen : Icons.open_in_full,
+                    tooltip: maximized
+                        ? _t('الخروج من ملء الشاشة', 'Exit full screen')
+                        : _t('ملء الشاشة', 'Full screen'),
+                    onPressed: () => setState(() {
+                      compose.maximized = !compose.maximized;
+                      compose.minimized = false;
+                    }),
+                  ),
                   CommIconButton(
                     icon: Icons.close,
-                    tooltip: _t('إغلاق', 'Close'),
+                    tooltip: _t('حفظ وإغلاق', 'Save & close'),
                     onPressed: () => setState(() => _compose = null),
                   ),
                 ],
               ),
             ),
+            if (minimized) const SizedBox.shrink() else ...[
             const Divider(height: 1, color: DesktopTokens.hairline),
             Expanded(
               child: Padding(
@@ -1429,6 +1552,35 @@ class _InternalMailPageState extends State<InternalMailPage> {
                         ),
                       ),
                     ),
+                    if (compose.attachments.isNotEmpty || compose.uploading.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final file in compose.attachments)
+                              InputChip(
+                                avatar: const Icon(Icons.attach_file, size: 14, color: DesktopTokens.secondary),
+                                label: Text(
+                                  '${file.filename} (${mailFileSize(file.sizeBytes)})',
+                                  style: const TextStyle(fontSize: 11.5),
+                                ),
+                                backgroundColor: DesktopTokens.raised,
+                                side: const BorderSide(color: DesktopTokens.hairline),
+                                onDeleted: () => _removeAttachment(compose, file.attachmentId, file.filename),
+                                deleteIconColor: DesktopTokens.meta,
+                              ),
+                            for (final name in compose.uploading)
+                              InputChip(
+                                avatar: const Icon(Icons.attach_file, size: 14, color: DesktopTokens.meta),
+                                label: Text(name, style: const TextStyle(fontSize: 11.5)),
+                                backgroundColor: DesktopTokens.sunken,
+                                side: const BorderSide(color: DesktopTokens.hairline),
+                              ),
+                          ],
+                        ),
+                      ),
                     if (compose.error != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
@@ -1462,6 +1614,12 @@ class _InternalMailPageState extends State<InternalMailPage> {
                     onPressed: compose.saving ? null : _saveDraft,
                     child: Text(_t('حفظ كمسودة', 'Save draft'), style: const TextStyle(fontSize: 12.5)),
                   ),
+                  const SizedBox(width: 4),
+                  CommIconButton(
+                    icon: Icons.attach_file,
+                    tooltip: _t('إرفاق ملفات', 'Attach files'),
+                    onPressed: compose.sending ? null : () => _attachFiles(compose),
+                  ),
                   const Spacer(),
                   CommIconButton(
                     icon: Icons.notes_outlined,
@@ -1469,9 +1627,19 @@ class _InternalMailPageState extends State<InternalMailPage> {
                     selected: _signature.isNotEmpty,
                     onPressed: () => _editSignature(compose),
                   ),
+                  const SizedBox(width: 4),
+                  // The web ends the footer with the trash that throws the
+                  // draft away; it sits apart from Save draft on purpose.
+                  CommIconButton(
+                    icon: Icons.delete_outline,
+                    tooltip: _t('تجاهل المسودة', 'Discard draft'),
+                    danger: true,
+                    onPressed: compose.sending ? null : () => _discardDraft(compose),
+                  ),
                 ],
               ),
             ),
+            ],
           ],
         ),
       ),
@@ -1669,6 +1837,17 @@ class _Compose {
   bool showBcc = false;
   bool sending = false;
   bool saving = false;
+
+  /// The web's compose window has three states: open, minimised to its
+  /// header, and full screen. They are the window's, not the mailbox's.
+  bool minimized = false;
+  bool maximized = false;
+
+  /// Files already on the saved draft, and the ones being sent right now.
+  /// The web uploads each file to the draft it belongs to, so an attachment
+  /// lives on the server before the message is sent.
+  final attachments = <({int attachmentId, String filename, int sizeBytes})>[];
+  final uploading = <String>[];
   int? inReplyTo;
   int? forwardOf;
   int? draftId;
