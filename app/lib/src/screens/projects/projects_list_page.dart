@@ -76,6 +76,10 @@ class _ProjectsListPageState extends State<ProjectsListPage> {
   int? _newClientId;
   int? _newServiceId;
   List<({int id, String name})> _clients = const [];
+  /// user_id -> name, for the table's المسؤول column. The project row carries
+  /// the account manager's id and not their name, so the name is resolved from
+  /// the employee list the server already sends - never guessed from the id.
+  Map<int, String> _managerNames = const {};
   List<({int id, String name})> _services = const [];
   bool _servicesLoading = false;
 
@@ -125,6 +129,25 @@ class _ProjectsListPageState extends State<ProjectsListPage> {
       return data ?? const ProjectsListData(projects: [], tasks: []);
     });
     if (!mounted || !identical(widget.api, api)) return;
+    await _loadManagerNames();
+  }
+
+  /// The account managers' names, from `GET /internal/employees`. A project
+  /// whose manager is not in that list keeps the web's "غير مُسند" rather than
+  /// printing a bare id.
+  Future<void> _loadManagerNames() async {
+    final api = widget.api;
+    final result = await api.get('/internal/employees');
+    if (!mounted || !identical(widget.api, api)) return;
+    final rows = result.ok ? result.list : null;
+    if (rows == null) return;
+    setState(() {
+      _managerNames = {
+        for (final row in rows)
+          if (row is Map && row['user_id'] is int && row['name'] is String)
+            row['user_id'] as int: row['name'] as String,
+      };
+    });
   }
 
   List<ErpProject> get _visible {
@@ -672,7 +695,15 @@ class _ProjectsListPageState extends State<ProjectsListPage> {
           _cell(project.clientName, flex: 26),
           _cell('${data.openCount(project.id)}', flex: 10, center: true),
           _cell(dueLabel, flex: 14),
-          _cell(_t(Pj.unassigned), flex: 16),
+          // The web's المسؤول cell: the account manager's own name, and
+          // "غير مُسند" only when the row has nobody on it.
+          _cell(
+            project.accountManagerUserId == null
+                ? _t(Pj.unassigned)
+                : _managerNames[project.accountManagerUserId] ??
+                      _t(Pj.unassigned),
+            flex: 16,
+          ),
           Expanded(
             flex: 24,
             child: confirming
