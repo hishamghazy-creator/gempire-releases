@@ -171,6 +171,67 @@ void main() {
     });
   });
 
+  group('opening never needs a write', () {
+    test('a file that already has its projections is opened without writing one', () async {
+      final path = '${tmp.path}/client-1.db';
+      final server = FakeServer();
+      seedPages(server);
+      final first = openStore(path: path);
+      await SyncEngine(store: first, transport: server).pull();
+      first.close();
+
+      // Every insert into the three tables now leaves a mark instead of
+      // happening. The log is what makes this a proof rather than a hope: an
+      // attempt that was swallowed by the backfill's own error handling would
+      // still show up here.
+      _logProjectionWrites(path, const ['employee', 'client', 'service_line']);
+
+      final again = openStore(path: path);
+      expect(again.employees(), hasLength(2));
+      expect(again.clients(), hasLength(2));
+      again.close();
+      expect(_writeLog(path), isEmpty, reason: 'opening a complete file wrote nothing');
+    });
+
+    test('a backfill that cannot be written leaves the file readable and opens anyway', () {
+      final path = '${tmp.path}/client-1.db';
+      _writePreviousBuildFile(path);
+      // The tables exist - as they do after any open of this build - and every
+      // insert into `employee` fails. That is the full disk, made to happen at
+      // the one moment this build writes on open.
+      final raw = sqlite3.open(path);
+      raw.execute('''
+        CREATE TABLE employee(
+          user_id INTEGER PRIMARY KEY, name TEXT, department_id INTEGER, role_id INTEGER,
+          job_title TEXT, phone TEXT, is_active INTEGER, is_admin INTEGER, created_at TEXT,
+          server_data TEXT, hidden INTEGER NOT NULL DEFAULT 0)
+      ''');
+      raw.execute(
+        "CREATE TRIGGER disk_full BEFORE INSERT ON employee BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+      );
+      raw.dispose();
+
+      final store = openStore(path: path);
+      // The file opened, and everything that was in it is readable.
+      expect(store.task(42)?.title, 'لوحة إعلانية');
+      expect(store.allOps().single.operationId, 'op-previous-build');
+      // The projection could not be written, and says so by being empty rather
+      // than by pretending.
+      expect(store.employees(), isEmpty);
+      store.close();
+
+      // The row was pending, not absent: with the refusal lifted, the same
+      // open projects it. That is what makes the empty answer above a refused
+      // write rather than a backfill that quietly did nothing.
+      final lifted = sqlite3.open(path);
+      lifted.execute('DROP TRIGGER disk_full');
+      lifted.dispose();
+      final after = openStore(path: path);
+      expect(after.employees().single['user_id'], 7);
+      after.close();
+    });
+  });
+
   group('the file an older build opens', () {
     test('a file the previous build wrote keeps every row and gains the new tables', () {
       final path = '${tmp.path}/client-1.db';
@@ -342,6 +403,41 @@ void _openAsPreviousBuild(String path, {bool expectOwnData = false}) {
       expect(db.select('SELECT title FROM task WHERE task_id = 42').single['title'], 'لوحة إعلانية');
       expect(db.select('SELECT op_id FROM outbox').single['op_id'], 'op-previous-build');
     }
+  } finally {
+    db.dispose();
+  }
+}
+
+/// A table the triggers below write a row into, so a test can see whether an
+/// insert was even attempted. The backfill swallows its own failures, so an
+/// attempt is otherwise invisible.
+void _logTable(Database db) {
+  db.execute('CREATE TABLE IF NOT EXISTS projection_writes(marker TEXT)');
+}
+
+/// Every insert into [tables] leaves a mark instead of happening.
+void _logProjectionWrites(String path, List<String> tables) {
+  final db = sqlite3.open(path);
+  try {
+    _logTable(db);
+    for (final table in tables) {
+      db.execute(
+        'CREATE TRIGGER mark_$table BEFORE INSERT ON $table '
+        "BEGIN INSERT INTO projection_writes(marker) VALUES('$table'); END",
+      );
+    }
+  } finally {
+    db.dispose();
+  }
+}
+
+List<String> _writeLog(String path) {
+  final db = sqlite3.open(path);
+  try {
+    return db
+        .select('SELECT marker FROM projection_writes')
+        .map((r) => r['marker'] as String)
+        .toList();
   } finally {
     db.dispose();
   }
