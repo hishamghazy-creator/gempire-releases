@@ -70,12 +70,36 @@ class SyncEngine {
       'task_statuses': fresh.taskStatuses,
       'task_transitions': fresh.taskTransitions,
     }));
+    // What the pages need and this server does not carry. Written on every
+    // fresh capability read, so a server that adds a type is noticed at the
+    // next sync with no change here.
+    store.setMeta('offline_missing_types', jsonEncode([
+      for (final type in LocalStore.projected)
+        if (!fresh.pullTypes.contains(type)) type,
+    ]));
     return fresh;
   }
 
   Future<List<String>> _pullTypes() async {
     final caps = await capabilities();
     return caps?.pullTypes ?? const [];
+  }
+
+  /// The types the offline pages need that this server does not pull today.
+  ///
+  /// The client cannot invent them: `/sync/changes` answers for the types the
+  /// server lists in `pull_entity_types`, and a type it does not list is a
+  /// refused call, not a row. So the gap is named and kept in the file, which
+  /// is what lets a screen say what is missing instead of showing an empty page
+  /// that looks like an empty company.
+  List<String> get missingOfflineTypes {
+    final raw = store.meta('offline_missing_types');
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      return (jsonDecode(raw) as List).cast<String>();
+    } on FormatException {
+      return const [];
+    }
   }
 
   // ------------------------------------------------------------------- pull
