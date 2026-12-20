@@ -169,26 +169,44 @@ class _FinancialPermissionsPageState extends State<FinancialPermissionsPage> {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final code in _codes)
-                        CheckboxListTile(
-                          value: _granted.contains(code),
-                          onChanged: (checked) => setState(() {
-                            if (checked == true) {
-                              _granted.add(code);
-                            } else {
-                              _granted.remove(code);
-                            }
-                          }),
-                          dense: true,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(
-                            code,
-                            style: const TextStyle(
-                              color: DesktopTokens.ink,
-                              fontSize: 14,
-                            ),
-                          ),
+                      // The web lays the fourteen codes out in two columns.
+                      for (var row = 0; row < (_codes.length / 2).ceil(); row++)
+                        Row(
+                          children: [
+                            for (var column = 0; column < 2; column++)
+                              Expanded(
+                                child: row + column * (_codes.length / 2).ceil() <
+                                        _codes.length
+                                    ? CheckboxListTile(
+                                        value: _granted.contains(
+                                          _codes[row +
+                                              column * (_codes.length / 2).ceil()],
+                                        ),
+                                        onChanged: (checked) => setState(() {
+                                          final code = _codes[row +
+                                              column * (_codes.length / 2).ceil()];
+                                          if (checked == true) {
+                                            _granted.add(code);
+                                          } else {
+                                            _granted.remove(code);
+                                          }
+                                        }),
+                                        dense: true,
+                                        controlAffinity:
+                                            ListTileControlAffinity.leading,
+                                        contentPadding: EdgeInsets.zero,
+                                        title: Text(
+                                          _codes[row +
+                                              column * (_codes.length / 2).ceil()],
+                                          style: const TextStyle(
+                                            color: DesktopTokens.ink,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                          ],
                         ),
                       const SizedBox(height: DesktopTokens.space16),
                       Align(

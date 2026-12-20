@@ -39,6 +39,14 @@ const _levels = <String, (String, String)>{
 };
 
 /// The five department actions, with the words the web's matrix uses.
+const _deptActionAr = <String, String>{
+  'view': 'عرض',
+  'add': 'إضافة',
+  'edit': 'تعديل',
+  'delete': 'حذف',
+  'approve': 'اعتماد',
+};
+
 const _deptActions = <String, (String, String)>{
   'view': ('View', 'View'),
   'add': ('Add', 'Add'),
@@ -783,9 +791,13 @@ class _AccessPermissionsPageState extends State<AccessPermissionsPage> {
 
   String _codesLine(Set<String> codes, String Function(String, String) t) {
     if (codes.isEmpty) return t('مفيش', 'none');
+    // The summary line speaks Arabic where the matrix's column headings are
+    // the web's English words: "القسم DESIGN TEAM: عرض، إضافة، تعديل".
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     return [
       for (final action in _deptActions.entries)
-        if (codes.contains(action.key)) t(action.value.$1, action.value.$2),
+        if (codes.contains(action.key))
+          rtl ? (_deptActionAr[action.key] ?? action.key) : action.value.$2,
     ].join('، ');
   }
 
@@ -1118,19 +1130,27 @@ class _GuideGroup extends StatelessWidget {
                   Expanded(
                     child: Text(
                       member.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: DesktopTokens.ink,
                         fontSize: 13,
                       ),
                     ),
                   ),
-                  Text(
-                    member.jobTitle ?? '',
-                    style: const TextStyle(
-                      color: DesktopTokens.meta,
-                      fontSize: 11.5,
+                  if ((member.jobTitle ?? '').isNotEmpty)
+                    Flexible(
+                      child: Text(
+                        member.jobTitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(
+                          color: DesktopTokens.meta,
+                          fontSize: 11,
+                        ),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -1180,8 +1200,11 @@ class _ModuleBlock extends StatelessWidget {
                 ),
               ),
             ),
+            // A number over a number is not Arabic text: it is kept
+            // left-to-right so the count cannot read as its own inverse.
             Text(
               '$visible / ${module.length}',
+              textDirection: TextDirection.ltr,
               style: const TextStyle(color: DesktopTokens.accent, fontSize: 12.5),
             ),
           ],

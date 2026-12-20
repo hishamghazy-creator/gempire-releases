@@ -11,6 +11,8 @@
 /// programs and not two different data sets.
 library;
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -645,6 +647,16 @@ Future<void> _loadFonts() async {
   final cairo = FontLoader('Cairo')
     ..addFont(rootBundle.load('assets/fonts/cairo-variable.ttf'));
   await cairo.load();
+  // The icon face the program ships with: without it every Icon draws as a box
+  // in a frame, which is a fact about the harness and not about the page.
+  final root = Platform.environment['FLUTTER_ROOT'] ?? '/home/sandbox/sdk/flutter';
+  final icons = FontLoader('MaterialIcons')
+    ..addFont(
+      File(
+        '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+      ).readAsBytes().then((bytes) => ByteData.view(bytes.buffer)),
+    );
+  await icons.load();
   for (final weight in ['Regular', 'Semibold', 'Bold', 'Extrabold', 'Black']) {
     final loader = FontLoader('Segoe UI')
       ..addFont(rootBundle.load('assets/fonts/ProximaNova-$weight.otf'));
