@@ -487,13 +487,22 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
                 ],
                 SizedBox(
                   height: 430,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(width: 262, child: _roomList(rooms)),
-                      const SizedBox(width: 14),
-                      Expanded(child: _roomPanel()),
-                    ],
+                  // The list takes about a third of the row, so a name and its
+                  // participant line each fit on one line, and it stops
+                  // growing at 360 and shrinking at 300 so a narrow window
+                  // still leaves the room panel the larger half.
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final listWidth = (constraints.maxWidth * 0.30).clamp(300.0, 360.0);
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(width: listWidth, child: _roomList(rooms)),
+                          const SizedBox(width: 14),
+                          Expanded(child: _roomPanel()),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ],
@@ -699,6 +708,8 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
                                   // room type, direct and group, in the row and in
                                   // the room's eyebrow; it does not translate it.
                                   '${room.roomType} · ${_participantsLabel(room)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(color: DesktopTokens.meta, fontSize: 11.5),
                                 ),
                               ],
