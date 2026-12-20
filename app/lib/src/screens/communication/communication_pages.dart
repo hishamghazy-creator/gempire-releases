@@ -450,7 +450,6 @@ class _MeetingProvidersPageState extends State<MeetingProvidersPage> {
           (label: 'سياسات التواصل', route: '/communications/policies'),
           (label: 'شغّلهم', route: '/control-panel/communication'),
         ]),
-        CommChip(_t('$enabled شغال من ${_items.length}', '$enabled of ${_items.length} on'), tone: CommTone.neutral),
         CommIconButton(
           icon: Icons.refresh,
           tooltip: _t('تحديث', 'Refresh'),
@@ -467,45 +466,62 @@ class _MeetingProvidersPageState extends State<MeetingProvidersPage> {
               description: _t('غرف الاجتماع بترجع للغرفة المدمجة.', 'Meeting rooms fall back to the built-in room.'),
               icon: Icons.videocam_off_outlined,
             )
-          : ListView.separated(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: _items.length,
-              separatorBuilder: (_, _) => const Divider(height: 1, color: DesktopTokens.hairline),
-              itemBuilder: (context, index) {
-                final provider = _items[index];
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Tooltip(
-                          message: provider.providerCode,
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Text(
-                              // The server's own name for the provider. The
-                              // code is a registry key, not a label: the live
-                              // registry says google_meet and microsoft_teams,
-                              // and a switch over guessed codes drew them as
-                              // Google_meet and Microsoft_teams.
-                              provider.providerName,
-                              style: const TextStyle(
-                                color: DesktopTokens.ink,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      CommChip(
-                        provider.isEnabled ? _t('شغال', 'On') : _t('مقفول', 'Off'),
-                        tone: provider.isEnabled ? CommTone.ok : CommTone.neutral,
-                      ),
+          // The web's four columns, in its order: the registry code, the
+          // server's name, whether it is built in, and whether it is on. The
+          // code used to live in a tooltip and is_native was dropped.
+          : SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CommTableRow(
+                    header: true,
+                    cells: [
+                      CommCell(_t('الكود', 'Code'), width: 140, head: true),
+                      CommCell(_t('المزوّد', 'Provider'), head: true),
+                      CommCell(_t('مدمج', 'Built in'), width: 96, head: true),
+                      CommCell(_t('شغال', 'On'), width: 96, head: true),
                     ],
                   ),
-                );
-              },
+                  for (final provider in _items)
+                    CommTableRow(
+                      cells: [
+                        CommCell(provider.providerCode, width: 140, color: DesktopTokens.meta),
+                        CommCell(provider.providerName, strong: true),
+                        CommCell(
+                          provider.isNative ? _t('نعم', 'Yes') : '—',
+                          width: 96,
+                          color: DesktopTokens.secondary,
+                        ),
+                        CommCell(
+                          provider.isEnabled ? _t('شغال', 'On') : _t('مقفول', 'Off'),
+                          width: 96,
+                          strong: provider.isEnabled,
+                          color: provider.isEnabled ? DesktopTokens.accent : DesktopTokens.meta,
+                        ),
+                      ],
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+                    child: Text(
+                      _t(
+                        '${_items.length} مزوّدين · $enabled شغّالين',
+                        '${_items.length} providers · $enabled on',
+                      ),
+                      style: const TextStyle(color: DesktopTokens.secondary, fontSize: 12),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                    child: Text(
+                      _t(
+                        'المسؤول التقني بس هو اللي يشغّل أو يقفل مزود، من لوحة تحكم التواصل.',
+                        'Only a technical administrator can switch a provider on or off, on the communication control panel.',
+                      ),
+                      style: const TextStyle(color: DesktopTokens.meta, fontSize: 11.5, height: 1.5),
+                    ),
+                  ),
+                ],
+              ),
             ),
     );
   }

@@ -53,6 +53,60 @@ class CommChip extends StatelessWidget {
   }
 }
 
+/// One row of the web's `.data-table`: a header row on the sunken fill, then a
+/// hairline under every row. The caller sizes each cell, so a header and its
+/// rows cannot drift apart.
+class CommTableRow extends StatelessWidget {
+  const CommTableRow({super.key, required this.cells, this.header = false});
+
+  final List<Widget> cells;
+  final bool header;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    decoration: BoxDecoration(
+      color: header ? DesktopTokens.sunken : null,
+      border: const Border(bottom: BorderSide(color: DesktopTokens.hairline)),
+    ),
+    child: Row(children: cells),
+  );
+}
+
+/// One cell of a [CommTableRow]. A null [width] takes the row's free space;
+/// a width pins the column so two tables on two pages line up the same way.
+class CommCell extends StatelessWidget {
+  const CommCell(
+    this.text, {
+    super.key,
+    this.width,
+    this.head = false,
+    this.color,
+    this.strong = false,
+  });
+
+  final String text;
+  final double? width;
+  final bool head;
+  final Color? color;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: color ?? (head ? DesktopTokens.meta : DesktopTokens.ink),
+        fontSize: head ? 11 : 12.5,
+        fontWeight: head || strong ? FontWeight.w700 : FontWeight.w400,
+      ),
+    );
+    return width == null ? Expanded(child: child) : SizedBox(width: width, child: child);
+  }
+}
+
 enum CommTone { neutral, accent, ok, warn, danger }
 
 /// A 34px square icon button that matches the shell's own buttons rather than
