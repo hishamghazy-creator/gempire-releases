@@ -66,14 +66,17 @@ class _FinancialPermissionsPageState extends State<FinancialPermissionsPage> {
       _loading = true;
       _note = null;
     });
-    final result = await widget.api.get('/internal/users/$id/financial-permissions');
+    final result = await widget.api.get(
+      '/internal/users/$id/financial-permissions',
+    );
     if (!mounted) return;
     setState(() {
       _loading = false;
       if (result.ok) {
         _loadedFor = id;
         _granted = {
-          for (final code in (result.map?['permission_codes'] as List?) ?? const [])
+          for (final code
+              in (result.map?['permission_codes'] as List?) ?? const [])
             '$code',
         };
       } else {
@@ -123,7 +126,7 @@ class _FinancialPermissionsPageState extends State<FinancialPermissionsPage> {
         eyebrow: t('الدفعة 12', 'Release 12'),
         title: t('الصلاحيات المالية', 'Financial Permissions'),
         description: t(
-          'صلاحية المالية مستقلة عن الدور التشغيلي (المخطط §8.3) -- امنح كل مستخدم ما يحتاجه فعلًا فقط. المسؤول التقني يملك وصولًا كاملًا دائمًا بغض النظر عن المنح.',
+          'صلاحية المالية مستقلة عن الدور التشغيلي (المخطط 35.8) -- امنح كل مستخدم ما يحتاجه فعلًا فقط. المسؤول التقني يملك وصولًا كاملًا دائمًا بغض النظر عن المنح.',
           'Financial permission is separate from the operational role (blueprint §8.3) — give each user only what they actually need. The technical administrator always has full access whatever the grants say.',
         ),
         descriptionLines: 2,
@@ -134,7 +137,10 @@ class _FinancialPermissionsPageState extends State<FinancialPermissionsPage> {
           ],
           FinancePanel(
             eyebrow: t('بحث', 'Search'),
-            title: t('عرض أو تعديل صلاحيات مستخدم', 'View or edit a user’s permissions'),
+            title: t(
+              'عرض أو تعديل صلاحيات مستخدم',
+              'View or edit a user’s permissions',
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -157,71 +163,77 @@ class _FinancialPermissionsPageState extends State<FinancialPermissionsPage> {
               ],
             ),
           ),
-          const SizedBox(height: DesktopTokens.space20),
-          FinanceSurface(
-            // The web draws nothing under the button until a user is loaded:
-            // its own page at user 0, before the load, is empty. So this page
-            // draws nothing either, rather than a hint the web does not have.
-            child: _loadedFor == null
-                ? const SizedBox.shrink()
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // The web lays the fourteen codes out in two columns.
-                      for (var row = 0; row < (_codes.length / 2).ceil(); row++)
-                        Row(
-                          children: [
-                            for (var column = 0; column < 2; column++)
-                              Expanded(
-                                child: row + column * (_codes.length / 2).ceil() <
-                                        _codes.length
-                                    ? CheckboxListTile(
-                                        value: _granted.contains(
+          // The web draws nothing under the button until a user is loaded:
+          // its own page at user 0, before the load, is an empty page, not an
+          // empty card. So the panel itself is absent until then.
+          if (_loadedFor != null) ...[
+            const SizedBox(height: DesktopTokens.space20),
+            FinanceSurface(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // The web lays the fourteen codes out in two columns.
+                  for (var row = 0; row < (_codes.length / 2).ceil(); row++)
+                    Row(
+                      children: [
+                        for (var column = 0; column < 2; column++)
+                          Expanded(
+                            child:
+                                row + column * (_codes.length / 2).ceil() <
+                                    _codes.length
+                                ? CheckboxListTile(
+                                    value: _granted.contains(
+                                      _codes[row +
+                                          column * (_codes.length / 2).ceil()],
+                                    ),
+                                    onChanged: (checked) => setState(() {
+                                      final code =
                                           _codes[row +
-                                              column * (_codes.length / 2).ceil()],
-                                        ),
-                                        onChanged: (checked) => setState(() {
-                                          final code = _codes[row +
-                                              column * (_codes.length / 2).ceil()];
-                                          if (checked == true) {
-                                            _granted.add(code);
-                                          } else {
-                                            _granted.remove(code);
-                                          }
-                                        }),
-                                        dense: true,
-                                        controlAffinity:
-                                            ListTileControlAffinity.leading,
-                                        contentPadding: EdgeInsets.zero,
-                                        title: Text(
-                                          _codes[row +
-                                              column * (_codes.length / 2).ceil()],
-                                          style: const TextStyle(
-                                            color: DesktopTokens.ink,
-                                            fontSize: 14,
-                                          ),
-                                        ),
-                                      )
-                                    : const SizedBox.shrink(),
-                              ),
-                          ],
-                        ),
-                      const SizedBox(height: DesktopTokens.space16),
-                const SizedBox(height: DesktopTokens.space16),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: FinanceButton(
-                    label: _saving
-                        ? t('جارٍ الحفظ...', 'Saving...')
-                        : t('حفظ الصلاحيات الممنوحة', 'Save granted permissions'),
-                    onPressed: _saving || _loadedFor == null
-                        ? null
-                        : () => unawaited(_save(t)),
+                                              column *
+                                                  (_codes.length / 2).ceil()];
+                                      if (checked == true) {
+                                        _granted.add(code);
+                                      } else {
+                                        _granted.remove(code);
+                                      }
+                                    }),
+                                    dense: true,
+                                    controlAffinity:
+                                        ListTileControlAffinity.leading,
+                                    contentPadding: EdgeInsets.zero,
+                                    title: Text(
+                                      _codes[row +
+                                          column * (_codes.length / 2).ceil()],
+                                      style: const TextStyle(
+                                        color: DesktopTokens.ink,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                      ],
+                    ),
+                  const SizedBox(height: DesktopTokens.space16),
+                  const SizedBox(height: DesktopTokens.space16),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: FinanceButton(
+                      label: _saving
+                          ? t('جارٍ الحفظ...', 'Saving...')
+                          : t(
+                              'حفظ الصلاحيات الممنوحة',
+                              'Save granted permissions',
+                            ),
+                      onPressed: _saving || _loadedFor == null
+                          ? null
+                          : () => unawaited(_save(t)),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
