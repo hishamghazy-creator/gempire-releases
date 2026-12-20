@@ -273,6 +273,43 @@ class CommHeading extends StatelessWidget {
   }
 }
 
+/// The web's freshness pill: a dot, then `محدّث · متزامن` and the time it
+/// last synced. The projects and clients lists draw the same pill from their
+/// own files; this one is the communication module's copy so the center can
+/// print it without reaching into another page's widget.
+class CommFreshness extends StatelessWidget {
+  const CommFreshness({super.key, required this.at, required this.arabic});
+
+  final DateTime at;
+  final bool arabic;
+
+  @override
+  Widget build(BuildContext context) {
+    final hour = at.hour % 12 == 0 ? 12 : at.hour % 12;
+    final minute = at.minute.toString().padLeft(2, '0');
+    final meridiem = arabic
+        ? (at.hour < 12 ? 'ص' : 'م')
+        : (at.hour < 12 ? 'AM' : 'PM');
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: const BoxDecoration(color: DesktopTokens.accent, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: DesktopTokens.space8),
+        Text(
+          arabic
+              ? 'محدّث · متزامن $hour:$minute $meridiem'
+              : 'Updated · synced $hour:$minute $meridiem',
+          style: const TextStyle(fontSize: 11.5, height: 1.45, color: DesktopTokens.accent),
+        ),
+      ],
+    );
+  }
+}
+
 /// The centred "nothing here yet" block: an eyebrow, a line, and what to do.
 class CommEmpty extends StatelessWidget {
   const CommEmpty({

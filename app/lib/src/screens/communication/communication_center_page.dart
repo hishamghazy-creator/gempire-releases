@@ -71,6 +71,10 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
 
   int _revision = 0;
 
+  /// When the room list was last read from the server. The web prints the
+  /// sync time above the list; this is the same moment for this page.
+  DateTime? _syncedAt;
+
   bool get _arabic => Directionality.of(context) == TextDirection.rtl;
   String _t(String ar, String en) => _arabic ? ar : en;
 
@@ -109,6 +113,7 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
       _loading = false;
       if (rooms.kind == ApiResultKind.ok) {
         _rooms = CommRoom.listFromJson(rooms.json);
+        _syncedAt = DateTime.now();
         _note = null;
       } else {
         _note = _failure(rooms);
@@ -394,6 +399,13 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
                   _archivedPanel(),
                 ],
                 const SizedBox(height: 18),
+                // The web prints its freshness pill above the room list and
+                // panel; the list used to open with a المحادثات heading and a
+                // count chip instead.
+                if (!_showArchived && _syncedAt != null) ...[
+                  CommFreshness(at: _syncedAt!, arabic: _arabic),
+                  const SizedBox(height: 8),
+                ],
                 SizedBox(
                   height: 430,
                   child: Row(
@@ -562,21 +574,6 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _showArchived ? _t('المحادثات المؤرشفة', 'Archived rooms') : _t('المحادثات', 'Conversations'),
-                    style: const TextStyle(color: DesktopTokens.ink, fontSize: 13, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                CommChip('${rooms.length}', tone: CommTone.neutral),
-              ],
-            ),
-          ),
-          const Divider(height: 1, color: DesktopTokens.hairline),
           Expanded(
             child: rooms.isEmpty
                 ? CommEmpty(
