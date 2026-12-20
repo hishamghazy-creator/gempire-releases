@@ -84,30 +84,39 @@ class _SlaPageState extends State<SlaPage> {
       }
       final configured = rows?.where((row) => row.isConfigured).length;
 
+      // The web's own page head: eyebrow SC-43 (a ticket code left in its
+      // interface), the long title, and the sentence about configuring targets
+      // by client tier and service type. It carries no refresh button, so
+      // neither does this one.
       return FinancePageBody(
-        eyebrow: t('مركز القيادة', 'Command Center'),
-        title: 'SLA',
-        description: t(
-          'تعريفات مستوى الخدمة وساعات المهام التي تتبعها.',
-          'Service-level definitions and the task clocks tracking them.',
+        eyebrow: 'SC-43',
+        title: t(
+          'إعدادات اتفاقية مستوى الخدمة (SLA)',
+          'SLA settings',
         ),
-        refreshLabel: loading
-            ? t('جارٍ التحديث...', 'Refreshing...')
-            : t('تحديث', 'Refresh'),
-        onRefresh: loading ? null : _read,
+        description: t(
+          'تهيئة أهداف الخدمة حسب مستوى العميل ونوع الخدمة.',
+          'Configuring service targets by client tier and service type.',
+        ),
         children: [
           FinancePanel(
-            eyebrow: 'SLA',
-            title: t('إعدادات اتفاقية مستوى الخدمة (SLA)', 'SLA definitions'),
-            // The empty state already says nothing is configured, so the
-            // "0 of 0 configured" chip would only repeat it.
-            trailing: rows == null || rows.isEmpty
+            eyebrow: t('عناصر التحكم الأساسية', 'Core controls'),
+            title: t('الأبعاد المُهيَّأة', 'Configured dimensions'),
+            // The web prints the chip in the empty case too: "0 أبعاد".
+            trailing: rows == null
                 ? null
                 : FinanceCountChip(
-                    t(
-                      '$configured من ${rows.length} مهيأة',
-                      '$configured of ${rows.length} configured',
-                    ),
+                    arabic
+                        ? switch (configured ?? 0) {
+                            0 => '0 أبعاد',
+                            1 => 'بُعد واحد',
+                            2 => 'بُعدين',
+                            >= 3 && <= 10 => '$configured أبعاد',
+                            _ => '$configured بُعد',
+                          }
+                        : configured == 1
+                        ? '1 dimension'
+                        : '${configured ?? 0} dimensions',
                   ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
