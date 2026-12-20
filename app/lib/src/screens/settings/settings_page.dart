@@ -24,7 +24,13 @@ import 'settings_status_cards.dart';
 import 'settings_strings.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.app, this.api, this.prefs});
+  const SettingsScreen({
+    super.key,
+    required this.app,
+    this.api,
+    this.prefs,
+    this.onOpen,
+  });
 
   final AppState app;
 
@@ -32,6 +38,10 @@ class SettingsScreen extends StatefulWidget {
   /// draw, and the two server cards say they could not be read.
   final PageApi? api;
   final DisplayPrefs? prefs;
+
+  /// Opens another page by its route. The shell owns routes, so this page asks
+  /// it rather than pushing a screen of its own.
+  final ValueChanged<String>? onOpen;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -85,11 +95,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               return ListView(
                 padding: const EdgeInsets.fromLTRB(30, 18, 30, 30),
                 children: [
-                  const SettingsStagesCard(),
+                  SettingsStagesCard(
+                    onOpen: () => widget.onOpen?.call('/settings/production-stages'),
+                  ),
                   const SizedBox(height: 16),
                   const SettingsThemeCard(),
                   const SizedBox(height: 16),
-                  SettingsSleepCard(controller: _controller),
+                  SettingsSleepCard(
+                    controller: _controller,
+                    onOpen: () => widget.onOpen?.call('/control-panel'),
+                  ),
                   const SizedBox(height: 16),
                   if (twoUp) ...[
                     _pair(
@@ -118,7 +133,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       SettingsUnreadCard(controller: _controller),
                     ),
                     const SizedBox(height: 16),
-                    _pair(SettingsPolicyCard(controller: _controller), const SettingsAdminCard()),
+                    _pair(
+                      SettingsPolicyCard(controller: _controller),
+                      SettingsAdminCard(
+                        onOpen: () => widget.onOpen?.call('/control-panel'),
+                      ),
+                    ),
                   ] else ...[
                     SettingsProfileCard(controller: _controller),
                     const SizedBox(height: 16),
@@ -138,7 +158,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 16),
                     SettingsPolicyCard(controller: _controller),
                     const SizedBox(height: 16),
-                    const SettingsAdminCard(),
+                    SettingsAdminCard(
+                      onOpen: () => widget.onOpen?.call('/control-panel'),
+                    ),
                   ],
                 ],
               );

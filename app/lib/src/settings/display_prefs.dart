@@ -28,6 +28,7 @@ class DisplayPrefs extends ChangeNotifier {
   static const _kSyncDiagnostics = 'settings.display.sync_diagnostics';
   static const _kIdleMinutes = 'settings.display.idle_minutes';
   static const _kQuickRoutes = 'home.quick.routes';
+  static const _kTheme = 'settings.display.theme';
 
   /// The web's own four quick-access tiles, in its order: نظرة عامة, عملي,
   /// المشاريع, كارت الموظف. The routes are the ones the web sends them to.
@@ -49,6 +50,7 @@ class DisplayPrefs extends ChangeNotifier {
   bool _syncDiagnostics = false;
   int? _idleMinutes;
   Set<String> _quickRoutes = {...defaultQuickRoutes};
+  String _theme = 'dark';
 
   /// True once the store has been read (or has refused to answer). Until then
   /// the defaults above are what the app runs with.
@@ -64,6 +66,13 @@ class DisplayPrefs extends ChangeNotifier {
   /// Minutes of no activity before the PIN gate comes back. Null means nobody
   /// has chosen here yet, and [defaultIdleMinutes] applies.
   int? get idleMinutes => _idleMinutes;
+
+  /// The theme the person chose on the settings page: `light`, `dark` or
+  /// `midnight`, the web's own three. The choice is kept here even though this
+  /// build ships one palette, so the card can hold the person's answer instead
+  /// of forgetting it; the card says in one line that the other two palettes
+  /// are not in this build.
+  String get themeChoice => _theme;
 
   /// The tiles on the Home page's quick-access card: the person's own set,
   /// which starts as the web's four. Kept on this PC; the web keeps its own on
@@ -85,6 +94,8 @@ class DisplayPrefs extends ChangeNotifier {
       final raw = await _store.read(_kIdleMinutes);
       final minutes = raw == null ? null : int.tryParse(raw);
       _idleMinutes = (minutes != null && minutes >= 0) ? minutes : null;
+      final savedTheme = await _store.read(_kTheme);
+      if (savedTheme != null && savedTheme.isNotEmpty) _theme = savedTheme;
       final savedRoutes = await _store.read(_kQuickRoutes);
       // An empty saved set is a person who removed every tile, not a store
       // that has never been written, so it is kept as it is.
@@ -115,6 +126,18 @@ class DisplayPrefs extends ChangeNotifier {
       kept = false;
     }
     return kept;
+  }
+
+  /// Applies and stores the chosen theme.
+  Future<bool> saveTheme(String theme) async {
+    _theme = theme;
+    notifyListeners();
+    try {
+      await _store.write(_kTheme, theme);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Applies and stores the quick-access tiles.

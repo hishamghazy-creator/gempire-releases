@@ -338,6 +338,11 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     // the other side as a placeholder. What opens now is a registered screen,
     // the general notification stream, or one record of a list with a numeric
     // id - nothing else.
+    // A page that draws a tile which opens another page asks the shell for the
+    // route, so the rail's own selection moves with it and the back arrow
+    // returns here. Defined before the gate because the settings page is
+    // registered even without a session.
+    void open(String route) => ShellNavigator.maybeOf(context)?.open(route);
     final record = recordRouteOf(destination.route);
     final allowed =
         kScreenRoutes.contains(destination.route) ||
@@ -363,15 +368,11 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
         case '/settings':
           // Every card on this page that lives on this PC works without a
           // session; the two that read the server say so when `api` is null.
-          return SettingsScreen(app: app, api: api);
+          return SettingsScreen(app: app, api: api, onOpen: open);
       }
       // Everything below reads the server, so it needs a session. Without one
       // the placeholder says so, instead of a page drawing its own error.
       if (api != null) {
-        // A page that draws a tile which opens another page asks the shell for
-        // the route, so the rail's own selection moves with it and the back
-        // arrow returns here.
-        void open(String route) => ShellNavigator.maybeOf(context)?.open(route);
         // A record's own page is not a rail row of its own: the web's route is
         // /clients/{id} or /projects/{id}, the rail keeps the list selected,
         // and the back arrow returns to the list. The id comes from the route

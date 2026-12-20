@@ -201,10 +201,12 @@ class SettingsPolicyCard extends StatelessWidget {
   }
 }
 
-/// لوحة التحكم. A premium area with its own route, which this build does not
-/// have; the card says that instead of opening a placeholder.
+/// لوحة التحكم. The web's button opens /control-panel, and so does this one:
+/// the route is the web's own, so both doors lead to the same page.
 class SettingsAdminCard extends StatelessWidget {
-  const SettingsAdminCard({super.key});
+  const SettingsAdminCard({super.key, this.onOpen});
+
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) => SettingsCard(
@@ -213,9 +215,9 @@ class SettingsAdminCard extends StatelessWidget {
     tag: ArSettings.adminTag,
     trailingBody: const SettingsBody(ArSettings.adminBody),
     children: [
-      const Align(
+      Align(
         alignment: AlignmentDirectional.centerStart,
-        child: SettingsButton(ArSettings.adminOpen),
+        child: SettingsButton(ArSettings.adminOpen, onPressed: onOpen),
       ),
       const SettingsBody(ArSettings.adminNotHere, tone: DesktopTokens.meta),
     ],
