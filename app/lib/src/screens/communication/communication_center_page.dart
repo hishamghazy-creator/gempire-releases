@@ -800,18 +800,19 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
                       ),
                       CommChip(_participantsLabel(room), tone: CommTone.neutral, icon: Icons.group_outlined),
                       const SizedBox(width: 8),
-                      if (room.archived)
-                        CommIconButton(
-                          icon: Icons.unarchive_outlined,
-                          tooltip: _t('رجّع المحادثة', 'Restore'),
-                          onPressed: _busy ? null : () => _archiveRoom(room.roomId, restore: true),
-                        )
-                      else
-                        CommIconButton(
-                          icon: Icons.archive_outlined,
-                          tooltip: _t('أرشف المحادثة', 'Archive'),
-                          onPressed: _busy ? null : () => _archiveRoom(room.roomId, restore: false),
+                      // The web puts a worded button here, not an icon: أرشفة
+                      // on a live room, استعادة on one already archived.
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: DesktopTokens.ink,
+                          side: const BorderSide(color: DesktopTokens.hairline),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          textStyle: commTextStyle(context, size: 11.5, weight: FontWeight.w600),
                         ),
+                        onPressed: _busy ? null : () => _archiveRoom(room.roomId, restore: room.archived),
+                        child: Text(room.archived ? _t('استعادة', 'Restore') : _t('أرشفة', 'Archive')),
+                      ),
                     ],
                   ),
                 ),
