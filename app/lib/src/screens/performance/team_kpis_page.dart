@@ -279,8 +279,11 @@ class _TeamKpisPageState extends State<TeamKpisPage> {
       ? const [
           'الاسم',
           'القسم',
-          'المسند',
+          'المُكلَّف',
           'معتمد',
+          // في الوقت المحدد: the deployed bundle pairs the key 'On time' with
+          // this. The audit's table gives في الميعاد, which the bundle does not
+          // put beside that key.
           'في الوقت المحدد',
           'متأخر ومفتوح',
           'المراجعات',

@@ -473,7 +473,7 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
                     _cardSpec('client-chat', _t('محادثة العميل', 'Client Chat'),
                         _t('محادثة مباشرة مع جهة اتصال عميل — العملاء المصرّح لك بهم فقط.', 'A direct conversation with a client contact'),
                         _roomCount((r) => r.isDirect && r.hasClient, context)),
-                    _cardSpec('client-group-chat', _t('دردشة جماعية مع العميل', 'Client Group Chat'),
+                    _cardSpec('client-group-chat', _t('محادثة جماعية مع العميل', 'Client Group Chat'),
                         _t('عدة موظفين ومشاركين من العملاء معًا.', 'Employees and client contacts together'),
                         _roomCount((r) => r.roomType == 'mixed' || r.roomType == 'client', context)),
                     _cardSpec('client-meeting', _t('غرفة اجتماعات العميل', 'Client Meeting Room'),

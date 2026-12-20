@@ -326,7 +326,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    '${_t('تصعيد', 'Escalation')} \u2066#${row.relatedEscalationId}\u2069',
+                    '${_t('رقم التصعيد', 'Escalation #')} \u2066${row.relatedEscalationId}\u2069',
                     style: const TextStyle(color: ErpTheme.dim, fontSize: 11),
                   ),
                 ),
@@ -340,7 +340,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    '${_t('مهمة', 'Task')} \u2066#${task.taskId}\u2069',
+                    '${_t('رقم المهمة', 'Task #')} \u2066${task.taskId}\u2069',
                     style: const TextStyle(color: ErpTheme.dim, fontSize: 11),
                   ),
                 ),

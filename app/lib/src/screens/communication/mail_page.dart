@@ -636,6 +636,9 @@ class _InternalMailPageState extends State<InternalMailPage> {
     final labels = {
       'inbox': _t('البريد الوارد', 'Inbox'),
       'starred': _t('المعلّمة بنجمة', 'Starred'),
+      // اتبعت is the deployed web's own word for this key: its bundle pairs
+      // "Sent" with اتبعت twice. The audit's table says البريد الصادر, but that
+      // string appears once in the deployed bundle and never beside Sent.
       'sent': _t('اتبعت', 'Sent'),
       'drafts': _t('المسودات', 'Drafts'),
       'trash': _t('سلة المحذوفات', 'Trash'),

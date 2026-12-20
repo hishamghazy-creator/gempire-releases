@@ -42,6 +42,8 @@ class TeamKpiBody extends StatelessWidget {
     String t(String ar, String en) => rtl ? ar : en;
     return FinancePageBody(
       eyebrow: t('الأداء', 'Performance'),
+      // مؤشرات الفريق, not مؤشرات أداء الفريق: the deployed bundle pairs the key
+      // 'Team KPIs' with this string. The audit's table gives the longer one.
       title: t('مؤشرات الفريق', 'Team KPIs'),
       description: t(
         'آخر 30 يوم. المدير بيشوف الكل وبيقدر يضيف مؤشرات جديدة، وكل واحد بيشوف أرقامه.',
