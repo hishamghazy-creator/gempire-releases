@@ -87,7 +87,8 @@ AppState ownerApp(PageApi api) => AppState()
     lastSync: DateTime(2026, 12, 20, 2, 41),
   )
   ..navRail = NavRail.tryFromCurrentJson(payload('owner'))!
-  ..pageApi = api;
+  ..pageApi = api
+  ..account = {'user_id': 1, 'name': 'HISHAM GHAZY', 'email': 'admin@example.local'};
 
 ApiResult page(List<Map<String, Object?>> items) => ApiResult.ok({
   'items': items,
@@ -228,7 +229,96 @@ void main() {
     '/sla-definitions': page([]),
     '/reports': page([]),
     '/kpis': page([]),
-    '/kpi/employees': _team,
+    '/kpi/employees': ApiResult.ok(<Map<String, dynamic>>[
+      {
+        'user_id': 1,
+        'name': 'HISHAM GHAZY',
+        'department_name': 'MANAGMENT TEAM',
+        'metrics': <Object?>[],
+        'assigned': 2,
+        'approved': 1,
+        'on_time': 1,
+        'late_open': 0,
+        'revisions': 0,
+        'avg_score': null,
+        'on_time_pct': 100,
+        'avg_delay_days': null,
+        'active': 1,
+      },
+      {
+        'user_id': 2,
+        'name': 'حسن ابو النور',
+        'department_name': 'DESIGN TEAM',
+        'metrics': <Object?>[],
+        'assigned': 3,
+        'approved': 1,
+        'on_time': 1,
+        'late_open': 0,
+        'revisions': 0,
+        'avg_score': null,
+        'on_time_pct': 100,
+        'avg_delay_days': null,
+        'active': 2,
+      },
+    ]),
+    '/kpi/metrics': ApiResult.ok(<Map<String, dynamic>>[
+      {
+        'metric_id': 1,
+        'code': 'assigned',
+        'label': 'المسند',
+        'unit': null,
+        'visible': true,
+      },
+      {
+        'metric_id': 2,
+        'code': 'approved',
+        'label': 'معتمد',
+        'unit': null,
+        'visible': true,
+      },
+      {
+        'metric_id': 3,
+        'code': 'on_time',
+        'label': 'في الوقت المحدد',
+        'unit': null,
+        'visible': true,
+      },
+    ]),
+    '/hr/profiles/1': ApiResult.ok({
+      'user_id': 1,
+      'name': 'HISHAM GHAZY',
+      'hire_date': '2024-01-01',
+      'annual_leave_days': 21,
+    }),
+    '/hr/comp-days/balance': ApiResult.ok({'earned': 0, 'used': 0}),
+    // The live route answers with a bare array of rows, not an envelope - read
+    // off GET /api/hr/leave as the web itself calls it.
+    '/hr/leave': ApiResult.ok(<Map<String, dynamic>>[
+      {
+        'leave_id': 4,
+        'user_id': 1,
+        'start_date': '2026-12-20',
+        'end_date': '2026-12-20',
+        'days': 1,
+        'status': 'cancelled',
+        'kind': 'annual',
+        'is_paid': true,
+        'requested_at': '2026-12-07T15:05:00Z',
+        'decision_note': null,
+      },
+      {
+        'leave_id': 4,
+        'user_id': 1,
+        'start_date': '2026-12-08',
+        'end_date': '2026-12-20',
+        'days': 11,
+        'status': 'cancelled',
+        'kind': 'annual',
+        'is_paid': true,
+        'requested_at': '2026-12-07T15:06:00Z',
+        'decision_note': null,
+      },
+    ]),
   });
 
   const routes = <String, String>{
@@ -236,6 +326,7 @@ void main() {
     'home': '/',
     'projects': '/projects',
     'clients': '/clients',
+    'clients-form': '/clients',
     'settings': '/settings',
     'sla': '/sla',
     'reports': '/reports',
@@ -251,18 +342,18 @@ void main() {
       addTearDown(tester.view.reset);
       final app = ownerApp(api);
       await tester.pumpWidget(shellApp(app, entry.value));
-      await tester.pump(const Duration(milliseconds: 80));
+      await tester.pumpAndSettle(const Duration(milliseconds: 60));
       // The two pages whose change is a panel: open it, so the frame shows what
       // was added rather than the page it sits on.
       if (entry.key == 'projects') {
         await tester.tap(find.text('+ إضافة مشروع').last);
         await tester.pump(const Duration(milliseconds: 80));
       }
-      if (entry.key == 'clients') {
+      if (entry.key == 'clients-form') {
         await tester.tap(find.textContaining('إضافة عميل').last);
         await tester.pump(const Duration(milliseconds: 80));
       }
-      await tester.pump(const Duration(milliseconds: 120));
+      await tester.pumpAndSettle(const Duration(milliseconds: 60));
       await write(tester, entry.key);
       app.dispose();
       await tester.pumpWidget(const SizedBox());
