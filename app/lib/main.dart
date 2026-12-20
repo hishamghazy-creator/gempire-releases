@@ -200,6 +200,24 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
   Widget build(BuildContext context) {
     // No pointer or key listener wraps the app any more: they existed to restart
     // the idle clock, and there is no idle clock to restart.
+    //
+    // The language choice drives the whole app, not only the workspace: Flutter
+    // supplies its own words too (a date picker's months, the text selection
+    // menu, a tooltip's "Show menu"), and an English screen with an Arabic
+    // picker in it is the same complaint in a smaller place. The AnimatedBuilder
+    // is what keeps that live: the Appearance menu's toggle notifies
+    // DisplayPrefs, this rebuilds, and Material's own strings change with the
+    // workspace's instead of waiting for a restart.
+    return AnimatedBuilder(
+      animation: DisplayPrefs.instance,
+      builder: (context, _) {
+        final arabic = DisplayPrefs.instance.arabic;
+        return _appShell(context, arabic ? const Locale('ar') : const Locale('en'));
+      },
+    );
+  }
+
+  Widget _appShell(BuildContext context, Locale locale) {
     return MaterialApp(
       title: 'G-EMPIRE ERP',
       debugShowCheckedModeBanner: false,
@@ -211,8 +229,8 @@ class _GempireDesktopAppState extends State<GempireDesktopApp> with WidgetsBindi
         fontFamily: 'Proxima Nova',
         fontFamilyFallback: const ['Cairo'],
       ),
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar')],
+      locale: locale,
+      supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
