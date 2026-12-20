@@ -651,6 +651,8 @@ String arTime(DateTime t) =>
 /// the web's register, and the ones the web does have are its own wording -
 /// "Sign in", "Back", "Open", "Email", "Password".
 class En {
+  static const notifications = 'Communication notifications';
+
   static const appName = 'G-Empire';
   static const signIn = 'Sign in';
   static const signOut = 'Sign out of this account on this device';
@@ -690,6 +692,15 @@ class En {
   static const pinEnterHint = 'Enter the PIN to open your local copy.';
   static const signInHint = 'Sign in once on this device. After that it opens with the PIN, online or offline.';
   static const stay = 'Back';
+  static const lastSync = 'Last sync';
+  static const queued = 'waiting to sync';
+  static const sessionExpired = 'Your session expired. Sign in again; nothing queued was lost.';
+  static const signOutAnyway = 'Sign out anyway';
+  static const signOutNoQueue = 'Your work on the server stays as it is, and it is here again when you sign in on this device.';
+  static const signOutTitle = 'Sign out of this account on this device?';
+  static const signOutWithQueue = 'You have work saved on this device that has not reached the server. If you sign out it stays here and goes on its own the next time you sign in on this device.';
+  static const syncNow = 'Sync now';
+
   static String pinTooShort(int min) => 'That PIN is short. It needs at least $min digits.';
 
   /// The language the app's own words are drawn in.

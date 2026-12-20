@@ -307,7 +307,7 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
               (n.relatedTaskId == null
                   ? null
                   : app.taskById(n.relatedTaskId!)?.title) ??
-              (_arabic ? Ar.notifications : 'Notification'),
+              (_arabic ? En.tr(Ar.notifications, En.notifications) : 'Notification'),
           time: _arabic ? arDate(n.createdAt) : n.createdAt,
         ),
     ],
@@ -322,7 +322,7 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
   String get _syncLabel {
     final base = app.queued > 0
         ? (_arabic
-              ? '${app.queued} ${Ar.queued}'
+              ? '${app.queued} ${En.tr(Ar.queued, En.queued)}'
               : '${app.queued} waiting to sync')
         : app.lastSync == null
         ? (_arabic ? 'المزامنة لسه ما تمتّش' : 'Not synced yet')
@@ -333,7 +333,7 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     // on every screen rather than only on the page that set it.
     final when = app.lastSync == null ? '—' : settingsWhen(app.lastSync!);
     return _arabic
-        ? '$base · ${Ar.lastSync} $when · ${ArSettings.inQueue(app.queued)}'
+        ? '$base · ${En.tr(Ar.lastSync, En.lastSync)} $when · ${ArSettings.inQueue(app.queued)}'
         : '$base · last sync $when · ${app.queued} waiting';
   }
 
@@ -515,22 +515,22 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     final go = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(_arabic ? Ar.signOutTitle : 'Sign out?'),
+        title: Text(_arabic ? En.tr(Ar.signOutTitle, En.signOutTitle) : 'Sign out?'),
         content: Text(
           _arabic
               ? app.queued > 0
-                    ? '${Ar.signOutWithQueue}\n${app.queued} ${Ar.queued}'
-                    : Ar.signOutNoQueue
+                    ? '${En.tr(Ar.signOutWithQueue, En.signOutWithQueue)}\n${app.queued} ${En.tr(Ar.queued, En.queued)}'
+                    : En.tr(Ar.signOutNoQueue, En.signOutNoQueue)
               : 'Any work waiting to sync stays on this device.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text(_arabic ? Ar.stay : 'Stay'),
+            child: Text(_arabic ? En.tr(Ar.stay, En.stay) : 'Stay'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(_arabic ? Ar.signOutAnyway : 'Sign out'),
+            child: Text(_arabic ? En.tr(Ar.signOutAnyway, En.signOutAnyway) : 'Sign out'),
           ),
         ],
       ),
@@ -553,7 +553,7 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
             Navigator.pop(context);
             unawaited(app.syncNow());
           },
-          child: Text(_arabic ? Ar.syncNow : 'Sync now'),
+          child: Text(_arabic ? En.tr(Ar.syncNow, En.syncNow) : 'Sync now'),
         ),
       ],
     ),
@@ -587,7 +587,7 @@ class _SessionExpiredBar extends StatelessWidget {
           Expanded(
             child: Text(
               arabic
-                  ? Ar.sessionExpired
+                  ? En.tr(Ar.sessionExpired, En.sessionExpired)
                   : 'Your session expired. Sign in again; nothing queued was lost.',
               style: TextStyle(color: colors.strong, fontSize: 13),
             ),
@@ -596,7 +596,7 @@ class _SessionExpiredBar extends StatelessWidget {
           FilledButton(
             key: const ValueKey('shell-session-sign-in'),
             onPressed: onSignIn,
-            child: Text(arabic ? Ar.signIn : 'Sign in again'),
+            child: Text(arabic ? En.tr(Ar.signIn, En.signIn) : 'Sign in again'),
           ),
         ],
       ),
