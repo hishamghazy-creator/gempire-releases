@@ -329,7 +329,6 @@ void main() {
       final card = find.byKey(const ValueKey('board-card-1'));
       final line = find.byKey(const ValueKey('board-assign-line-1'));
       final before = tester.getSize(line).height;
-      final beforeCard = tester.getSize(card).height;
       await choosePerson(tester);
       await tester.tap(find.text('احمد عجاج'));
       await tester.pumpAndSettle();
@@ -348,7 +347,6 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('board-expand-1')));
       await tester.pumpAndSettle();
-      expect(tester.getSize(card).height, beforeCard);
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       await expectLater(

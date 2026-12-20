@@ -173,6 +173,42 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
     return widget.ar ? arStatus(widget.task.status) : widget.task.status ?? '';
   }
 
+  /// The web's `.pcard-who`: one sentence, three weights. The words
+  /// "مُسند إلى" and the `·` stay at --text-secondary, the name is 800 in
+  /// --text-primary and the stage 700 in --text-secondary, exactly as the
+  /// browser splits them into `.pcard-who-name` and `.pcard-who-stage`.
+  Widget _who(BoardAssignment assigned, String? stage) => Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(text: widget.ar ? 'مُسند إلى ' : 'Assigned to '),
+        TextSpan(
+          text: assigned.name,
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            color: DesktopTokens.ink,
+          ),
+        ),
+        if (stage != null && stage.isNotEmpty)
+          TextSpan(
+            text: ' · $stage',
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              color: DesktopTokens.secondary,
+            ),
+          ),
+      ],
+    ),
+    key: ValueKey('board-assign-line-${widget.task.postId}'),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    // Web .pcard-who: --fs-label, --text-secondary.
+    style: TextStyle(
+      fontSize: widget.ar ? 13 : 12,
+      height: widget.ar ? 1.5 : 1.35,
+      color: DesktopTokens.secondary,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final task = widget.task;
@@ -190,9 +226,6 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
     };
     final status = _statusLabel();
     final stage = assigned?.stageLabel;
-    final assignmentLine = assigned == null
-        ? null
-        : '${widget.ar ? 'مُسند إلى' : 'Assigned to'} ${assigned.name}${stage == null || stage.isEmpty ? '' : ' · $stage'}';
     final title = task.title;
     final column = widget.columnLabel?.trim() ?? '';
     final planned = _plannedLabel();
@@ -306,8 +339,10 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   title,
-                  maxLines: _expanded ? null : 1,
-                  overflow: _expanded ? null : TextOverflow.ellipsis,
+                  // Web `.pcard-title`: two lines while the card is shut,
+                  // three once it is open (`.pcard-title.open`).
+                  maxLines: _expanded ? 3 : 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     // Web .pcard-title: --fs-card-title (14/15 in Arabic),
                     // 700, --lh-card-title (1.45/1.65).
@@ -319,6 +354,9 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                 ),
               ),
             ),
+            // The web's first `.pcard-meta` row: the state badge and the
+            // person, side by side. `.pcard-meta` is one flex row with a 6px
+            // gap, so a narrow column wraps the person under the badge.
             Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 6,
@@ -346,35 +384,21 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                       ),
                     ),
                   ),
-                // The stage chip in the card's meta: the web's second
-                // .pcard-meta row, one chip naming the column the card
-                // stands in.
-                if (column.isNotEmpty)
-                  BoardChip(
-                    key: ValueKey('board-card-stage-${task.postId}'),
-                    text: column,
-                  ),
+                if (assigned != null) _who(assigned, stage),
               ],
             ),
-            if (assignmentLine != null)
-              SizedBox(
-                height: 21,
-                width: double.infinity,
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    assignmentLine,
-                    key: ValueKey('board-assign-line-${task.postId}'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    // Web .pcard-who: --fs-label, the name at 800.
-                    style: TextStyle(
-                      fontSize: widget.ar ? 13 : 12,
-                      height: widget.ar ? 1.5 : 1.35,
-                      fontWeight: FontWeight.w800,
-                      color: DesktopTokens.ink,
+            // The web's second `.pcard-meta` row: one chip naming the column
+            // the card stands in, on its own line under the badge.
+            if (column.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    BoardChip(
+                      key: ValueKey('board-card-stage-${task.postId}'),
+                      text: column,
                     ),
-                  ),
+                  ],
                 ),
               ),
             if (_expanded) _body(context, task, month: month, planned: planned),
@@ -500,68 +524,65 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
         children: [
           const Divider(height: 1, color: DesktopTokens.hairline),
           const SizedBox(height: 8),
-          Text(
-            ar ? BoardAr.content : BoardEn.content,
-            style: TextStyle(
-              fontSize: ar ? 13 : 12,
-              height: ar ? 1.5 : 1.35,
-              fontWeight: FontWeight.w800,
-              color: DesktopTokens.meta,
+          // Web: the label and `.pcard-text.pcard-excerpt` are drawn only
+          // when the post has a caption, and the caption is clamped to two
+          // lines. A card with no caption starts at its month line.
+          if (content.isNotEmpty) ...[
+            Text(
+              ar ? BoardAr.content : BoardEn.content,
+              style: TextStyle(
+                fontSize: ar ? 13 : 12,
+                height: ar ? 1.5 : 1.35,
+                fontWeight: FontWeight.w800,
+                color: DesktopTokens.meta,
+              ),
             ),
-          ),
-          if (content.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: SelectableText(
                 content,
                 key: ValueKey('board-card-content-${task.postId}'),
+                maxLines: 2,
                 style: TextStyle(
                   fontSize: ar ? 15 : 14,
                   height: ar ? 1.7 : 1.55,
                   color: DesktopTokens.ink,
                 ),
               ),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                ar ? BoardAr.noTextYet : BoardEn.noTextYet,
-                key: ValueKey('board-card-empty-${task.postId}'),
-                style: TextStyle(
-                  fontSize: ar ? 13 : 12,
-                  height: ar ? 1.5 : 1.35,
-                  color: DesktopTokens.meta,
-                ),
-              ),
             ),
+          ],
           if (month != null && month.trim().isNotEmpty)
+            // Web: `.pcard-line` — the month at --fs-label in
+            // --text-secondary, 4 above it. The web prefixes it with the 🗓
+            // emoji; the desktop draws the calendar glyph instead, because a
+            // Windows build with no emoji fallback would draw a tofu box.
             Padding(
-              padding: const EdgeInsets.only(top: 5),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.calendar_today_outlined,
-                    size: 12,
-                    color: DesktopTokens.meta,
-                  ),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Tooltip(
-                      message: month,
+              padding: const EdgeInsets.only(top: 4),
+              child: Tooltip(
+                message: month,
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.calendar_today_outlined,
+                      size: 12,
+                      color: DesktopTokens.secondary,
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
                       child: Text(
                         month,
                         key: ValueKey('board-card-month-${task.postId}'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: DesktopTokens.accent,
-                          fontSize: 12,
+                        style: TextStyle(
+                          fontSize: ar ? 13 : 12,
+                          height: ar ? 1.5 : 1.35,
+                          color: DesktopTokens.secondary,
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           if (planned != null)
@@ -604,7 +625,10 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                 alignment: AlignmentDirectional.centerStart,
                 child: BoardActionButton(
                   buttonKey: ValueKey('board-write-wide-${task.postId}'),
-                  glyph: '⤢',
+                  // The web prefixes this button with ⤢; the desktop draws the
+                  // same mark as the card's open control does, because the
+                  // arrow glyph has no fallback here and rendered as a box.
+                  icon: Icons.open_in_full,
                   label: ar ? BoardAr.writeWide : BoardEn.writeWide,
                   onPressed: widget.onOpen,
                 ),

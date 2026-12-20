@@ -1026,6 +1026,29 @@ class _BoardScreenState extends State<BoardScreen> {
     }
   }
 
+  /// The stage panel's "أرفق ملف": the files go to the stage the card stands
+  /// on, as they do on the web. The gateway owns the upload and says whether
+  /// it has one; a gateway with no route draws no control.
+  Future<void> _attachFile(BoardPost post, BoardPostStage row) async {
+    final gateway = data;
+    if (gateway == null ||
+        !gateway.canAttachFile(post.postId) ||
+        !_busy.add(post.postId)) {
+      return;
+    }
+    final scope = (gateway.activeProject?.id, gateway.activeMonth?.id);
+    try {
+      await gateway.attachFile(post.postId, row);
+      if (_stillHere(post.postId, scope, gateway)) {
+        _tell(ar ? 'تم رفع الملف.' : 'File uploaded.');
+      }
+    } catch (e) {
+      if (_stillHere(post.postId, scope, gateway)) _tell(_reason(e));
+    } finally {
+      _busy.remove(post.postId);
+    }
+  }
+
   /// The post as the card holds it, for a verb that saves as it acts.
   BoardPostDraft _draftFor(BoardPost post) => BoardPostDraft(
     title: post.title,
@@ -1235,10 +1258,16 @@ class _BoardScreenState extends State<BoardScreen> {
                             gateway?.canFinishStage(task.postId) ?? false;
                         final canSendReview =
                             gateway?.canSendToReview(task.postId) ?? false;
+                        // Return to work and Delete are management's, as they
+                        // are on the web: an account manager moves and assigns
+                        // her own cards and does not send one back or destroy
+                        // it (Hisham, 2026-12-19).
                         final canReturn =
-                            gateway?.canReturnToWork(task.postId) ?? false;
+                            role.canReturnOrDelete &&
+                            (gateway?.canReturnToWork(task.postId) ?? false);
                         final canDelete =
-                            gateway?.canDeletePost(task.postId) ?? false;
+                            role.canReturnOrDelete &&
+                            (gateway?.canDeletePost(task.postId) ?? false);
                         final canLink = gateway?.canAddLink(task.postId) ?? false;
                         final card = ProductionBoardCard(
                           key: ValueKey('board-card-${task.postId}'),
@@ -1287,6 +1316,10 @@ class _BoardScreenState extends State<BoardScreen> {
                                   : 'Delete needs the network: it cannot be replayed later, so it is never queued.'),
                           onAddLink: canLink
                               ? (row, link) => _addLink(task, link)
+                              : null,
+                          onAttachFile:
+                              (gateway?.canAttachFile(task.postId) ?? false)
+                              ? (row) => _attachFile(task, row)
                               : null,
                         );
                         return Padding(

@@ -121,6 +121,11 @@ abstract class BoardData extends ChangeNotifier {
   /// the web posts the bytes and then attaches them to the stage row.
   bool canAttachFile(int postId) => false;
 
+  /// Upload the picked files to the stage row the card stands on. Implemented
+  /// by the gateway that owns the upload; the board never invents the route.
+  Future<void> attachFile(int postId, BoardPostStage row) async =>
+      throw UnsupportedError('No stage upload');
+
   /// The stage panel's "ضيف رابط". The link lands in the post's `content_links`
   /// with the rest of them, which is where the web keeps it.
   bool canAddLink(int postId) => false;

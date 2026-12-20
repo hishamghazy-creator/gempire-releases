@@ -301,34 +301,44 @@ class _BoardStagePanelState extends State<BoardStagePanel> {
                     child: TextField(
                       controller: _link,
                       style: TextStyle(
-                        fontSize: ar ? 13 : 12,
+                        fontSize: ar ? 14 : 13,
                         color: DesktopTokens.ink,
                       ),
+                      // Web `.pcard-edit`: --surface-overlay on a
+                      // --border-strong hairline, an 8px corner and 6/8 of
+                      // padding. The near-black fill it had read as a hole
+                      // punched in the stage panel.
                       decoration: InputDecoration(
                         isDense: true,
                         hintText: ar
                             ? BoardAr.addLinkHint
                             : BoardEn.addLinkHint,
                         hintStyle: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 12.5,
                           color: DesktopTokens.meta,
                         ),
                         filled: true,
-                        fillColor: DesktopTokens.sunken,
+                        fillColor: DesktopTokens.overlay,
                         contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
+                          horizontal: 8,
+                          vertical: 6,
                         ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(8),
                           borderSide: const BorderSide(
-                            color: DesktopTokens.hairline,
+                            color: DesktopTokens.cardEdge,
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(8),
                           borderSide: const BorderSide(
-                            color: DesktopTokens.hairline,
+                            color: DesktopTokens.cardEdge,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(
+                            color: DesktopTokens.accent,
                           ),
                         ),
                       ),
