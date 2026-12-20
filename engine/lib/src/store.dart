@@ -200,6 +200,19 @@ class LocalStore {
   /// answer for anything else is recorded in the outbox and nowhere else.
   static const mirrored = {'task', 'notification'};
 
+  /// The entity types a page draws that the sync protocol can carry today, and
+  /// that therefore get a table of their own so the page can read them with no
+  /// line: the staff directory (`employee`), the client book (`client`) and the
+  /// client service lines (`service`).
+  ///
+  /// Everything else a page draws - departments, organisational roles, the
+  /// finance records, the KPI and performance figures, reports, SLA, the
+  /// communication rooms and mail, the attendance register - is not in the
+  /// server's `pull_entity_types`, so there is nothing for this file to keep
+  /// until the server carries it. Adding a type here without that server change
+  /// would only promise a page rows that never arrive.
+  static const projected = {'employee', 'client', 'service'};
+
   /// The newest shape of the local file this build can read.
   ///
   /// It is stamped into `meta` on open, and a file stamped **higher** than
@@ -276,6 +289,10 @@ class LocalStore {
       store._checkShape();
       store._migrate();
       if (found != schemaVersion) store._writeSchemaVersion();
+      // A file written before those tables existed already holds the pulled
+      // rows, in `entity`. Give it the projections once, so an install that
+      // synced yesterday draws its pages with no line today.
+      store._backfillProjections();
       return store;
     } catch (_) {
       db.dispose();
@@ -490,6 +507,29 @@ class LocalStore {
       CREATE INDEX IF NOT EXISTS outbox_state ON outbox(state, created_at);
       CREATE INDEX IF NOT EXISTS outbox_entity ON outbox(entity_type, entity_id);
     ''');
+    // The tables the offline pages read, created only if they are not there.
+    //
+    // Additive on purpose, and [schemaVersion] deliberately does not move: an
+    // older build does not know these tables, never reads or writes them, and
+    // every table and column it does use is untouched, so it opens this file
+    // exactly as it always did. Nothing here drops, renames or rewrites a row
+    // that existed before this build ran.
+    _db.execute('''
+      CREATE TABLE IF NOT EXISTS employee(
+        user_id INTEGER PRIMARY KEY, name TEXT, department_id INTEGER, role_id INTEGER,
+        job_title TEXT, phone TEXT, is_active INTEGER, is_admin INTEGER, created_at TEXT,
+        server_data TEXT, hidden INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS client(
+        client_id INTEGER PRIMARY KEY, name TEXT, tier_id INTEGER, onboarding_status TEXT,
+        lifecycle_status TEXT, account_manager_user_id INTEGER, created_at TEXT, phone TEXT,
+        address TEXT, email TEXT, is_archived INTEGER, server_data TEXT,
+        hidden INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS service_line(
+        service_line_id INTEGER PRIMARY KEY, name TEXT, client_id INTEGER, status TEXT,
+        server_data TEXT, hidden INTEGER NOT NULL DEFAULT 0);
+      CREATE INDEX IF NOT EXISTS client_status ON client(lifecycle_status, hidden);
+      CREATE INDEX IF NOT EXISTS service_line_client ON service_line(client_id, hidden);
+    ''');
     // A file written by an earlier build of this engine has the same tables
     // but not the two columns the overlay needs. Adding them keeps the
     // existing rows; an old applied operation simply never overlays again.
@@ -641,6 +681,7 @@ class LocalStore {
       }
       _confirmOps(item.entityType, item.entityId, data);
       _refreshEntity(item.entityType, item.entityId);
+      _syncProjection(item.entityType, item.entityId);
       if (item.entityType == 'task') {
         _storeTaskServerData(item.entityId, data, item.version);
       }
@@ -759,6 +800,7 @@ class LocalStore {
       final taskId = int.tryParse(entityId);
       if (taskId != null) _blankTask(taskId);
     }
+    _syncProjection(entityType, entityId);
   }
 
   void _blankTask(int taskId) {
@@ -806,6 +848,7 @@ class LocalStore {
                 _refreshTask(taskId);
               }
             }
+            _syncProjection(entityType, id);
             restored++;
           }
         } else if (!hidden) {
@@ -855,6 +898,240 @@ class LocalStore {
       syncNote: r['sync_note'] as String?,
       hidden: (r['hidden'] as int) == 1,
     );
+  }
+
+  // ------------------------------------------- the tables the pages read
+  //
+  // These are the same records the pull already carries, kept in a shape a
+  // page can ask for without a line. Every row is the server's own copy of the
+  // record, verbatim: the columns beside `server_data` are a reading of it for
+  // ordering and filtering, never a replacement, so a field this build has not
+  // heard of still reaches the page that knows it.
+  //
+  // Visibility works here exactly as it does for the mirror: a record the
+  // server stops returning is hidden and its content blanked, and a record it
+  // returns again comes back with its content.
+
+  static int? _intIn(Object? value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse('${value ?? ''}');
+  }
+
+  static String? _strIn(Object? value) => value == null ? null : '$value';
+
+  static int _boolIn(Object? value) {
+    if (value == true) return 1;
+    if (value == false) return 0;
+    final text = '${value ?? ''}'.toLowerCase();
+    return const {'true', '1', 'yes'}.contains(text) ? 1 : 0;
+  }
+
+  /// Builds the projections for a file that was written before they existed.
+  ///
+  /// It asks first and writes only when a row is missing, because opening a
+  /// file must not need a write: a person whose disk is full has to be able to
+  /// get back into their own work. A backfill that cannot be written is left
+  /// for the next pull, and the file opens either way.
+  void _backfillProjections() {
+    const pending = {
+      'employee': 'SELECT count(*) AS n FROM entity e WHERE e.entity_type = ? '
+          'AND e.hidden = 0 AND e.server_data IS NOT NULL '
+          'AND NOT EXISTS (SELECT 1 FROM employee p WHERE p.user_id = CAST(e.entity_id AS INTEGER))',
+      'client': 'SELECT count(*) AS n FROM entity e WHERE e.entity_type = ? '
+          'AND e.hidden = 0 AND e.server_data IS NOT NULL '
+          'AND NOT EXISTS (SELECT 1 FROM client p WHERE p.client_id = CAST(e.entity_id AS INTEGER))',
+      'service': 'SELECT count(*) AS n FROM entity e WHERE e.entity_type = ? '
+          'AND e.hidden = 0 AND e.server_data IS NOT NULL '
+          'AND NOT EXISTS (SELECT 1 FROM service_line p WHERE p.service_line_id = CAST(e.entity_id AS INTEGER))',
+    };
+    try {
+      for (final entry in pending.entries) {
+        final rows = _db.select(entry.value, [entry.key]);
+        final count = rows.isEmpty ? 0 : (rows.first['n'] as int? ?? 0);
+        if (count == 0) continue;
+        _tx(() {
+          for (final row in _db.select(
+            'SELECT entity_id FROM entity WHERE entity_type = ? AND hidden = 0 AND server_data IS NOT NULL',
+            [entry.key],
+          )) {
+            _syncProjection(entry.key, row['entity_id'] as String);
+          }
+        });
+      }
+    } catch (_) {
+      // A file that cannot take the write is still a file this person can
+      // read. The projections are built again on the next pull that lands.
+    }
+  }
+
+  /// Reads the mirror's copy of one record back into its own table, or blanks
+  /// that table's row when the mirror has nothing to show any more.
+  void _syncProjection(String entityType, String entityId) {
+    if (!projected.contains(entityType)) return;
+    final rows = _db.select(
+      'SELECT hidden, server_data FROM entity WHERE entity_type = ? AND entity_id = ?',
+      [entityType, entityId],
+    );
+    if (rows.isEmpty) return;
+    final raw = rows.first['server_data'] as String?;
+    if ((rows.first['hidden'] as int) == 1 || raw == null) {
+      _blankProjection(entityType, entityId);
+      return;
+    }
+    _project(entityType, entityId, (jsonDecode(raw) as Map).cast<String, dynamic>());
+  }
+
+  void _project(String entityType, String entityId, Map<String, dynamic> data) {
+    final json = jsonEncode(data);
+    switch (entityType) {
+      case 'employee':
+        final id = _intIn(data['user_id']) ?? _intIn(data['id']) ?? int.tryParse(entityId);
+        if (id == null) return;
+        _db.execute(
+          'INSERT INTO employee(user_id, name, department_id, role_id, job_title, phone, is_active, is_admin, created_at, server_data, hidden) '
+          'VALUES(?,?,?,?,?,?,?,?,?,?,0) ON CONFLICT(user_id) DO UPDATE SET '
+          'name = excluded.name, department_id = excluded.department_id, role_id = excluded.role_id, '
+          'job_title = excluded.job_title, phone = excluded.phone, is_active = excluded.is_active, '
+          'is_admin = excluded.is_admin, created_at = excluded.created_at, '
+          'server_data = excluded.server_data, hidden = 0',
+          [
+            id,
+            _strIn(data['name']) ?? _strIn(data['full_name']) ?? '',
+            _intIn(data['department_id']),
+            _intIn(data['organizational_role_id']) ?? _intIn(data['role_id']),
+            _strIn(data['job_title']),
+            _strIn(data['phone']),
+            _boolIn(data['is_active']),
+            _boolIn(data['is_technical_administrator']),
+            _strIn(data['created_at']),
+            json,
+          ],
+        );
+      case 'client':
+        final id = _intIn(data['client_id']) ?? _intIn(data['id']) ?? int.tryParse(entityId);
+        if (id == null) return;
+        _db.execute(
+          'INSERT INTO client(client_id, name, tier_id, onboarding_status, lifecycle_status, '
+          'account_manager_user_id, created_at, phone, address, email, is_archived, server_data, hidden) '
+          'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0) ON CONFLICT(client_id) DO UPDATE SET '
+          'name = excluded.name, tier_id = excluded.tier_id, onboarding_status = excluded.onboarding_status, '
+          'lifecycle_status = excluded.lifecycle_status, account_manager_user_id = excluded.account_manager_user_id, '
+          'created_at = excluded.created_at, phone = excluded.phone, address = excluded.address, '
+          'email = excluded.email, is_archived = excluded.is_archived, '
+          'server_data = excluded.server_data, hidden = 0',
+          [
+            id,
+            _strIn(data['name']) ?? '',
+            _intIn(data['classification_tier_id']) ?? _intIn(data['tier_id']),
+            _strIn(data['onboarding_status']),
+            _strIn(data['status']),
+            _intIn(data['account_manager_user_id']),
+            _strIn(data['created_at']),
+            _strIn(data['phone']),
+            _strIn(data['address']),
+            _strIn(data['email']),
+            _boolIn(data['is_archived']),
+            json,
+          ],
+        );
+      case 'service':
+        final id = _intIn(data['service_line_id']) ?? _intIn(data['id']) ?? int.tryParse(entityId);
+        if (id == null) return;
+        _db.execute(
+          'INSERT INTO service_line(service_line_id, name, client_id, status, server_data, hidden) '
+          'VALUES(?,?,?,?,?,0) ON CONFLICT(service_line_id) DO UPDATE SET '
+          'name = excluded.name, client_id = excluded.client_id, status = excluded.status, '
+          'server_data = excluded.server_data, hidden = 0',
+          [
+            id,
+            _strIn(data['name']) ?? '',
+            _intIn(data['client_id']),
+            _strIn(data['status']),
+            json,
+          ],
+        );
+    }
+  }
+
+  /// No content left for a record this person may no longer see: the row stays
+  /// as the fact that it is gone, exactly as the mirror does it.
+  void _blankProjection(String entityType, String entityId) {
+    final id = int.tryParse(entityId);
+    if (id == null) return;
+    switch (entityType) {
+      case 'employee':
+        _db.execute(
+          'UPDATE employee SET name = NULL, department_id = NULL, role_id = NULL, job_title = NULL, '
+          'phone = NULL, is_active = NULL, is_admin = NULL, created_at = NULL, server_data = NULL, hidden = 1 '
+          'WHERE user_id = ?',
+          [id],
+        );
+      case 'client':
+        _db.execute(
+          'UPDATE client SET name = NULL, tier_id = NULL, onboarding_status = NULL, lifecycle_status = NULL, '
+          'account_manager_user_id = NULL, created_at = NULL, phone = NULL, address = NULL, email = NULL, '
+          'is_archived = NULL, server_data = NULL, hidden = 1 WHERE client_id = ?',
+          [id],
+        );
+      case 'service':
+        _db.execute(
+          'UPDATE service_line SET name = NULL, client_id = NULL, status = NULL, server_data = NULL, hidden = 1 '
+          'WHERE service_line_id = ?',
+          [id],
+        );
+    }
+  }
+
+  List<Map<String, dynamic>> _projectedRows(String table, String orderBy) => [
+        for (final row in _db.select(
+          'SELECT server_data FROM $table WHERE hidden = 0 AND server_data IS NOT NULL ORDER BY $orderBy',
+        ))
+          (jsonDecode(row['server_data'] as String) as Map).cast<String, dynamic>(),
+      ];
+
+  /// The staff directory, as `GET /employees` and `GET /internal/employees`
+  /// answer it: one row per person, the server's own fields.
+  List<Map<String, dynamic>> employees() => _projectedRows('employee', 'name');
+
+  /// The client book, as `GET /internal/clients` answers it. [status] narrows
+  /// it the way the page's own filter does, on the server's `status` field.
+  List<Map<String, dynamic>> clients({String? status}) {
+    final wanted = (status ?? '').trim().toLowerCase();
+    final rows = _projectedRows('client', 'name');
+    if (wanted.isEmpty) return rows;
+    return [
+      for (final row in rows)
+        if ('${row['status'] ?? ''}'.toLowerCase() == wanted) row,
+    ];
+  }
+
+  /// One client, as `GET /internal/clients/{id}` answers it, or null when this
+  /// person's mirror does not hold that record.
+  Map<String, dynamic>? client(int clientId) {
+    final rows = _db.select(
+      'SELECT server_data FROM client WHERE client_id = ? AND hidden = 0 AND server_data IS NOT NULL',
+      [clientId],
+    );
+    if (rows.isEmpty) return null;
+    return (jsonDecode(rows.first['server_data'] as String) as Map).cast<String, dynamic>();
+  }
+
+  /// The service lines, as `GET /service-lines` answers them.
+  List<Map<String, dynamic>> serviceLines() => _projectedRows('service_line', 'name');
+
+  /// Whether this file holds any row of [entityType] at all - which is what
+  /// tells a page "nothing here yet" apart from "this is not synced to you".
+  bool hasProjectedRows(String entityType) {
+    final table = switch (entityType) {
+      'employee' => 'employee',
+      'client' => 'client',
+      'service' => 'service_line',
+      _ => null,
+    };
+    if (table == null) return false;
+    final rows = _db.select('SELECT count(*) AS n FROM $table WHERE hidden = 0');
+    return rows.isNotEmpty && (rows.first['n'] as int? ?? 0) > 0;
   }
 
   // ---------------------------------------------------------------- outbox
