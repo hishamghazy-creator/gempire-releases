@@ -311,6 +311,16 @@ const _activity = [
     'has_open_session': true,
   },
   {
+    'user_id': 34,
+    'name': 'Instinct Review - not staff',
+    'email': 'instinct-review@g-empire.net',
+    'is_active': true,
+    'last_login_at': '2026-12-19T21:11:05',
+    'logins_total': 6,
+    'logins_last_7_days': 6,
+    'has_open_session': true,
+  },
+  {
     'user_id': 3,
     'name': 'MOSTAPHA GHAZY',
     'email': 'mostapha@g-empire.net',
@@ -318,6 +328,46 @@ const _activity = [
     'last_login_at': '2026-12-17T00:00:00',
     'logins_total': 17,
     'logins_last_7_days': 16,
+    'has_open_session': false,
+  },
+  {
+    'user_id': 33,
+    'name': 'Play Review - not a staff account',
+    'email': 'review@g-empire.net',
+    'is_active': true,
+    'last_login_at': '2026-12-19T16:48:00',
+    'logins_total': 10,
+    'logins_last_7_days': 10,
+    'has_open_session': true,
+  },
+  {
+    'user_id': 31,
+    'name': 'Play Reviewer — Demo',
+    'email': 'play.reviewer',
+    'is_active': true,
+    'last_login_at': null,
+    'logins_total': 0,
+    'logins_last_7_days': 0,
+    'has_open_session': false,
+  },
+  {
+    'user_id': 5,
+    'name': 'ابراهيم الجوهرى',
+    'email': 'ibrahem@example.local',
+    'is_active': true,
+    'last_login_at': '2026-12-19T16:54:00',
+    'logins_total': 15,
+    'logins_last_7_days': 3,
+    'has_open_session': true,
+  },
+  {
+    'user_id': 6,
+    'name': 'احمد عجاج',
+    'email': 'ahmed.agag@g-empire.net',
+    'is_active': true,
+    'last_login_at': '2026-12-16T23:01:00',
+    'logins_total': 14,
+    'logins_last_7_days': 2,
     'has_open_session': false,
   },
   {
@@ -331,6 +381,26 @@ const _activity = [
     'has_open_session': true,
   },
   {
+    'user_id': 7,
+    'name': 'بسنت',
+    'email': 'basant@g-empire.net',
+    'is_active': true,
+    'last_login_at': '2026-12-17T17:34:00',
+    'logins_total': 13,
+    'logins_last_7_days': 9,
+    'has_open_session': false,
+  },
+  {
+    'user_id': 9,
+    'name': 'تقى',
+    'email': 'toqa@g-empire.net',
+    'is_active': true,
+    'last_login_at': '2026-12-17T18:05:00',
+    'logins_total': 25,
+    'logins_last_7_days': 13,
+    'has_open_session': false,
+  },
+  {
     'user_id': 4,
     'name': 'حسن ابو النور',
     'email': 'hasan.abo.nor@g-empire.net',
@@ -341,6 +411,26 @@ const _activity = [
     'has_open_session': true,
   },
   {
+    'user_id': 10,
+    'name': 'حسن الغرباوي',
+    'email': 'hassan.gharabawy@g-empire.net',
+    'is_active': true,
+    'last_login_at': '2026-12-16T23:03:00',
+    'logins_total': 2,
+    'logins_last_7_days': 1,
+    'has_open_session': false,
+  },
+  {
+    'user_id': 19,
+    'name': 'سلمى محمود',
+    'email': 'salma@gmail.com',
+    'is_active': true,
+    'last_login_at': '2026-12-16T23:07:00',
+    'logins_total': 8,
+    'logins_last_7_days': 2,
+    'has_open_session': false,
+  },
+  {
     'user_id': 8,
     'name': 'شادى',
     'email': 'shady@g-empire.net',
@@ -348,6 +438,36 @@ const _activity = [
     'last_login_at': '2026-12-17T16:18:00',
     'logins_total': 11,
     'logins_last_7_days': 3,
+    'has_open_session': false,
+  },
+  {
+    'user_id': 20,
+    'name': 'عبد الرحمن قاسم',
+    'email': 'qasem@g-empire.net',
+    'is_active': true,
+    'last_login_at': '2026-12-16T23:02:00',
+    'logins_total': 1,
+    'logins_last_7_days': 1,
+    'has_open_session': false,
+  },
+  {
+    'user_id': 21,
+    'name': 'مهاب',
+    'email': 'mohab@g-empire.net',
+    'is_active': true,
+    'last_login_at': '2026-12-17T17:19:00',
+    'logins_total': 8,
+    'logins_last_7_days': 8,
+    'has_open_session': false,
+  },
+  {
+    'user_id': 22,
+    'name': 'نغم',
+    'email': 'nagham@g-empire.net',
+    'is_active': true,
+    'last_login_at': '2026-12-16T23:08:00',
+    'logins_total': 3,
+    'logins_last_7_days': 2,
     'has_open_session': false,
   },
 ];
@@ -514,15 +634,23 @@ const _financial = {
 const _clients = {
   'items': [
     {'client_id': 21, 'name': 'Demo Client — عميل تجريبي (Play review)'},
-    {'client_id': 19, 'name': 'ابو زين -- ابو عبده'},
-    {'client_id': 20, 'name': 'احمد -هشام bloom'},
-    {'client_id': 22, 'name': 'احمد خالد - احمد محروس'},
-    {'client_id': 23, 'name': 'احمد شلبى - كريم وليد'},
-    {'client_id': 24, 'name': 'احمد متولى - محمد عز'},
-    {'client_id': 25, 'name': 'احمد محروس'},
-    {'client_id': 26, 'name': 'امير شيبه'},
-    {'client_id': 27, 'name': 'حبيبه عزيز - عزيز'},
-    {'client_id': 28, 'name': 'د/ مني'},
+    {'client_id': 22, 'name': 'ابو زين -- ابو عبده'},
+    {'client_id': 23, 'name': 'احمد -هشام bloom'},
+    {'client_id': 24, 'name': 'احمد خالد - احمد محروس'},
+    {'client_id': 25, 'name': 'احمد شلبى - كريم وليد'},
+    {'client_id': 26, 'name': 'احمد متولى - محمد عز'},
+    {'client_id': 27, 'name': 'احمد محروس'},
+    {'client_id': 28, 'name': 'امير شيبه'},
+    {'client_id': 29, 'name': 'حبيبه عزيز - عزيز'},
+    {'client_id': 30, 'name': 'د/ مني'},
+    {'client_id': 31, 'name': 'شادي برايم'},
+    {'client_id': 32, 'name': 'عادل - حماده ريسترت'},
+    {'client_id': 33, 'name': 'كابتن مصطفى العدوى'},
+    {'client_id': 34, 'name': 'محمد البسطويسي'},
+    {'client_id': 35, 'name': 'محمود ابو قطه'},
+    {'client_id': 36, 'name': 'مصطفي العدوي - انس'},
+    {'client_id': 37, 'name': 'مصطفي عاشور'},
+    {'client_id': 38, 'name': 'نور slim'},
   ],
 };
 
@@ -657,7 +785,7 @@ void main() {
   });
 
   testWidgets('frame: خطوط الخدمة', (tester) async {
-    tester.view.physicalSize = const Size(1440, 1250);
+    tester.view.physicalSize = const Size(1180, 1250);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_frame(ServiceLinesPage(api: _Api(_answers()))));
@@ -671,7 +799,7 @@ void main() {
   });
 
   testWidgets('frame: المسميات الوظيفية', (tester) async {
-    tester.view.physicalSize = const Size(1440, 1750);
+    tester.view.physicalSize = const Size(1180, 1750);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_frame(RolesPage(api: _Api(_answers()))));
@@ -683,7 +811,7 @@ void main() {
   });
 
   testWidgets('frame: الحسابات والأمان', (tester) async {
-    tester.view.physicalSize = const Size(1440, 1500);
+    tester.view.physicalSize = const Size(1180, 1500);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_frame(AccessAccountsPage(api: _Api(_answers()))));
@@ -695,7 +823,7 @@ void main() {
   });
 
   testWidgets('frame: أذونات الوصول, nothing selected', (tester) async {
-    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.physicalSize = const Size(1180, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -709,7 +837,7 @@ void main() {
   });
 
   testWidgets('frame: أذونات الوصول, one employee', (tester) async {
-    tester.view.physicalSize = const Size(1440, 2600);
+    tester.view.physicalSize = const Size(1180, 2600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -727,15 +855,15 @@ void main() {
   });
 
   testWidgets('frame: الصلاحيات المالية', (tester) async {
-    tester.view.physicalSize = const Size(1440, 1100);
+    tester.view.physicalSize = const Size(1180, 1100);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       _frame(FinancialPermissionsPage(api: _Api(_answers()))),
     );
-    await _settle(tester);
-    await tester.enterText(find.byType(TextField).first, '1');
-    await tester.tap(find.text('تحميل الصلاحيات'));
+    // No user loaded: the web's own screenshot of this page is taken before a
+    // load, so the frame is taken at the same point - the fourteen codes, all
+    // clear - and the two pictures compare the same state.
     await _settle(tester);
     await expectLater(
       find.byType(MaterialApp),

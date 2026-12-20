@@ -159,14 +159,11 @@ class _FinancialPermissionsPageState extends State<FinancialPermissionsPage> {
           ),
           const SizedBox(height: DesktopTokens.space20),
           FinanceSurface(
-            child: _loadedFor == null
-                ? HrEmpty(
-                    t(
-                      'اكتب معرّف المستخدم واضغط «تحميل الصلاحيات» لعرض منحه المالي.',
-                      'Enter a user id and press “Load permissions” to see their money grants.',
-                    ),
-                  )
-                : Column(
+            // The web draws the fourteen codes whether or not a user is
+            // loaded: before a load they are simply all clear, and saving
+            // waits for a user. The page does the same rather than hiding the
+            // list behind an empty state the web does not have.
+            child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // The web lays the fourteen codes out in two columns.
@@ -209,17 +206,20 @@ class _FinancialPermissionsPageState extends State<FinancialPermissionsPage> {
                           ],
                         ),
                       const SizedBox(height: DesktopTokens.space16),
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: FinanceButton(
-                          label: _saving
-                              ? t('جارٍ الحفظ...', 'Saving...')
-                              : t('حفظ الصلاحيات الممنوحة', 'Save granted permissions'),
-                          onPressed: _saving ? null : () => unawaited(_save(t)),
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: DesktopTokens.space16),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: FinanceButton(
+                    label: _saving
+                        ? t('جارٍ الحفظ...', 'Saving...')
+                        : t('حفظ الصلاحيات الممنوحة', 'Save granted permissions'),
+                    onPressed: _saving || _loadedFor == null
+                        ? null
+                        : () => unawaited(_save(t)),
                   ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
