@@ -23,13 +23,12 @@ import 'client_widgets.dart';
 /// posts the same body to create one, so the same record says the same thing on
 /// both sides.
 ///
-/// Two things the web's page has and this one does not, said out loud rather
-/// than drawn as if they worked:
-/// * permanent delete - the desktop transport speaks GET and POST only, and the
-///   web's hard delete is a DELETE; archive (a POST) is here and works;
-/// * the compact table and the stage-lanes views - the web shows those only
-///   when a person's own display profile asks for them, and the default profile
-///   shows the gallery built here.
+/// Permanent delete is implemented here - a DELETE on the client's own route,
+/// behind a confirm, exactly as the web's bin button does it - and so is
+/// archive. One thing the web's page has and this one does not, said out loud
+/// rather than drawn as if it worked: the compact table and the stage-lanes
+/// views, which the web shows only when a person's own display profile asks for
+/// them; the default profile shows the gallery built here.
 class ClientsListPage extends StatefulWidget {
   const ClientsListPage({
     super.key,
