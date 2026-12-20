@@ -9,7 +9,7 @@ import '../../page_api.dart';
 import '../finance/finance_widgets.dart';
 import '../hr/hr_data.dart';
 import '../hr/hr_widgets.dart';
-import 'control_panel_kit.dart';
+import 'control_panel_kit_a.dart';
 
 /// المسميات الوظيفية: the organizational roles, built the way the web's
 /// `/control-panel/roles` builds them.

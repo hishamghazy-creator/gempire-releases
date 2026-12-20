@@ -12,10 +12,20 @@ import '../screens/clients/client_page.dart';
 import '../screens/clients/clients_list_page.dart';
 import '../screens/control_panel/access_accounts_page.dart';
 import '../screens/control_panel/access_permissions_page.dart';
+import '../screens/control_panel/assignment_exceptions_page.dart';
+import '../screens/control_panel/audit_log_page.dart';
+import '../screens/control_panel/backup_page.dart';
+import '../screens/control_panel/backup_schedule_page.dart';
+import '../screens/control_panel/communication_settings_page.dart';
 import '../screens/control_panel/control_panel_page.dart';
+import '../screens/control_panel/escalations_page.dart';
 import '../screens/control_panel/financial_permissions_page.dart';
+import '../screens/control_panel/follow_ups_page.dart';
 import '../screens/control_panel/roles_page.dart';
 import '../screens/control_panel/service_lines_page.dart';
+import '../screens/control_panel/system_page.dart';
+import '../screens/control_panel/workspace_modules_page.dart';
+import '../screens/control_panel/workspace_visibility_page.dart';
 import '../screens/communication/comm_models.dart';
 import '../screens/communication/communication_center_page.dart';
 import '../screens/communication/communication_pages.dart';
@@ -111,6 +121,18 @@ const kScreenRoutes = <String>{
   '/finance/payroll/records',
   '/finance/periods',
   '/finance/reports',
+  // The لوحة التحكم group, screen for screen with the web's rail.
+  '/control-panel/communication',
+  '/control-panel/backup',
+  '/control-panel/backup-schedule',
+  '/control-panel/workspace-modules',
+  '/control-panel/workspace-visibility',
+  '/control-panel/system',
+  // The work and log rows the web keeps outside the group but on the rail.
+  '/escalations',
+  '/follow-ups',
+  '/assignment-exceptions',
+  '/audit-log',
   // الإعدادات. A rail row on the web too: the group and the row are both
   // الإعدادات, so it must open and appear.
   '/settings',
@@ -511,6 +533,26 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
             return CommunicationPoliciesPage(api: api);
           case '/communications/providers':
             return MeetingProvidersPage(api: api);
+          case '/control-panel/communication':
+            return ControlPanelCommunicationPage(api: api);
+          case '/control-panel/backup':
+            return ControlPanelBackupPage(api: api);
+          case '/control-panel/backup-schedule':
+            return ControlPanelBackupSchedulePage(api: api);
+          case '/control-panel/workspace-modules':
+            return ControlPanelWorkspaceModulesPage(api: api);
+          case '/control-panel/workspace-visibility':
+            return ControlPanelWorkspaceVisibilityPage(api: api);
+          case '/control-panel/system':
+            return ControlPanelSystemPage(api: api);
+          case '/escalations':
+            return EscalationsPage(api: api);
+          case '/follow-ups':
+            return FollowUpsPage(api: api);
+          case '/assignment-exceptions':
+            return AssignmentExceptionsPage(api: api);
+          case '/audit-log':
+            return AuditLogPage(api: api);
           case '/finance':
           case '/finance/overview':
             return FinanceOverviewPage(api: api, onOpen: open);

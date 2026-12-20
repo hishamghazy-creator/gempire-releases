@@ -37,6 +37,16 @@ import 'package:gempire_desktop/src/screens/finance/invoices_page.dart';
 import 'package:gempire_desktop/src/screens/finance/periods_page.dart';
 import 'package:gempire_desktop/src/screens/finance/payroll_records_page.dart';
 import 'package:gempire_desktop/src/screens/finance/transaction_pages.dart';
+import 'package:gempire_desktop/src/screens/control_panel/assignment_exceptions_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/audit_log_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/backup_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/backup_schedule_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/communication_settings_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/escalations_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/follow_ups_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/system_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/workspace_modules_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/workspace_visibility_page.dart';
 import 'package:gempire_desktop/src/screens/leave_page.dart';
 import 'package:gempire_desktop/src/screens/notifications.dart';
 import 'package:gempire_desktop/src/screens/performance/kpi_performance_page.dart';
@@ -91,13 +101,24 @@ const pageRoutes = <String, Type>{
   '/finance/payroll/records': PayrollRecordsPage,
   '/finance/periods': FinancialPeriodsPage,
   '/finance/reports': FinancialReportsPage,
-  // لوحة التحكم, and the two permission pages the web keeps outside the group.
-  '/control-panel': ControlPanelPage,
-  '/control-panel/service-lines': ServiceLinesPage,
-  '/control-panel/roles': RolesPage,
-  '/control-panel/access-permissions': AccessPermissionsPage,
+  // لوحة التحكم: the overview and the money pages, the two permission pages
+  // the web keeps outside the group, and the nine administration pages.
   '/access': AccessAccountsPage,
+  '/assignment-exceptions': AssignmentExceptionsPage,
+  '/audit-log': AuditLogPage,
+  '/control-panel': ControlPanelPage,
+  '/control-panel/access-permissions': AccessPermissionsPage,
+  '/control-panel/backup': ControlPanelBackupPage,
+  '/control-panel/backup-schedule': ControlPanelBackupSchedulePage,
+  '/control-panel/communication': ControlPanelCommunicationPage,
+  '/control-panel/roles': RolesPage,
+  '/control-panel/service-lines': ServiceLinesPage,
+  '/control-panel/system': ControlPanelSystemPage,
+  '/control-panel/workspace-modules': ControlPanelWorkspaceModulesPage,
+  '/control-panel/workspace-visibility': ControlPanelWorkspaceVisibilityPage,
+  '/escalations': EscalationsPage,
   '/finance/permissions': FinancialPermissionsPage,
+  '/follow-ups': FollowUpsPage,
 };
 
 
@@ -107,14 +128,6 @@ const pageRoutes = <String, Type>{
 /// test) and the route says so if it is ever opened. Adding a screen means
 /// deleting the row from here, which is what keeps this list honest.
 const gapRoutes = <String>{
-  '/assignment-exceptions',
-  '/audit-log',
-  '/control-panel/backup',
-  '/control-panel/backup-schedule',
-  '/control-panel/communication',
-  '/control-panel/system',
-  '/control-panel/workspace-modules',
-  '/escalations',
   '/finance/payroll/advances',
   '/finance/payroll/bonuses',
   '/finance/payroll/deductions',
@@ -122,7 +135,6 @@ const gapRoutes = <String>{
   '/finance/reports/expenses',
   '/finance/reports/receivables',
   '/finance/reports/revenue',
-  '/follow-ups',
   '/production-board',
   '/employee-logins',
 };

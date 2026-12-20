@@ -9,7 +9,7 @@ import '../../page_api.dart';
 import '../finance/finance_widgets.dart';
 import '../hr/hr_data.dart';
 import '../hr/hr_widgets.dart';
-import 'control_panel_kit.dart';
+import 'control_panel_kit_a.dart';
 
 /// أذونات الوصول: the one place that decides what every employee and every
 /// client sees and does, built the way the web's

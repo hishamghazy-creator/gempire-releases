@@ -9,7 +9,7 @@ import '../../page_api.dart';
 import '../finance/finance_widgets.dart';
 import '../hr/hr_data.dart';
 import '../hr/hr_widgets.dart';
-import 'control_panel_kit.dart';
+import 'control_panel_kit_a.dart';
 
 /// الحسابات والأمان: every employee's sign-in account and the sessions open
 /// against it, built the way the web's `/access` builds it.

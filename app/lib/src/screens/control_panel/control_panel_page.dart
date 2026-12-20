@@ -11,7 +11,7 @@ import '../../strings.dart' show arDate;
 import '../finance/finance_widgets.dart';
 import '../hr/hr_data.dart';
 import '../hr/hr_widgets.dart';
-import 'control_panel_kit.dart';
+import 'control_panel_kit_a.dart';
 
 /// لوحة التحكم: the privileged administration hub, card for card with the web's
 /// `/control-panel`.

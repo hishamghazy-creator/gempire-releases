@@ -8,7 +8,7 @@ import '../../design/desktop_tokens.dart';
 import '../../page_api.dart';
 import '../finance/finance_widgets.dart';
 import '../hr/hr_widgets.dart';
-import 'control_panel_kit.dart';
+import 'control_panel_kit_a.dart';
 
 /// الصلاحيات المالية: one user's money permissions, built the way the web's
 /// `/finance/permissions` builds it.
