@@ -1,6 +1,7 @@
 // Keep Material aligned with the application dependency.
 // ignore_for_file: deprecated_member_use
 
+import '../offline/offline_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
@@ -8,6 +9,10 @@ import '../../page_api.dart';
 import '../finance/finance_reader.dart';
 import '../finance/finance_widgets.dart';
 import 'performance_data.dart';
+
+/// Blank while the amber strip is already saying there is no connection.
+String offlineText(BuildContext context, String text) =>
+    OfflineScope.isOffline(context) ? '' : text;
 
 /// Body for `/sla` — the web's SLA screen.
 ///
@@ -125,7 +130,7 @@ class _SlaPageState extends State<SlaPage> {
                   Center(
                     child: Text(
                       t(
-                        'تعذّر تحميل تعريفات مستوى الخدمة.',
+                        offlineText(context, 'تعذّر تحميل تعريفات مستوى الخدمة.'),
                         'Could not load the SLA definitions.',
                       ),
                     ),

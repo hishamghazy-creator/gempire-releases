@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import '../offline/offline_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 import 'package:intl/intl.dart' show DateFormat;
@@ -11,6 +12,10 @@ import 'finance_snapshot.dart';
 import 'finance_widgets.dart';
 import 'payroll_people.dart';
 import 'finance_labels.dart';
+
+/// Blank while the amber strip is already saying there is no connection.
+String offlineText(BuildContext context, String text) =>
+    OfflineScope.isOffline(context) ? '' : text;
 
 class FinancialPeriodsPage extends StatelessWidget {
   const FinancialPeriodsPage({
@@ -258,7 +263,7 @@ class _PeriodsPageState extends State<_PeriodsPage> {
                 : rows == null
                 ? Center(
                     child: Text(
-                      t('تعذّر تحميل الفترات.', 'Could not load periods.'),
+                      offlineText(context, t('تعذّر تحميل الفترات.', 'Could not load periods.')),
                     ),
                   )
                 : rows.isEmpty

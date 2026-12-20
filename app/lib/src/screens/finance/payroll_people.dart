@@ -21,6 +21,7 @@
 /// * `GET /internal/employees` -> `{items: [{user_id, name, ...}]}`
 library;
 
+import '../offline/offline_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
@@ -32,6 +33,10 @@ import 'finance_reader.dart';
 import 'finance_snapshot.dart';
 import 'finance_widgets.dart';
 import 'server_amount.dart';
+
+/// Blank while the amber strip is already saying there is no connection.
+String offlineText(BuildContext context, String text) =>
+    OfflineScope.isOffline(context) ? '' : text;
 
 /// One bonus or deduction row. The two tables have the same shape; only the
 /// id column's name differs, and nothing on this screen prints an id.
@@ -455,11 +460,11 @@ class _PayAdjustmentCardState extends State<PayAdjustmentCard> {
                 child: Text(
                   widget.bonuses
                       ? t(
-                          'مش قادرين نجيب المكافآت',
+                          offlineText(context, 'مش قادرين نجيب المكافآت'),
                           'Could not load the bonuses',
                         )
                       : t(
-                          'مش قادرين نجيب الخصومات',
+                          offlineText(context, 'مش قادرين نجيب الخصومات'),
                           'Could not load the deductions',
                         ),
                 ),

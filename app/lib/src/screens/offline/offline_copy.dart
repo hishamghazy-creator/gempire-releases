@@ -143,11 +143,14 @@ abstract final class OfflineCopy {
   }
 
   /// Nothing of this is on the machine yet, and the first sync will bring it.
+  ///
+  /// Written to be read once, out loud: none of this data is saved here, and
+  /// the first sync after the connection returns downloads it.
   static String nothingSavedYet(bool arabic) => arabic
-      ? 'مفيش حاجة محفوظة على الجهاز من البيانات دي لسه. أول مزامنة بعد ما '
-            'الاتصال يرجع هتجيبها.'
-      : 'None of this is saved on this machine yet. The first sync, once the '
-            'connection is back, will bring it.';
+      ? 'مفيش حاجة من البيانات دي محفوظة على الجهاز. أول مزامنة بعد رجوع '
+            'الاتصال هتنزّلها.'
+      : 'None of this data is saved on this machine. The first sync after the '
+            'connection returns downloads it.';
 
   /// The data is not carried, so no sync will bring it.
   static String notOnThisMachine(bool arabic) => arabic

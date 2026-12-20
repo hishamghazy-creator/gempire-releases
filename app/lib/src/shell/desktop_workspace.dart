@@ -350,6 +350,11 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
             route: destination.route,
             arabic: arabic,
             lastSync: app.lastSync,
+            // The board is the one screen that keeps its posts on this machine
+            // (the SQLite mirror), so its strip may say the copy is what he is
+            // looking at. Every other carried route says nothing is saved
+            // until its page reports stored rows.
+            hasSavedRows: destination.route == '/production-board',
           ),
           Expanded(child: page),
         ],

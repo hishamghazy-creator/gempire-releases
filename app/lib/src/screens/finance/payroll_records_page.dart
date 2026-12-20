@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import '../offline/offline_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
@@ -11,6 +12,10 @@ import 'finance_widgets.dart';
 import 'periods_page.dart';
 import 'payroll_record_data.dart';
 import 'server_amount.dart';
+
+/// Blank while the amber strip is already saying there is no connection.
+String offlineText(BuildContext context, String text) =>
+    OfflineScope.isOffline(context) ? '' : text;
 
 class PayrollRecordsPage extends StatelessWidget {
   const PayrollRecordsPage({super.key, required this.api, this.onUnauthorized});
@@ -160,7 +165,7 @@ class _PayrollRecordsPageState extends State<_PayrollRecordsPage> {
                     Center(
                       child: Text(
                         t(
-                          'تعذّر تحميل فترات الرواتب.',
+                          offlineText(context, 'تعذّر تحميل فترات الرواتب.'),
                           'Could not load payroll periods.',
                         ),
                       ),
