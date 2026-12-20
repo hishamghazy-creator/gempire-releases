@@ -343,8 +343,11 @@ class _ClientsListPageState extends State<ClientsListPage> {
             _buildAddPanel(),
             const SizedBox(height: DesktopTokens.space24),
           ],
-          _buildStageCounts(data),
+          // The web draws the search box and the status filter first, then the
+          // stage-count chips under them.
           _buildToolbar(data),
+          const SizedBox(height: DesktopTokens.space12),
+          _buildStageCounts(data),
           const SizedBox(height: DesktopTokens.space16),
           if (_rowMessage != null) ...[
             Text(
@@ -397,13 +400,18 @@ class _ClientsListPageState extends State<ClientsListPage> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // The web's own order, field for field: the name takes the whole
+        // width, التصنيف and المرحلة share the next row, the services picker is
+        // the fourth block (not the last), then the type, the phone, the email,
+        // and the three wide lines.
+        ClientTextField(
+          label: _t(Cl.clientName),
+          controller: _name,
+          hint: _t(Cl.clientNameHint),
+        ),
+        const SizedBox(height: DesktopTokens.space20),
         FinanceFormGrid(
           fields: [
-            ClientTextField(
-              label: _t(Cl.clientName),
-              controller: _name,
-              hint: _t(Cl.clientNameHint),
-            ),
             FinanceDropdown<int>(
               label: _t(Cl.classification),
               options: {
@@ -424,6 +432,13 @@ class _ClientsListPageState extends State<ClientsListPage> {
               value: _newStage,
               onSelected: (value) => setState(() => _newStage = value),
             ),
+          ],
+        ),
+        const SizedBox(height: DesktopTokens.space20),
+        _buildServicesPicker(),
+        const SizedBox(height: DesktopTokens.space20),
+        FinanceFormGrid(
+          fields: [
             ClientTextField(
               label: _t(Cl.clientType),
               controller: _clientType,
@@ -436,6 +451,11 @@ class _ClientsListPageState extends State<ClientsListPage> {
               keyboardType: TextInputType.phone,
               ltr: true,
             ),
+          ],
+        ),
+        const SizedBox(height: DesktopTokens.space20),
+        FinanceFormGrid(
+          fields: [
             ClientTextField(
               label: _t(Cl.email),
               controller: _email,
@@ -472,8 +492,6 @@ class _ClientsListPageState extends State<ClientsListPage> {
           hint: _t(Cl.notesHint),
           lines: 2,
         ),
-        const SizedBox(height: DesktopTokens.space20),
-        _buildServicesPicker(),
         const SizedBox(height: DesktopTokens.space20),
         Align(
           alignment: AlignmentDirectional.centerStart,
