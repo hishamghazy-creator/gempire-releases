@@ -182,9 +182,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('0 مؤشرات الأداء الرئيسية'), findsOneWidget);
-      expect(find.text('0 تقارير'), findsOneWidget);
-      expect(find.text('0 تعريفات'), findsOneWidget);
+      // The web prints these three footers in English on its Arabic page, so
+      // the desktop does too (my-day 6dc1774). This file was missed when the
+      // copy changed because it lives under test/finance/, not test/performance/.
+      expect(find.text('0 KPIs defined'), findsOneWidget);
+      expect(find.text('0 reports'), findsOneWidget);
+      expect(find.text('0 definitions'), findsOneWidget);
       expect(find.text('SLA'), findsOneWidget);
       expect(find.text('SLAs'), findsNothing);
       await captureFinanceFixture(tester, key, 'PERFORMANCE_OVERVIEW_PREVIEW');
