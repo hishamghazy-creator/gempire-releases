@@ -11,10 +11,10 @@
 /// same register as the card they sit in, and they are listed in the report so
 /// the round knows exactly which words are new.
 ///
-/// Two lines DIVERGE from the web on purpose: the web says المتصفح (the
-/// browser) in two places, and this is a Windows program. The rest of the rule
-/// holds - the web's word is the product's word - but a sentence that names a
-/// browser inside the desktop is simply wrong, so it says البرنامج / الجهاز.
+/// The web's word is the product's word, including where it names the browser:
+/// the header chip reads محلي على المتصفح exactly as the live page does. One
+/// line still diverges on purpose - the sentence about where a value is kept
+/// names this machine rather than a browser - and it is marked below.
 library;
 
 abstract final class ArSettings {
@@ -22,8 +22,8 @@ abstract final class ArSettings {
   static const eyebrow = 'التحكم بمساحة العمل';
   static const title = 'الإعدادات';
   static const subtitle = 'التفضيلات المحلية وحالة اتصال النظام الحالية.';
-  /// DIVERGENCE: the web's chip says محلي على المتصفح.
-  static const statusLocal = 'محلي على الجهاز';
+  /// "محلي على المتصفح" / "Local to the browser", read off the live page.
+  static const statusLocal = 'محلي على المتصفح';
 
   // 1. مراحل الإنتاج
   static const stagesEyebrow = 'ورك ستيشن';
