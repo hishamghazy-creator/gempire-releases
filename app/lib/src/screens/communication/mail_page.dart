@@ -1,6 +1,9 @@
 // Keep the same Material import as the app until its dependency migrates.
 // ignore_for_file: deprecated_member_use
 
+import 'dart:convert';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
@@ -15,13 +18,10 @@ import 'comm_models.dart';
 /// Trash retention the server applies, and a compose window that sends through
 /// the same draft endpoint the web uses.
 ///
-/// What it deliberately does not do: the page seam can send GET and POST only,
-/// so editing a saved draft (PUT), discarding a draft (DELETE) and uploading an
-/// attachment's bytes have no call from here. Sending an edited draft still
-/// works -- it is sent as a new draft and the old copy is moved to Trash -- and
-/// an attachment that arrived on a message is listed with its name and size and
-/// says where it can be opened. Those three are named in the parity report
-/// rather than faked.
+/// What it deliberately does not do: edit a saved draft in place. Sending an
+/// edited draft still works -- it is sent as a new draft and the old copy is
+/// moved to Trash -- and an attachment that arrived on a message is listed with
+/// its name and size and says where it can be opened.
 class InternalMailPage extends StatefulWidget {
   const InternalMailPage({
     super.key,
@@ -443,6 +443,67 @@ class _InternalMailPageState extends State<InternalMailPage> {
     });
     _undo = null;
     await _load();
+  }
+
+  /// The web's Attach files: pick files with the system dialog, then upload
+  /// each one to the saved draft, the same route and the same body the web
+  /// sends -- POST /internal/mail/drafts/{id}/attachments with the bytes as
+  /// data_base64. A draft has to exist first, so one is saved if the window
+  /// has not saved it yet.
+  Future<void> _attachFiles(_Compose compose) async {
+    if (compose.sending) return;
+    final picked = await openFiles();
+    if (picked.isEmpty || !mounted) return;
+    if (compose.draftId == null) {
+      final saved = await _persistDraft(compose);
+      if (!saved || !mounted) return;
+    }
+    final draftId = compose.draftId;
+    if (draftId == null) return;
+    for (final file in picked) {
+      setState(() => compose.uploading.add(file.name));
+      final bytes = await file.readAsBytes();
+      final result = await widget.api.post(
+        '/internal/mail/drafts/$draftId/attachments',
+        body: {
+          'filename': file.name,
+          'content_type': (file.mimeType ?? '').isEmpty ? 'application/octet-stream' : file.mimeType,
+          'data_base64': base64Encode(bytes),
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        compose.uploading.remove(file.name);
+        if (result.kind == ApiResultKind.ok) {
+          final row = result.json is Map ? result.json as Map : const {};
+          compose.attachments.add((
+            attachmentId: row['attachment_id'] is int ? row['attachment_id'] as int : 0,
+            filename: '${row['filename'] ?? file.name}',
+            sizeBytes: row['size_bytes'] is int ? row['size_bytes'] as int : bytes.length,
+          ));
+        } else {
+          compose.error = _writeFailure(result);
+        }
+      });
+    }
+  }
+
+  /// Removing a chip has to remove the file from the draft too, or the
+  /// message would still carry what the person took off: the web calls
+  /// DELETE /internal/mail/drafts/{id}/attachments/{attachmentId}.
+  Future<void> _removeAttachment(_Compose compose, int attachmentId, String filename) async {
+    final draftId = compose.draftId;
+    if (draftId == null || attachmentId == 0) {
+      setState(() => compose.attachments.removeWhere((file) => file.filename == filename));
+      return;
+    }
+    final result = await widget.api.delete('/internal/mail/drafts/$draftId/attachments/$attachmentId');
+    if (!mounted) return;
+    if (result.kind != ApiResultKind.ok && result.kind != ApiResultKind.notFound) {
+      setState(() => compose.error = _writeFailure(result));
+      return;
+    }
+    setState(() => compose.attachments.removeWhere((file) => file.attachmentId == attachmentId));
   }
 
   /// The web's Discard draft: delete the saved draft on the server (the route
@@ -1489,6 +1550,35 @@ class _InternalMailPageState extends State<InternalMailPage> {
                         ),
                       ),
                     ),
+                    if (compose.attachments.isNotEmpty || compose.uploading.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final file in compose.attachments)
+                              InputChip(
+                                avatar: const Icon(Icons.attach_file, size: 14, color: DesktopTokens.secondary),
+                                label: Text(
+                                  '${file.filename} (${mailFileSize(file.sizeBytes)})',
+                                  style: const TextStyle(fontSize: 11.5),
+                                ),
+                                backgroundColor: DesktopTokens.raised,
+                                side: const BorderSide(color: DesktopTokens.hairline),
+                                onDeleted: () => _removeAttachment(compose, file.attachmentId, file.filename),
+                                deleteIconColor: DesktopTokens.meta,
+                              ),
+                            for (final name in compose.uploading)
+                              InputChip(
+                                avatar: const Icon(Icons.attach_file, size: 14, color: DesktopTokens.meta),
+                                label: Text(name, style: const TextStyle(fontSize: 11.5)),
+                                backgroundColor: DesktopTokens.sunken,
+                                side: const BorderSide(color: DesktopTokens.hairline),
+                              ),
+                          ],
+                        ),
+                      ),
                     if (compose.error != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
@@ -1521,6 +1611,12 @@ class _InternalMailPageState extends State<InternalMailPage> {
                   TextButton(
                     onPressed: compose.saving ? null : _saveDraft,
                     child: Text(_t('حفظ كمسودة', 'Save draft'), style: const TextStyle(fontSize: 12.5)),
+                  ),
+                  const SizedBox(width: 4),
+                  CommIconButton(
+                    icon: Icons.attach_file,
+                    tooltip: _t('إرفاق ملفات', 'Attach files'),
+                    onPressed: compose.sending ? null : () => _attachFiles(compose),
                   ),
                   const Spacer(),
                   CommIconButton(
@@ -1744,6 +1840,12 @@ class _Compose {
   /// header, and full screen. They are the window's, not the mailbox's.
   bool minimized = false;
   bool maximized = false;
+
+  /// Files already on the saved draft, and the ones being sent right now.
+  /// The web uploads each file to the draft it belongs to, so an attachment
+  /// lives on the server before the message is sent.
+  final attachments = <({int attachmentId, String filename, int sizeBytes})>[];
+  final uploading = <String>[];
   int? inReplyTo;
   int? forwardOf;
   int? draftId;
