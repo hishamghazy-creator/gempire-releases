@@ -3,6 +3,7 @@ import 'package:gempire_sync/gempire_sync.dart';
 
 import '../app_state.dart';
 import '../board_posts.dart';
+import '../design/desktop_tokens.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../widgets/status_banner.dart';
@@ -531,7 +532,7 @@ class _BoardScreenState extends State<BoardScreen> {
         : '$monthText · $monthLabel';
 
     return DecoratedBox(
-      decoration: const BoxDecoration(color: BoardPaint.background),
+      decoration: const BoxDecoration(color: DesktopTokens.canvas),
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(40, 56, 40, 20),
         child: Column(
@@ -542,7 +543,7 @@ class _BoardScreenState extends State<BoardScreen> {
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
-                color: BoardPaint.text,
+                color: DesktopTokens.ink,
               ),
             ),
             if (project != null)
@@ -551,11 +552,11 @@ class _BoardScreenState extends State<BoardScreen> {
                 child: PopupMenuButton<int>(
                   key: const ValueKey('board-project-picker'),
                   tooltip: ar ? 'كل المشاريع' : 'All projects',
-                  color: BoardPaint.card,
+                  color: DesktopTokens.raised,
                   offset: const Offset(0, 46),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
-                    side: const BorderSide(color: BoardPaint.cardBorder),
+                    side: const BorderSide(color: DesktopTokens.cardEdge),
                   ),
                   onSelected: (id) {
                     data?.selectProject(id);
@@ -570,7 +571,7 @@ class _BoardScreenState extends State<BoardScreen> {
                           p.name,
                           style: const TextStyle(
                             fontSize: 13,
-                            color: BoardPaint.text,
+                            color: DesktopTokens.ink,
                           ),
                         ),
                       ),
@@ -585,7 +586,7 @@ class _BoardScreenState extends State<BoardScreen> {
                           style: const TextStyle(
                             fontSize: 23,
                             fontWeight: FontWeight.w700,
-                            color: BoardPaint.text,
+                            color: DesktopTokens.ink,
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -596,7 +597,7 @@ class _BoardScreenState extends State<BoardScreen> {
                 ),
               ),
             SizedBox(height: ar ? 28 : 8),
-            const Divider(height: 1, color: BoardPaint.border),
+            const Divider(height: 1, color: DesktopTokens.hairline),
             if (app.error != null) StatusBanner(text: arAppMessage(app.error)),
             const SizedBox(height: 26),
             SingleChildScrollView(
@@ -701,7 +702,7 @@ class _BoardScreenState extends State<BoardScreen> {
                         height: 12,
                         decoration: BoxDecoration(
                           color: const Color(0xff050506),
-                          border: Border.all(color: BoardPaint.border),
+                          border: Border.all(color: DesktopTokens.hairline),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Stack(
@@ -713,7 +714,7 @@ class _BoardScreenState extends State<BoardScreen> {
                               width: (thumb - 2).clamp(0.0, width),
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
-                                  color: BoardPaint.gold,
+                                  color: DesktopTokens.accent,
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                               ),
@@ -1068,9 +1069,9 @@ class _BoardScreenState extends State<BoardScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
       decoration: BoxDecoration(
-        color: BoardPaint.card.withValues(alpha: .72),
+        color: DesktopTokens.raised.withValues(alpha: .72),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: BoardPaint.cardBorder.withValues(alpha: .8)),
+        border: Border.all(color: DesktopTokens.cardEdge.withValues(alpha: .8)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1085,7 +1086,7 @@ class _BoardScreenState extends State<BoardScreen> {
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: BoardPaint.text,
+                    color: DesktopTokens.ink,
                   ),
                 ),
               ),
@@ -1097,7 +1098,7 @@ class _BoardScreenState extends State<BoardScreen> {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: BoardPaint.gold.withValues(alpha: .18),
+                    color: DesktopTokens.accent.withValues(alpha: .18),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
@@ -1107,7 +1108,7 @@ class _BoardScreenState extends State<BoardScreen> {
                     style: const TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w900,
-                      color: BoardPaint.gold,
+                      color: DesktopTokens.accent,
                     ),
                   ),
                 ),
@@ -1137,14 +1138,16 @@ class _BoardScreenState extends State<BoardScreen> {
       width: _columnWidth,
       margin: const EdgeInsetsDirectional.only(end: _gap),
       decoration: BoxDecoration(
-        color: BoardPaint.column,
+        color: DesktopTokens.column,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: BoardPaint.border),
+        border: Border.all(color: DesktopTokens.hairline),
       ),
       child: Padding(
-        // The web spends its bottom padding on the card list, not above
-        // it: two of its 120-tall cards reach within 9 px of the edge.
-        padding: const EdgeInsetsDirectional.fromSTEB(20, 32, 40, 12),
+        // Measured on the live board: 32 above and below the card list, 12
+        // on the inline start and 32 on the inline end, so the cards sit
+        // close to the edge they are read from. The desktop had the vertical
+        // padding inverted (12 at the foot) and 20/40 across.
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 32, 32, 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1166,7 +1169,7 @@ class _BoardScreenState extends State<BoardScreen> {
                   ),
                   Text(
                     '${tasks.length}',
-                    style: const TextStyle(color: BoardPaint.dim, fontSize: 14),
+                    style: const TextStyle(color: DesktopTokens.meta, fontSize: 14),
                   ),
                   if (content) ...[
                     const SizedBox(width: 6),
@@ -1189,7 +1192,7 @@ class _BoardScreenState extends State<BoardScreen> {
                 padding: const EdgeInsets.only(top: 5),
                 child: Text(
                   ar ? 'مفيش كروت هنا' : 'No cards here',
-                  style: const TextStyle(fontSize: 14, color: BoardPaint.dim),
+                  style: const TextStyle(fontSize: 14, color: DesktopTokens.meta),
                 ),
               )
             else
@@ -1272,9 +1275,9 @@ class _BoardScreenState extends State<BoardScreen> {
                                       width: _columnWidth - 62,
                                       padding: const EdgeInsets.all(12),
                                       decoration: BoxDecoration(
-                                        color: BoardPaint.card,
+                                        color: DesktopTokens.raised,
                                         border: Border.all(
-                                          color: BoardPaint.gold,
+                                          color: DesktopTokens.accent,
                                         ),
                                         borderRadius: BorderRadius.circular(12),
                                       ),
@@ -1310,8 +1313,8 @@ class _BoardScreenState extends State<BoardScreen> {
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
-                                BoardPaint.column.withValues(alpha: 0),
-                                BoardPaint.column,
+                                DesktopTokens.column.withValues(alpha: 0),
+                                DesktopTokens.column,
                               ],
                             ),
                           ),
@@ -1341,7 +1344,7 @@ class _BoardScreenState extends State<BoardScreen> {
           borderRadius: BorderRadius.circular(19),
           border: candidates.isEmpty
               ? null
-              : Border.all(color: BoardPaint.gold),
+              : Border.all(color: DesktopTokens.accent),
         ),
         child: column,
       ),
@@ -1375,10 +1378,10 @@ class _MonthsStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final ar = Directionality.of(context) == TextDirection.rtl;
     return Material(
-      color: BoardPaint.card,
+      color: DesktopTokens.raised,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: BoardPaint.cardBorder),
+        side: const BorderSide(color: DesktopTokens.cardEdge),
       ),
       child: InkWell(
         key: const ValueKey('board-months-strip'),
@@ -1395,7 +1398,7 @@ class _MonthsStrip extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: BoardPaint.dim,
+                  color: DesktopTokens.meta,
                   fontWeight: FontWeight.w700,
                   fontSize: 12,
                 ),
@@ -1449,9 +1452,12 @@ class _MonthsPanel extends StatelessWidget {
     if (years.isEmpty) years.add(year);
     return Container(
       decoration: BoxDecoration(
-        color: BoardPaint.column,
+        color: DesktopTokens.column,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: BoardPaint.border),
+        border: Border.all(color: DesktopTokens.hairline),
+        // The web's months panel floats over the board (.ws-months-panel),
+        // so it takes the overlay lift rather than sitting flat.
+        boxShadow: const [DesktopTokens.overlayLift],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(17),
@@ -1480,7 +1486,7 @@ class _MonthsPanel extends StatelessWidget {
                                   style: const TextStyle(
                                     fontSize: 17,
                                     fontWeight: FontWeight.w700,
-                                    color: BoardPaint.text,
+                                    color: DesktopTokens.ink,
                                   ),
                                 ),
                               ),
@@ -1492,7 +1498,7 @@ class _MonthsPanel extends StatelessWidget {
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8),
                                   side: const BorderSide(
-                                    color: BoardPaint.border,
+                                    color: DesktopTokens.hairline,
                                   ),
                                 ),
                                 child: InkWell(
@@ -1508,7 +1514,7 @@ class _MonthsPanel extends StatelessWidget {
                                         style: const TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w700,
-                                          color: BoardPaint.text,
+                                          color: DesktopTokens.ink,
                                         ),
                                       ),
                                     ),
@@ -1522,7 +1528,7 @@ class _MonthsPanel extends StatelessWidget {
                         const SizedBox(width: 8),
                         if (canCreatePlan)
                           Material(
-                            color: BoardPaint.gold,
+                            color: DesktopTokens.accent,
                             borderRadius: BorderRadius.circular(10),
                             child: InkWell(
                               key: const ValueKey('board-create-plan'),
@@ -1571,7 +1577,7 @@ class _MonthsPanel extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
-                              color: BoardPaint.gold,
+                              color: DesktopTokens.accent,
                             ),
                           ),
                         ),
@@ -1597,7 +1603,7 @@ class _MonthsPanel extends StatelessWidget {
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: BoardPaint.gold),
+                          border: Border.all(color: DesktopTokens.accent),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1612,7 +1618,7 @@ class _MonthsPanel extends StatelessWidget {
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
-                                      color: BoardPaint.gold,
+                                      color: DesktopTokens.accent,
                                     ),
                                   ),
                                 ),
@@ -1622,7 +1628,7 @@ class _MonthsPanel extends StatelessWidget {
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
-                                      color: BoardPaint.dim,
+                                      color: DesktopTokens.meta,
                                     ),
                                   ),
                               ],
@@ -1637,7 +1643,7 @@ class _MonthsPanel extends StatelessWidget {
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: BoardPaint.text,
+                                    color: DesktopTokens.ink,
                                   ),
                                 ),
                               ),
@@ -1666,8 +1672,8 @@ class _MonthsPanel extends StatelessWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        BoardPaint.column.withValues(alpha: 0),
-                        BoardPaint.column,
+                        DesktopTokens.column.withValues(alpha: 0),
+                        DesktopTokens.column,
                       ],
                     ),
                   ),
@@ -1706,11 +1712,11 @@ class _MonthsPanel extends StatelessWidget {
       width: 124,
       height: stacked ? 44 : 34,
       child: Material(
-        color: isActive ? BoardPaint.gold : Colors.transparent,
+        color: isActive ? DesktopTokens.accent : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
           side: BorderSide(
-            color: isActive ? BoardPaint.gold : BoardPaint.cardBorder,
+            color: isActive ? DesktopTokens.accent : DesktopTokens.cardEdge,
           ),
         ),
         child: InkWell(
@@ -1745,7 +1751,7 @@ class _MonthsPanel extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: match == null ? BoardPaint.dim : BoardPaint.text,
+                      color: match == null ? DesktopTokens.meta : DesktopTokens.ink,
                     ),
                   ),
           ),

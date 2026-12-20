@@ -18,7 +18,7 @@ library;
 
 import 'package:flutter/material.dart';
 
-import 'board_card.dart' show BoardPaint;
+import '../design/desktop_tokens.dart';
 import 'board_data.dart';
 
 /// The short name a circle's label uses. Same pairs the phone shortens, so the
@@ -103,7 +103,7 @@ class BoardPipelineRow extends StatelessWidget {
                       ? Colors.transparent
                       : (index <= currentIndex || done
                             ? _gold
-                            : BoardPaint.border),
+                            : DesktopTokens.hairline),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -115,11 +115,11 @@ class BoardPipelineRow extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: done ? _gold : BoardPaint.column,
+                color: done ? _gold : DesktopTokens.column,
                 border: Border.all(
                   color: now
                       ? _gold
-                      : (done ? _gold : BoardPaint.cardBorder),
+                      : (done ? _gold : DesktopTokens.cardEdge),
                   width: now ? 2.6 : 2,
                 ),
                 boxShadow: now
@@ -136,14 +136,14 @@ class BoardPipelineRow extends StatelessWidget {
                   ? const Icon(
                       Icons.check,
                       size: 16,
-                      color: BoardPaint.background,
+                      color: DesktopTokens.canvas,
                     )
                   : Text(
                       '${index + 1}',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
-                        color: now ? _gold : BoardPaint.dim,
+                        color: now ? _gold : DesktopTokens.meta,
                       ),
                     ),
             ),
@@ -152,7 +152,7 @@ class BoardPipelineRow extends StatelessWidget {
               decoration: BoxDecoration(
                 color: last
                     ? Colors.transparent
-                    : (index < currentIndex ? _gold : BoardPaint.border),
+                    : (index < currentIndex ? _gold : DesktopTokens.hairline),
                 borderRadius: BorderRadius.circular(2),
               ),
             )),
@@ -167,7 +167,7 @@ class BoardPipelineRow extends StatelessWidget {
           style: TextStyle(
             fontSize: 10.5,
             fontWeight: now ? FontWeight.w900 : FontWeight.w600,
-            color: reached ? _gold : BoardPaint.dim,
+            color: reached ? _gold : DesktopTokens.meta,
           ),
         ),
         line,
@@ -210,7 +210,7 @@ class BoardStageRows extends StatelessWidget {
             style: const TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w800,
-              color: BoardPaint.dim,
+              color: DesktopTokens.meta,
             ),
           ),
           const SizedBox(height: 6),
@@ -230,7 +230,7 @@ class BoardStageRows extends StatelessWidget {
                   color: Colors.white.withValues(alpha: .045),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: BoardPaint.cardBorder.withValues(alpha: .55),
+                    color: DesktopTokens.cardEdge.withValues(alpha: .55),
                   ),
                 ),
                 child: Row(
@@ -240,7 +240,7 @@ class BoardStageRows extends StatelessWidget {
                       size: 12,
                       color: row.done
                           ? _green
-                          : (row.waiting ? _amber : BoardPaint.dim),
+                          : (row.waiting ? _amber : DesktopTokens.meta),
                     ),
                     const SizedBox(width: 6),
                     Expanded(
@@ -251,7 +251,7 @@ class BoardStageRows extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800,
-                          color: BoardPaint.text,
+                          color: DesktopTokens.ink,
                         ),
                       ),
                     ),
@@ -265,7 +265,7 @@ class BoardStageRows extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: BoardPaint.dim,
+                            color: DesktopTokens.meta,
                           ),
                         ),
                       ),
@@ -276,7 +276,7 @@ class BoardStageRows extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                         color: row.done
                             ? _green
-                            : (row.waiting ? _amber : BoardPaint.dim),
+                            : (row.waiting ? _amber : DesktopTokens.meta),
                       ),
                     ),
                   ],

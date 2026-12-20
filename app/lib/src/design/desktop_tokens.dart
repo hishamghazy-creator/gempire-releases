@@ -13,23 +13,44 @@ abstract final class DesktopTokens {
   static const overlay = Color(0xFF2A2B30);
   static const hairline = Color(0xFF363736);
   static const cardEdge = Color(0xFF3D4048);
+  /// The web's --glass-border, white at 7%: the rim of a raised card and of
+  /// the top bar. A grey rim reads as a drawn line; the web's rim reads as a
+  /// lit edge, which is how the same card sits on a near-black page.
+  static const cardRim = Color(0x12FFFFFF);
   static const topEdge = Color(0x0EFFFFFF);
   // Use this edge (not a decorative hairline) when an outline identifies an
   // interactive field without a contrasting fill.
   static const controlEdge = Color(0xFF737784);
 
   static const ink = Color(0xFFF4F4F6);
-  static const secondary = Color(0xFFB6B8BD);
-  static const meta = Color(0xFFA2A6AE);
+  // The web's own greys are --text-secondary #8A8D93 and --text-muted #7F838C.
+  // Neither clears the 4.5:1 floor this palette keeps on all four dark
+  // surfaces (4.25 and 3.72 on --surface-overlay), so secondary takes the
+  // web's Midnight value and meta is lifted along the same hue until it
+  // passes. See docs/desktop-design-tokens.md.
+  static const secondary = Color(0xFF94979D); // web midnight; 4.82 on overlay
+  static const meta = Color(0xFF8E929A); // web #7F838C lifted; 4.53 on overlay
   static const accent = Color(0xFFC9A961);
   static const accentStrong = Color(0xFFD4AF37);
   static const accentSoft = Color(0xFF2F2713);
   static const brandGold = Color(0xFFEBC81A);
   static const onAccent = Color(0xFF14110A);
-  static const success = Color(0xFFE3D0A4);
-  static const warning = Color(0xFFEDAF61);
-  static const danger = Color(0xFFFF8E87);
-  static const info = Color(0xFF9FB9D3);
+  // Status colours are the web's, lifted only as far as the contrast floor
+  // needs: warning is the web's value untouched, the other three are the same
+  // hue raised until each clears 4.5:1 on --surface-overlay. The previous
+  // values were cream and pale orange, tuned for contrast on their own and a
+  // long way from the web's green and red.
+  static const success = Color(0xFF4DA17E); // web #4A9B7A, lifted; 4.52
+  static const warning = Color(0xFFC2872F); // web, untouched; 4.57
+  static const danger = Color(0xFFC87E78); // web #B5524A, lifted; 4.51
+  static const info = Color(0xFF7B94B0); // web #6E8AA8, lifted; 4.51
+
+  /// The board card's status lamps. These are not semantic tokens on the web
+  /// either: `.pcard-lamp-*` in app.css are literals, and the lamp is brighter
+  /// than the badge word beside it.
+  static const lampDone = Color(0xFF2E9E5B);
+  static const lampWait = Color(0xFFE5A100);
+  static const lampWork = Color(0xFFE5484D);
   static const focus = brandGold;
   static const hoverWash = Color(0x0CFFFFFF);
   static const pressedWash = Color(0x18FFFFFF);
@@ -62,8 +83,24 @@ abstract final class DesktopTokens {
     blurRadius: 26,
   );
 
-  static const fast = Duration(milliseconds: 220);
-  static const medium = Duration(milliseconds: 380);
+  /// The web's --shadow-lg: a sheet that leaves the window's own plane.
+  static const sheetLift = BoxShadow(
+    color: Color(0x99000000),
+    offset: Offset(0, 28),
+    blurRadius: 70,
+  );
+
+  /// The web's --shadow-lift, the shadow a card takes when it is hovered.
+  static const hoverLift = <BoxShadow>[
+    BoxShadow(color: Color(0x8C000000), offset: Offset(0, 18), blurRadius: 40),
+    BoxShadow(color: Color(0x66000000), offset: Offset(0, 4), blurRadius: 12),
+  ];
+
+  // The web shortened its two short durations on 2026-12-17 (--motion-fast
+  // 120ms, --motion-base 160ms) so a card moves instead of jumping. These
+  // follow, or the desktop reads as the slower of the two systems.
+  static const fast = Duration(milliseconds: 120);
+  static const medium = Duration(milliseconds: 160);
   static const slow = Duration(milliseconds: 650);
   static const easeOut = Cubic(0.22, 1, 0.36, 1);
 

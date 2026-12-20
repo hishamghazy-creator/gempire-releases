@@ -333,7 +333,9 @@ class _CompanyTodayPageState extends State<CompanyTodayPage> {
         : _t('مساء الخير، ', 'Good evening, ');
 
     return Material(
-      color: DesktopTokens.canvas,
+      // The workspace paints the ground (canvas plus the web's two glows);
+      // this Material exists to give fields an ancestor, not to fill.
+      color: Colors.transparent,
       child: FinancePageBody(
         eyebrow: _t('وضع تنفيذي', 'Executive mode'),
         title: '$greeting$name.',
@@ -1372,9 +1374,9 @@ class _StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: DesktopTokens.column,
+        color: DesktopTokens.raised,
         shape: RoundedRectangleBorder(
-          side: const BorderSide(color: DesktopTokens.hairline),
+          side: const BorderSide(color: DesktopTokens.cardRim),
           borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
         ),
         clipBehavior: Clip.antiAlias,
@@ -1428,9 +1430,9 @@ class _BoardTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: DesktopTokens.column,
+        color: DesktopTokens.raised,
         shape: RoundedRectangleBorder(
-          side: const BorderSide(color: DesktopTokens.hairline),
+          side: const BorderSide(color: DesktopTokens.cardRim),
           borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
         ),
         clipBehavior: Clip.antiAlias,
@@ -1644,9 +1646,9 @@ class _Metric extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(DesktopTokens.space20),
         decoration: BoxDecoration(
-          color: DesktopTokens.column,
+          color: DesktopTokens.raised,
           borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
-          border: Border.all(color: DesktopTokens.hairline),
+          border: Border.all(color: DesktopTokens.cardRim),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1885,9 +1887,9 @@ class _NeedsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: DesktopTokens.column,
+        color: DesktopTokens.raised,
         shape: RoundedRectangleBorder(
-          side: const BorderSide(color: DesktopTokens.hairline),
+          side: const BorderSide(color: DesktopTokens.cardRim),
           borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
         ),
         clipBehavior: Clip.antiAlias,

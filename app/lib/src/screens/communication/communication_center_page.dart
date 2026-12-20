@@ -469,8 +469,8 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: DesktopTokens.column,
-        border: Border.all(color: DesktopTokens.hairline),
+        color: DesktopTokens.raised,
+        border: Border.all(color: DesktopTokens.cardRim),
         borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
       ),
       child: Column(
@@ -555,8 +555,8 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
   Widget _roomList(List<CommRoom> rooms) {
     return Container(
       decoration: BoxDecoration(
-        color: DesktopTokens.column,
-        border: Border.all(color: DesktopTokens.hairline),
+        color: DesktopTokens.raised,
+        border: Border.all(color: DesktopTokens.cardRim),
         borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
       ),
       child: Column(
@@ -686,8 +686,8 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
     final room = _selectedRoom;
     return Container(
       decoration: BoxDecoration(
-        color: DesktopTokens.column,
-        border: Border.all(color: DesktopTokens.hairline),
+        color: DesktopTokens.raised,
+        border: Border.all(color: DesktopTokens.cardRim),
         borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
       ),
       child: room == null
@@ -945,8 +945,8 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: DesktopTokens.column,
-        border: Border.all(color: DesktopTokens.hairline),
+        color: DesktopTokens.raised,
+        border: Border.all(color: DesktopTokens.cardRim),
         borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
       ),
       child: Column(
@@ -1075,8 +1075,8 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: DesktopTokens.column,
-        border: Border.all(color: DesktopTokens.hairline),
+        color: DesktopTokens.raised,
+        border: Border.all(color: DesktopTokens.cardRim),
         borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
       ),
       child: Column(

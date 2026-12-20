@@ -543,8 +543,8 @@ class _InternalMailPageState extends State<InternalMailPage> {
     };
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: DesktopTokens.column,
-        border: Border.all(color: DesktopTokens.hairline),
+        color: DesktopTokens.raised,
+        border: Border.all(color: DesktopTokens.cardRim),
         borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
       ),
       child: Padding(
@@ -702,8 +702,8 @@ class _InternalMailPageState extends State<InternalMailPage> {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: DesktopTokens.column,
-        border: Border.all(color: DesktopTokens.hairline),
+        color: DesktopTokens.raised,
+        border: Border.all(color: DesktopTokens.cardRim),
         borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
       ),
       child: Column(
@@ -987,8 +987,8 @@ class _InternalMailPageState extends State<InternalMailPage> {
     final thread = _thread;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: DesktopTokens.column,
-        border: Border.all(color: DesktopTokens.hairline),
+        color: DesktopTokens.raised,
+        border: Border.all(color: DesktopTokens.cardRim),
         borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
       ),
       child: thread == null

@@ -427,7 +427,9 @@ class _ClientPageState extends State<ClientPage> {
       if (client == null) {
         final loading = _reader.status == FinanceReadStatus.loading;
         return Material(
-          color: DesktopTokens.canvas,
+          // The workspace paints the ground (canvas plus the web's two glows);
+          // this Material exists to give fields an ancestor, not to fill.
+          color: Colors.transparent,
           child: Padding(
           padding: const EdgeInsets.all(38),
           child: Column(
@@ -461,7 +463,9 @@ class _ClientPageState extends State<ClientPage> {
       // shows through and the header band - eyebrow, name, chips, the facts
       // strip - is drawn near-white on white, which is unreadable.
       return Material(
-        color: DesktopTokens.canvas,
+        // The workspace paints the ground (canvas plus the web's two glows);
+        // this Material exists to give fields an ancestor, not to fill.
+        color: Colors.transparent,
         child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(38, 40, 38, 56),
         child: Column(

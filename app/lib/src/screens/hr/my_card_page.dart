@@ -424,7 +424,9 @@ class _MyCardPageState extends State<MyCardPage> {
     // The shell mounts a page body without a Material ancestor of its own,
     // and a field without one asserts. The page owns its surface.
     return Material(
-      color: DesktopTokens.canvas,
+      // The workspace paints the ground (canvas plus the web's two glows);
+      // this Material exists to give fields an ancestor, not to fill.
+      color: Colors.transparent,
       child: FinancePageBody(
       eyebrow: t('الموارد البشرية', 'Human Resources'),
       title: t('كارت الموظف', 'Employee card'),

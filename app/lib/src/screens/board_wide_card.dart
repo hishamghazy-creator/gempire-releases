@@ -19,7 +19,7 @@ import 'package:flutter/material.dart';
 
 import '../board_posts.dart';
 import '../strings.dart';
-import 'board_card.dart' show BoardPaint;
+import '../design/desktop_tokens.dart';
 import 'board_data.dart';
 import 'board_stage_panel.dart' show BoardActionButton;
 import 'post_files.dart';
@@ -141,10 +141,10 @@ class _BoardWideCardState extends State<BoardWideCard> {
     final assignment = details?.assignment;
     final status = details?.statusLabel ?? '';
     final statusColor = switch (details?.signal) {
-      BoardCardSignal.warning => BoardPaint.badgeWarning,
+      BoardCardSignal.warning => DesktopTokens.warning,
       BoardCardSignal.finished || BoardCardSignal.approved =>
-        BoardPaint.badgeSuccess,
-      BoardCardSignal.active || null => BoardPaint.badgeInfo,
+        DesktopTokens.success,
+      BoardCardSignal.active || null => DesktopTokens.info,
     };
 
     return Container(
@@ -154,7 +154,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
       decoration: BoxDecoration(
         color: const Color(0xff1f2024).withValues(alpha: .97),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: BoardPaint.cardBorder),
+        border: Border.all(color: DesktopTokens.cardEdge),
         boxShadow: const [
           BoxShadow(color: Color(0x80000000), blurRadius: 26, offset: Offset(0, 10)),
         ],
@@ -192,7 +192,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
                           key: ValueKey('board-wide-file-${file.fileId}'),
                           style: TextStyle(
                             fontSize: ar ? 13 : 12,
-                            color: BoardPaint.secondary,
+                            color: DesktopTokens.secondary,
                           ),
                         ),
                       ),
@@ -208,7 +208,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
                   // stages the workflow skipped.
                   if (_facts.isNotEmpty) ...[
                     const SizedBox(height: 14),
-                    const Divider(height: 1, color: BoardPaint.border),
+                    const Divider(height: 1, color: DesktopTokens.hairline),
                     const SizedBox(height: 8),
                     for (final line in _facts)
                       Padding(
@@ -217,7 +217,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
                           line,
                           style: TextStyle(
                             fontSize: ar ? 13 : 12,
-                            color: BoardPaint.secondary,
+                            color: DesktopTokens.secondary,
                           ),
                         ),
                       ),
@@ -228,7 +228,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
                       _error!,
                       key: const ValueKey('board-wide-error'),
                       style: const TextStyle(
-                        color: BoardPaint.red,
+                        color: DesktopTokens.lampWork,
                         fontSize: 12.5,
                       ),
                     ),
@@ -248,7 +248,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
       fontSize: ar ? 12.5 : 12,
       height: ar ? 1.5 : 1.35,
       fontWeight: FontWeight.w700,
-      color: BoardPaint.dim,
+      color: DesktopTokens.meta,
     ),
   );
 
@@ -276,7 +276,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
                     fontSize: ar ? 12 : 11,
                     height: ar ? 1.5 : 1.5,
                     fontWeight: FontWeight.w700,
-                    color: BoardPaint.dim,
+                    color: DesktopTokens.meta,
                   ),
                 ),
               Text(
@@ -287,7 +287,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
                   fontSize: ar ? 18 : 17,
                   height: ar ? 1.4 : 1.3,
                   fontWeight: FontWeight.w800,
-                  color: BoardPaint.text,
+                  color: DesktopTokens.ink,
                 ),
               ),
               const SizedBox(height: 6),
@@ -322,7 +322,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
                         fontSize: ar ? 13 : 12,
                         height: ar ? 1.5 : 1.35,
                         fontWeight: FontWeight.w800,
-                        color: BoardPaint.text,
+                        color: DesktopTokens.ink,
                       ),
                     ),
                 ],
@@ -381,22 +381,22 @@ class _BoardWideCardState extends State<BoardWideCard> {
     hintText: hint,
     hintStyle: TextStyle(
       fontSize: ar ? 13 : 12.5,
-      color: BoardPaint.dim.withValues(alpha: .8),
+      color: DesktopTokens.meta.withValues(alpha: .8),
     ),
     filled: true,
-    fillColor: BoardPaint.sunken,
+    fillColor: DesktopTokens.sunken,
     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
-      borderSide: const BorderSide(color: BoardPaint.border),
+      borderSide: const BorderSide(color: DesktopTokens.hairline),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
-      borderSide: const BorderSide(color: BoardPaint.border),
+      borderSide: const BorderSide(color: DesktopTokens.hairline),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
-      borderSide: const BorderSide(color: BoardPaint.gold),
+      borderSide: const BorderSide(color: DesktopTokens.accent),
     ),
   );
 
@@ -406,7 +406,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
     child: TextField(
       key: const ValueKey('board-wide-title'),
       controller: _title,
-      style: TextStyle(fontSize: ar ? 14.5 : 14, color: BoardPaint.text),
+      style: TextStyle(fontSize: ar ? 14.5 : 14, color: DesktopTokens.ink),
       decoration: _decoration(),
     ),
   );
@@ -417,9 +417,9 @@ class _BoardWideCardState extends State<BoardWideCard> {
       label: ar ? BoardAr.content : BoardEn.content,
       child: Container(
         decoration: BoxDecoration(
-          color: BoardPaint.sunken,
+          color: DesktopTokens.sunken,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: BoardPaint.border),
+          border: Border.all(color: DesktopTokens.hairline),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -433,7 +433,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
               style: TextStyle(
                 fontSize: ar ? 15 : 14,
                 height: ar ? 1.7 : 1.6,
-                color: BoardPaint.text,
+                color: DesktopTokens.ink,
               ),
               decoration: _decoration(
                 hint: ar ? BoardAr.captionHint : BoardEn.captionHint,
@@ -449,7 +449,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: const BoxDecoration(
-                color: BoardPaint.overlay,
+                color: DesktopTokens.overlay,
                 borderRadius: BorderRadius.vertical(
                   bottom: Radius.circular(11),
                 ),
@@ -463,7 +463,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
                     key: const ValueKey('board-wide-count'),
                     style: TextStyle(
                       fontSize: ar ? 13 : 12,
-                      color: BoardPaint.dim,
+                      color: DesktopTokens.meta,
                     ),
                   ),
                 ],
@@ -483,7 +483,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
   Widget _emojiChip() => PopupMenuButton<String>(
     key: const ValueKey('board-wide-emoji'),
     tooltip: '',
-    color: BoardPaint.overlay,
+    color: DesktopTokens.overlay,
     onSelected: (emoji) {
       final selection = _caption.selection;
       final text = _caption.text;
@@ -517,9 +517,9 @@ class _BoardWideCardState extends State<BoardWideCard> {
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
       decoration: BoxDecoration(
-        color: BoardPaint.sunken,
+        color: DesktopTokens.sunken,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: BoardPaint.cardBorder),
+        border: Border.all(color: DesktopTokens.cardEdge),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -527,7 +527,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
           const Icon(
             Icons.emoji_emotions_outlined,
             size: 14,
-            color: BoardPaint.secondary,
+            color: DesktopTokens.secondary,
           ),
           const SizedBox(width: 6),
           Text(
@@ -535,13 +535,13 @@ class _BoardWideCardState extends State<BoardWideCard> {
             style: TextStyle(
               fontSize: ar ? 13 : 12,
               fontWeight: FontWeight.w600,
-              color: BoardPaint.secondary,
+              color: DesktopTokens.secondary,
             ),
           ),
           const Icon(
             Icons.arrow_drop_down,
             size: 16,
-            color: BoardPaint.secondary,
+            color: DesktopTokens.secondary,
           ),
         ],
       ),
@@ -558,7 +558,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
             key: const ValueKey('board-wide-date'),
             controller: _date,
             onChanged: (_) => setState(() {}),
-            style: TextStyle(fontSize: ar ? 14.5 : 14, color: BoardPaint.text),
+            style: TextStyle(fontSize: ar ? 14.5 : 14, color: DesktopTokens.ink),
             decoration: _decoration(
               hint: ar ? BoardAr.dateHint : BoardEn.dateHint,
             ),
@@ -570,17 +570,17 @@ class _BoardWideCardState extends State<BoardWideCard> {
           tooltip: ar ? BoardAr.dateField : BoardEn.dateField,
           onPressed: _pickDate,
           style: IconButton.styleFrom(
-            backgroundColor: BoardPaint.sunken,
+            backgroundColor: DesktopTokens.sunken,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
-              side: const BorderSide(color: BoardPaint.border),
+              side: const BorderSide(color: DesktopTokens.hairline),
             ),
             minimumSize: const Size(44, 44),
           ),
           icon: const Icon(
             Icons.calendar_today_outlined,
             size: 16,
-            color: BoardPaint.secondary,
+            color: DesktopTokens.secondary,
           ),
         ),
       ],
@@ -615,7 +615,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
       style: TextStyle(
         fontSize: ar ? 15 : 14,
         height: ar ? 1.7 : 1.6,
-        color: BoardPaint.text,
+        color: DesktopTokens.ink,
       ),
       decoration: _decoration(),
     ),
@@ -636,9 +636,9 @@ class _BoardWideCardState extends State<BoardWideCard> {
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: BoardPaint.sunken,
+          color: DesktopTokens.sunken,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: BoardPaint.border),
+          border: Border.all(color: DesktopTokens.hairline),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -674,7 +674,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
                         style: TextStyle(
                           fontSize: ar ? 14.5 : 13.5,
                           fontWeight: FontWeight.w700,
-                          color: BoardPaint.text,
+                          color: DesktopTokens.ink,
                         ),
                       ),
                       Text(
@@ -682,7 +682,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
                         key: const ValueKey('board-wide-preview-date'),
                         style: TextStyle(
                           fontSize: ar ? 12.5 : 12,
-                          color: BoardPaint.dim,
+                          color: DesktopTokens.meta,
                         ),
                       ),
                     ],
@@ -699,7 +699,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
               style: TextStyle(
                 fontSize: ar ? 14.5 : 14,
                 height: ar ? 1.75 : 1.6,
-                color: BoardPaint.text,
+                color: DesktopTokens.ink,
               ),
             ),
             const SizedBox(height: 8),
@@ -707,7 +707,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
               ar ? BoardAr.previewFoot : BoardEn.previewFoot,
               style: TextStyle(
                 fontSize: ar ? 12.5 : 12,
-                color: BoardPaint.dim,
+                color: DesktopTokens.meta,
               ),
             ),
           ],
@@ -735,7 +735,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
                         const Icon(
                           Icons.link,
                           size: 14,
-                          color: BoardPaint.dim,
+                          color: DesktopTokens.meta,
                         ),
                         const SizedBox(width: 6),
                         Expanded(
@@ -744,7 +744,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
                             maxLines: 1,
                             style: TextStyle(
                               fontSize: ar ? 13 : 12.5,
-                              color: BoardPaint.secondary,
+                              color: DesktopTokens.secondary,
                             ),
                           ),
                         ),
@@ -755,7 +755,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
                           icon: const Icon(
                             Icons.close,
                             size: 13,
-                            color: BoardPaint.dim,
+                            color: DesktopTokens.meta,
                           ),
                         ),
                       ],
@@ -819,7 +819,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
           ar ? BoardAr.referencesNote : BoardEn.referencesNote,
           style: TextStyle(
             fontSize: ar ? 12.5 : 12,
-            color: BoardPaint.dim,
+            color: DesktopTokens.meta,
           ),
         ),
         const SizedBox(height: 8),

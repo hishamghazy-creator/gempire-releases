@@ -550,8 +550,8 @@ class CommListScaffold extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(30, 14, 30, 22),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: DesktopTokens.column,
-              border: Border.all(color: DesktopTokens.hairline),
+              color: DesktopTokens.raised,
+              border: Border.all(color: DesktopTokens.cardRim),
               borderRadius: BorderRadius.circular(DesktopTokens.radiusCard),
             ),
             child: child,
