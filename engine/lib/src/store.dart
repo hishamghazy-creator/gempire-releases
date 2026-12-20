@@ -198,7 +198,12 @@ class LocalStore {
 
   /// Entity types this store keeps as a mirror row of their own. A write
   /// answer for anything else is recorded in the outbox and nowhere else.
-  static const mirrored = {'task', 'notification'};
+  ///
+  /// `workflow` is a post (the board's card) and `stage` is one of its stage
+  /// rows: both are carried by the sync feed, so a queued board write can be
+  /// laid over the row the person is looking at instead of waiting for a
+  /// line to redraw the card.
+  static const mirrored = {'task', 'notification', 'workflow', 'stage'};
 
   /// The entity types a page draws that the sync protocol can carry today, and
   /// that therefore get a table of their own so the page can read them with no
@@ -644,6 +649,9 @@ class LocalStore {
         shown['read_at'] = op.createdAt;
       }
       shown.addAll(op.ownChanges);
+      // A queued action (a move, a hand-in) has no merged field: this is how
+      // the card is drawn where the person sent it while the write waits.
+      shown.addAll(op.shownChanges);
     }
     _db.execute(
       'UPDATE entity SET data = ? WHERE entity_type = ? AND entity_id = ?',
@@ -1206,6 +1214,126 @@ class LocalStore {
     final rows = _db.select('SELECT server_data FROM task WHERE task_id = ?', [taskId]);
     if (rows.isEmpty || rows.first['server_data'] == null) return const {};
     return (jsonDecode(rows.first['server_data'] as String) as Map).cast<String, dynamic>();
+  }
+
+  // ------------------------------------------------- writes on any mirrored row
+  /// Queues one write on a mirrored record of any type the server declares it
+  /// accepts: a field merge ([changes]) for an update, a route body ([body])
+  /// for an action, and [shown] for what the person must see while it waits.
+  ///
+  /// Returns false when there is nothing to do (the person typed what is
+  /// already shown, and the action carries no body), so no operation id is
+  /// spent and no empty write is queued. Throws [StateError] when the record
+  /// is not in this person's mirror: a write about a record they can no
+  /// longer see must not be invented here.
+  bool queueEntityWrite(
+    String entityType,
+    String entityId, {
+    required String action,
+    Map<String, dynamic> changes = const {},
+    Map<String, dynamic>? body,
+    Map<String, dynamic>? shown,
+    int? baseVersion,
+    required String operationId,
+  }) {
+    return _tx(() {
+      final key = _entityKey(entityType, entityId);
+      if (key == null) {
+        throw StateError('$entityType $entityId is not in this person\'s mirror');
+      }
+      final server = _entityServerData(entityType, key);
+      final chain = <String, dynamic>{};
+      for (final op in _db
+          .select(
+            'SELECT * FROM outbox WHERE entity_type = ? AND entity_id = ? '
+            "AND state IN ('pending','failed') ORDER BY seq, rowid",
+            [entityType, key],
+          )
+          .map(_opFromRow)) {
+        chain.addAll(op.ownChanges);
+      }
+      final merged = <String, dynamic>{};
+      final baseValues = <String, dynamic>{};
+      for (final entry in changes.entries) {
+        if (entry.value == server[entry.key]) continue; // already there
+        merged[entry.key] = entry.value;
+        baseValues[entry.key] = chain.containsKey(entry.key) ? chain[entry.key] : server[entry.key];
+      }
+      if (merged.isEmpty && body == null) return false;
+      _db.execute(
+        'INSERT INTO outbox(op_id, entity_type, entity_id, action, payload, base_version, state, created_at, '
+        'confirmed, seq) VALUES(?,?,?,?,?,?,?,?,0,?)',
+        [
+          operationId,
+          entityType,
+          key,
+          action,
+          jsonEncode({
+            'changes': merged,
+            'base_values': baseValues,
+            if (body != null) 'body': body,
+            if (shown != null && shown.isNotEmpty) 'shown': shown,
+          }),
+          baseVersion ?? _entityVersion(entityType, key),
+          'pending',
+          DateTime.now().toUtc().toIso8601String(),
+          _nextSeq(),
+        ],
+      );
+      _refreshEntity(entityType, key);
+      return true;
+    });
+  }
+
+  /// The mirror row a write belongs to. Usually the id the caller has; a feed
+  /// that keys a workflow row by an id of its own is found through the row's
+  /// `workflow_instance_id`, so an overlay can never silently miss the row it
+  /// was meant to sit over.
+  String? _entityKey(String entityType, String entityId) {
+    final direct = _db.select(
+      'SELECT 1 FROM entity WHERE entity_type = ? AND entity_id = ?',
+      [entityType, entityId],
+    );
+    if (direct.isNotEmpty) return entityId;
+    if (entityType == 'workflow') {
+      for (final row in _db.select(
+        "SELECT entity_id, data FROM entity WHERE entity_type = 'workflow' AND data IS NOT NULL",
+      )) {
+        final data = jsonDecode(row['data'] as String) as Map;
+        if ('${data['workflow_instance_id']}' == entityId) return row['entity_id'] as String;
+      }
+    }
+    return null;
+  }
+
+  Map<String, dynamic> _entityServerData(String entityType, String entityId) {
+    final rows = _db.select(
+      'SELECT server_data FROM entity WHERE entity_type = ? AND entity_id = ?',
+      [entityType, entityId],
+    );
+    if (rows.isEmpty || rows.first['server_data'] == null) return const {};
+    return (jsonDecode(rows.first['server_data'] as String) as Map).cast<String, dynamic>();
+  }
+
+  int? _entityVersion(String entityType, String entityId) {
+    final rows = _db.select(
+      'SELECT version FROM entity WHERE entity_type = ? AND entity_id = ?',
+      [entityType, entityId],
+    );
+    return rows.isEmpty ? null : rows.first['version'] as int?;
+  }
+
+  /// The writes standing over one mirrored record, oldest first: what the
+  /// card shows as waiting, and what the person may still be waiting on.
+  List<OutboxOp> opsForEntity(String entityType, String entityId) {
+    final key = _entityKey(entityType, entityId) ?? entityId;
+    return _db
+        .select(
+          'SELECT * FROM outbox WHERE entity_type = ? AND entity_id = ? ORDER BY seq, rowid',
+          [entityType, key],
+        )
+        .map(_opFromRow)
+        .toList();
   }
 
   /// Queues a comment on a task. The text is kept here until the server takes

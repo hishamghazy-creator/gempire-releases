@@ -1230,6 +1230,7 @@ class _BoardScreenState extends State<BoardScreen> {
                             headers: app.fileHeaders,
                             save: app.downloadFile,
                           ),
+                          queued: data?.hasQueuedWrite(task.postId) ?? false,
                           onOpen: () => _open(task),
                           onAssign: role.canAssign &&
                                   data?.canAssign(task.postId) == true
@@ -1255,6 +1256,11 @@ class _BoardScreenState extends State<BoardScreen> {
                               ? () => _returnToWork(task)
                               : null,
                           onDelete: canDelete ? () => _deletePost(task) : null,
+                          deleteReason: canDelete || app.online
+                              ? null
+                              : (ar
+                                  ? 'الحذف محتاج نت: مش ممكن يتنفّذ بعدين، فمش بنعمله في الطابور.'
+                                  : 'Delete needs the network: it cannot be replayed later, so it is never queued.'),
                           onAddLink: canLink
                               ? (row, link) => _addLink(task, link)
                               : null,

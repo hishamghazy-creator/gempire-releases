@@ -484,10 +484,26 @@ class MirrorBoardData extends BoardData {
 
   List<Map<String, dynamic>> get _stageRows {
     final rows = _livePayload?['stages'];
-    if (rows is! List) return const [];
+    if (rows is List) {
+      return [
+        for (final row in rows)
+          if (row is Map) Map<String, dynamic>.from(row),
+      ];
+    }
+    // No line: the stage rows the sync mirror holds, in the same shape, so a
+    // card still knows which stage it stands on and a queued hand-in has
+    // something to name.
+    final store = _store;
+    if (store == null) return const [];
     return [
-      for (final row in rows)
-        if (row is Map) Map<String, dynamic>.from(row),
+      for (final row in store.stages())
+        {
+          'stage_instance_id': row.stageId,
+          'workflow_instance_id': row.workflowId,
+          'stage_number': row.number,
+          'stage_name': row.name,
+          'stage_status': row.status,
+        },
     ];
   }
 
@@ -553,10 +569,71 @@ class MirrorBoardData extends BoardData {
       _livePayload != null &&
       _viewState == BoardViewState.ready;
 
+  // ------------------------------------------------------- queued writes
+  //
+  // With no line the board used to hide every verb. The person asked for the
+  // opposite: tap it, see it at once, and let it land when the line is back.
+  // A verb is offered offline only when the server declares the mutation, so
+  // the queue can never hold a write the server would refuse on reconnect.
+  // Which verbs those are, and why the rest are not, is in
+  // docs/offline-writes.md.
+
+  bool _queues(String entityType, String action) =>
+      !_disposed &&
+      !_invalidated &&
+      _api != null &&
+      (_app.engine?.canQueue(entityType, action) ?? false);
+
+  bool get _queuesPostSave => _queues('workflow', 'update');
+  bool get _queuesMove => _queues('workflow', 'move');
+  bool get _queuesAssign => _queues('stage', 'assign') || _queues('workflow', 'add_stage');
+  bool get _queuesSubmit => _queues('stage', 'submit');
+
+  /// Queues one board write and redraws the card from the mirror, which now
+  /// carries the person's own words over the server's copy.
+  void _queueBoardWrite(
+    String entityType,
+    String entityId, {
+    required String action,
+    Map<String, dynamic> changes = const {},
+    Map<String, dynamic>? body,
+    Map<String, dynamic>? shown,
+  }) {
+    final engine = _app.engine;
+    if (engine == null) {
+      throw StateError('The board is not open for this account.');
+    }
+    engine.queueWrite(
+      entityType,
+      entityId,
+      action: action,
+      changes: changes,
+      body: body,
+      shown: shown,
+    );
+    _reload();
+    notifyListeners();
+    unawaited(_app.syncNow());
+  }
+
+  /// Whether this card has a write still waiting for a line.
+  @override
+  bool hasQueuedWrite(int postId) {
+    final engine = _app.engine;
+    if (engine == null) return false;
+    return engine
+        .opsForEntity('workflow', '$postId')
+        .any((op) => op.state == 'pending' || op.state == 'failed');
+  }
+
   bool _hasPost(int postId) {
     final posts = _livePayload?['posts'];
-    if (posts is! List) return false;
-    return posts.any((p) => p is Map && _rowInt(p['workflow_instance_id']) == postId);
+    if (posts is List) {
+      return posts.any((p) => p is Map && _rowInt(p['workflow_instance_id']) == postId);
+    }
+    // With no line the card on screen is the mirror's, and that is the record
+    // a queued write would name.
+    return _cards.any((card) => card.postId == postId);
   }
 
   List<Map<String, dynamic>> _rowsOf(int postId) => [
@@ -622,10 +699,10 @@ class MirrorBoardData extends BoardData {
   bool canCreate(int stageId) => false;
 
   @override
-  bool canAssign(int postId) => _canMutate && _hasPost(postId);
+  bool canAssign(int postId) => (_canMutate || _queuesAssign) && _hasPost(postId);
 
   @override
-  bool canMove(int postId) => _canMutate && _hasPost(postId);
+  bool canMove(int postId) => (_canMutate || _queuesMove) && _hasPost(postId);
 
   /// Assign lists the work stages ahead: Review is not offered, because it
   /// belongs to top management and has no assignee at all, and the last column
@@ -685,6 +762,44 @@ class MirrorBoardData extends BoardData {
         if (_label(row) == target && !_done(row)) row,
     ]..sort((a, b) => (_rowInt(a['stage_number']) ?? 0).compareTo(_rowInt(b['stage_number']) ?? 0));
     final ApiResult result;
+    if (_livePayload == null) {
+      // No line: naming the person on the stage the card is going to is a
+      // field on a row the card already carries, or a new row the server
+      // creates. Both are queued; the card shows the name at once.
+      if (waiting.isNotEmpty) {
+        final rowId = _rowInt(waiting.first['stage_instance_id']);
+        if (rowId == null) throw StateError('That stage has no row to name.');
+        _queueBoardWrite(
+          'stage',
+          '$rowId',
+          action: 'assign',
+          changes: {'performer_user_id': personId},
+          shown: {'performer_user_id': personId, 'stage_status': 'Assigned'},
+        );
+      } else {
+        var number = 0;
+        for (final row in rows) {
+          final n = _rowInt(row['stage_number']) ?? 0;
+          if (n > number) number = n;
+        }
+        _queueBoardWrite(
+          'workflow',
+          '$postId',
+          action: 'add_stage',
+          body: {
+            'stage_number': number + 1,
+            'stage_name': target,
+            'status': 'Assigned',
+            'performer_user_id': personId,
+          },
+        );
+      }
+      var queuedName = '';
+      for (final person in await _peopleOf(target)) {
+        if (person.id == personId) queuedName = person.name;
+      }
+      return BoardAssignment(queuedName.isEmpty ? '$personId' : queuedName, stageLabel: target);
+    }
     if (waiting.isNotEmpty) {
       final rowId = _rowInt(waiting.first['stage_instance_id']);
       if (rowId == null) throw StateError('That stage has no row to name.');
@@ -757,6 +872,28 @@ class MirrorBoardData extends BoardData {
     for (final row in rows) {
       if (_label(row) == target && !_done(row)) performer = _rowInt(row['performer_user_id']) ?? 0;
     }
+    if (_livePayload == null) {
+      // No line: the move is queued with the stage's name, and the card is
+      // drawn in the destination column when the card already carries that
+      // stage's row. When it does not, the server is what creates the row, so
+      // the card keeps its column and shows the move as waiting instead of
+      // claiming a position it cannot know.
+      final row = _rowForStage(postId, target);
+      _queueBoardWrite(
+        'workflow',
+        '$postId',
+        action: 'move',
+        body: {
+          'stage_name': target,
+          'approve_current': true,
+          if (_rowInt(currentRow?['stage_instance_id']) != null)
+            'stage_instance_id': _rowInt(currentRow!['stage_instance_id']),
+          if (performer > 0) 'performer_user_id': performer,
+        },
+        shown: row == null ? null : {'current_stage_instance_id': row},
+      );
+      return;
+    }
     final result = await api.post(
       '/production-board/posts/$postId/move',
       body: {
@@ -769,6 +906,16 @@ class MirrorBoardData extends BoardData {
     );
     if (!result.ok) throw StateError(_refusal(result));
     await _refreshLive();
+  }
+
+  /// The row the card already carries for a stage, if it carries one: with no
+  /// line that row is the only id the client can name, because the server is
+  /// what creates a stage row the card does not have yet.
+  int? _rowForStage(int postId, String stageName) {
+    for (final row in _rowsOf(postId)) {
+      if (_label(row) == stageName && !_done(row)) return _rowInt(row['stage_instance_id']);
+    }
+    return null;
   }
 
   /// The server's own reason when it gave one, in the board's language: the
@@ -855,7 +1002,8 @@ class MirrorBoardData extends BoardData {
   }
 
   @override
-  bool canSavePost(int postId) => _canMutate && _hasPost(postId);
+  bool canSavePost(int postId) =>
+      ((_canMutate) || _queuesPostSave) && _hasPost(postId);
 
   @override
   Future<void> savePost(int postId, BoardPostDraft draft) async {
@@ -863,15 +1011,22 @@ class MirrorBoardData extends BoardData {
     if (api == null || !canSavePost(postId)) {
       throw StateError('The board is not open for this account.');
     }
+    final fields = <String, dynamic>{
+      'title': draft.title,
+      'content_text': draft.content,
+      'planned_date': draft.plannedDate,
+      'expected_output': draft.brief,
+      'content_links': draft.links,
+    };
+    if (_livePayload == null) {
+      // No line: the words go into the queue in order and the card shows them
+      // at once, from the mirror.
+      _queueBoardWrite('workflow', '$postId', action: 'update', changes: fields);
+      return;
+    }
     final result = await api.patch(
       '/workflows/$postId',
-      body: {
-        'title': draft.title,
-        'content_text': draft.content,
-        'planned_date': draft.plannedDate,
-        'expected_output': draft.brief,
-        'content_links': draft.links,
-      },
+      body: fields,
     );
     if (!result.ok) throw StateError(_refusal(result));
     await _refreshLive();
@@ -892,7 +1047,7 @@ class MirrorBoardData extends BoardData {
 
   @override
   bool canFinishStage(int postId) {
-    if (!_canMutate || !_hasPost(postId)) return false;
+    if ((!_canMutate && !_queuesSubmit) || !_hasPost(postId)) return false;
     final here = _hereName(postId);
     return here.isNotEmpty &&
         !_isReview(here) &&
@@ -905,6 +1060,16 @@ class MirrorBoardData extends BoardData {
     final instance = _hereInstance(postId);
     if (api == null || !canFinishStage(postId) || instance == null) {
       throw StateError('The board is not open for this account.');
+    }
+    if (_livePayload == null) {
+      _queueBoardWrite(
+        'stage',
+        '$instance',
+        action: 'submit',
+        body: const {'action': 'submit', 'comments': null},
+        shown: const {'stage_status': 'Completed'},
+      );
+      return;
     }
     final result = await api.post(
       '/production-board/stages/$instance/act',
@@ -925,6 +1090,22 @@ class MirrorBoardData extends BoardData {
     if (api == null || !canSendToReview(postId)) {
       throw StateError('The board is not open for this account.');
     }
+    if (_livePayload == null) {
+      final row = _rowForStage(postId, _reviewName());
+      _queueBoardWrite(
+        'workflow',
+        '$postId',
+        action: 'move',
+        body: {
+          'stage_name': _reviewName(),
+          'approve_current': true,
+          if (instance != null) 'stage_instance_id': instance,
+          'performer_user_id': null,
+        },
+        shown: row == null ? null : {'current_stage_instance_id': row},
+      );
+      return;
+    }
     final result = await api.post(
       '/production-board/posts/$postId/move',
       body: {
@@ -940,7 +1121,7 @@ class MirrorBoardData extends BoardData {
 
   @override
   bool canReturnToWork(int postId) {
-    if (!_canMutate || !_hasPost(postId)) return false;
+    if ((!_canMutate && !_queues('workflow', 'return')) || !_hasPost(postId)) return false;
     final here = _hereName(postId);
     return here.isNotEmpty && !_isContent(here);
   }
@@ -950,6 +1131,12 @@ class MirrorBoardData extends BoardData {
     final api = _api;
     if (api == null || !canReturnToWork(postId)) {
       throw StateError('The board is not open for this account.');
+    }
+    if (_livePayload == null) {
+      // One stage back, and the server decides which row that is: the same
+      // shape as a move, so it queues the same way.
+      _queueBoardWrite('workflow', '$postId', action: 'return', body: const <String, Object?>{});
+      return;
     }
     final result = await api.post(
       '/production-board/posts/$postId/return-to',
@@ -961,6 +1148,11 @@ class MirrorBoardData extends BoardData {
 
   @override
   bool canDeletePost(int postId) => _canMutate && _hasPost(postId);
+
+  /// Why "حذف" is not offered with no line: a delete replayed hours later can
+  /// land on a card somebody else has moved on, and nothing can undo it. It
+  /// stays a button that needs the server, and the screen says so instead of
+  /// hiding it.
 
   @override
   Future<void> deletePost(int postId) async {

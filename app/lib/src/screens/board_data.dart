@@ -58,6 +58,10 @@ abstract class BoardData extends ChangeNotifier {
   Future<void> move(int postId, int stageId);
   Future<void> createContent(int stageId, String title);
 
+  /// Whether this card carries a write that is saved here and still waiting
+  /// for a line. False for a gateway with no queue behind it.
+  bool hasQueuedWrite(int postId) => false;
+
   /// Whether this gateway can create a monthly plan. The web offers
   /// "+ إنشاء خطة شهرية" from the months tree; the desktop only draws that
   /// button when the gateway behind it can actually do it, so the board never

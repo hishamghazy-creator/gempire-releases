@@ -476,6 +476,69 @@ class SyncEngine {
     }
   }
 
+  // -------------------------------------------------- writes on any record
+  /// Whether the server accepts a queued write of this kind.
+  ///
+  /// Read from the cached capabilities, so it answers with no line: the whole
+  /// point is to know before the person taps, while they are offline. A build
+  /// that has never reached the server answers false and the screen says the
+  /// button needs a line once; it never guesses.
+  bool canQueue(String entityType, String action) {
+    final cached = store.meta('capabilities');
+    if (cached == null) return false;
+    final caps = Capabilities.fromJson(jsonDecode(cached) as Map<String, dynamic>);
+    return caps.supports(entityType, action);
+  }
+
+  /// Queues one write on a record the server declares it accepts: a field
+  /// merge for an update, a route body for an action.
+  ///
+  /// The write goes into this PC's outbox in order and the mirror shows it at
+  /// once; the server runs it when the line comes back. Throws [StateError]
+  /// when the server does not declare the mutation or the record is not in
+  /// this person's mirror, and keeps the words in memory when this PC cannot
+  /// write its own file.
+  WriteReceipt queueWrite(
+    String entityType,
+    String entityId, {
+    required String action,
+    Map<String, dynamic> changes = const {},
+    Map<String, dynamic>? body,
+    Map<String, dynamic>? shown,
+    int? baseVersion,
+  }) {
+    if (!canQueue(entityType, action)) {
+      throw StateError('this server does not accept queued "$entityType.$action" writes');
+    }
+    final opId = _newOperationId();
+    try {
+      final queued = store.queueEntityWrite(
+        entityType,
+        entityId,
+        action: action,
+        changes: changes,
+        body: body,
+        shown: shown,
+        baseVersion: baseVersion,
+        operationId: opId,
+      );
+      return queued ? WriteReceipt.queued(opId) : const WriteReceipt.nothing();
+    } on Object catch (error) {
+      if (!_isStorageFailure(error)) rethrow;
+      return _keepUnsaved(
+        operationId: opId,
+        entityType: entityType,
+        entityId: entityId,
+        changes: {...changes, if (body != null) ...body, ...?shown},
+        error: error,
+      );
+    }
+  }
+
+  /// The writes standing over one record, oldest first.
+  List<OutboxOp> opsForEntity(String entityType, String entityId) =>
+      store.opsForEntity(entityType, entityId);
+
   // -------------------------------------------------------------------- push
   /// Sends the outbox in order, one operation at a time, and records what each
   /// answer means.
