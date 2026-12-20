@@ -55,6 +55,7 @@ const changedRoutes = <String>[
   '/human-resources',
   '/notifications',
   '/communications/notifications',
+  '/attendance',
 ];
 
 String _slug(String route) => route == '/'
