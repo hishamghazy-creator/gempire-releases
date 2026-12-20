@@ -12,6 +12,7 @@ import 'idle_lock.dart';
 import 'page_api.dart';
 import 'reconcile.dart';
 
+import 'offline_bodies.dart';
 import 'secure_store.dart';
 import 'shell/web_version.dart';
 import 'strings.dart';
@@ -284,6 +285,7 @@ class AppState extends ChangeNotifier {
       final transport = _makePageTransport(base, token);
       _pageTransport = transport;
       pageApi = PageApi(app: this, transport: transport,
+          offline: OfflineBodies(() => _store),
           isCurrent: () => _isNavScope(store, userId, base));
     }
     _refreshFromStore();

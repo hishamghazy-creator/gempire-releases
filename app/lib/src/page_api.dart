@@ -15,21 +15,44 @@ library;
 import 'package:gempire_sync/gempire_sync.dart';
 
 import 'app_state.dart';
+import 'offline_bodies.dart';
 
 class PageApi {
-  PageApi({required AppState app, required ApiTransport transport, bool Function()? isCurrent})
-      : _app = app,
+  PageApi({
+    required AppState app,
+    required ApiTransport transport,
+    OfflineBodies? offline,
+    bool Function()? isCurrent,
+  })  : _app = app,
         _transport = transport,
+        _offline = offline,
+        _isCurrent = isCurrent;
+
+  /// A seam with no AppState: a test that proves what a page draws with no
+  /// line passes a transport that is a dead socket, and the local file behind
+  /// it. Nothing about the lock check changes for the app's own construction.
+  PageApi.withTransport({
+    required ApiTransport transport,
+    OfflineBodies? offline,
+    bool Function()? isCurrent,
+  })  : _app = null,
+        _transport = transport,
+        _offline = offline,
         _isCurrent = isCurrent;
 
   /// For tests: always answers with the same canned result.
   PageApi.fake(ApiResult result)
       : _app = null,
         _transport = _FixedTransport(result),
+        _offline = null,
         _isCurrent = null;
 
   final AppState? _app;
   final ApiTransport _transport;
+
+  /// What this PC can answer from its own file when the line is dead. Null in
+  /// a test that only cares about the network answer.
+  final OfflineBodies? _offline;
   final bool Function()? _isCurrent;
 
   Future<ApiResult> get(String path, {Map<String, String> query = const {}}) =>
@@ -70,7 +93,11 @@ class PageApi {
       if (!app.signedIn || app.locked) return const ApiResult.locked();
     }
     final result = await _transport.send(request);
-    return _isCurrent?.call() == false ? const ApiResult.locked() : result;
+    // The network is asked first and always wins when it answers: a page never
+    // shows yesterday's copy while the server is reachable. Only a dead line
+    // falls through to the file this PC keeps.
+    final local = result.kind == ApiResultKind.offline ? _offline?.answer(request) : null;
+    return _isCurrent?.call() == false ? const ApiResult.locked() : (local ?? result);
   }
 }
 
