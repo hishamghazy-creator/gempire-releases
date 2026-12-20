@@ -67,6 +67,14 @@ Future<AppState> pumpSettings(
 }
 
 void main() {
+  setUp(() {
+    // These tests check the page's Arabic sentences, and the page now draws
+    // whichever language this PC chose - English on a fresh install. A test
+    // that checks Arabic says so instead of inheriting the default.
+    settingsLanguage = () => true;
+  });
+  tearDown(() => settingsLanguage = () => DisplayPrefs.instance.arabic);
+
   testWidgets('the /settings route opens the page and takes its rail row', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;

@@ -22,11 +22,11 @@ class SettingsStagesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SettingsCard(
-    eyebrow: ArSettings.stagesEyebrow,
-    title: ArSettings.stagesTitle,
-    action: const SettingsButton(ArSettings.stagesOpen),
-    trailingBody: const SettingsBody(ArSettings.stagesBody),
-    children: const [SettingsBody(ArSettings.stagesNotHere, tone: DesktopTokens.meta)],
+    eyebrow: t(ArSettings.stagesEyebrow, EnSettings.stagesEyebrow),
+    title: t(ArSettings.stagesTitle, EnSettings.stagesTitle),
+    action: SettingsButton(t(ArSettings.stagesOpen, EnSettings.stagesOpen)),
+    trailingBody: SettingsBody(t(ArSettings.stagesBody, EnSettings.stagesBody)),
+    children: [SettingsBody(t(ArSettings.stagesNotHere, EnSettings.stagesNotHere), tone: DesktopTokens.meta)],
   );
 }
 
@@ -39,20 +39,20 @@ class SettingsThemeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SettingsCard(
-    eyebrow: ArSettings.themeEyebrow,
-    title: ArSettings.themeTitle,
-    trailingBody: const SettingsBody(ArSettings.themeBody),
+    eyebrow: t(ArSettings.themeEyebrow, EnSettings.themeEyebrow),
+    title: t(ArSettings.themeTitle, EnSettings.themeTitle),
+    trailingBody: SettingsBody(t(ArSettings.themeBody, EnSettings.themeBody)),
     children: [
       Row(
-        children: const [
-          _Swatch(label: ArSettings.themeLight, fill: Color(0xFFF6F5F2), head: Color(0xFFE4E1DA), line: Color(0xFF8A8A8A), edge: Color(0xFF363736)),
+        children: [
+          _Swatch(label: t(ArSettings.themeLight, EnSettings.themeLight), fill: Color(0xFFF6F5F2), head: Color(0xFFE4E1DA), line: Color(0xFF8A8A8A), edge: Color(0xFF363736)),
           SizedBox(width: 12),
-          _Swatch(label: ArSettings.themeDark, fill: Color(0xFF14141A), head: Color(0xFF23232C), line: Color(0xFFC9A961), edge: Color(0xFF2C2C36), selected: true),
+          _Swatch(label: t(ArSettings.themeDark, EnSettings.themeDark), fill: Color(0xFF14141A), head: Color(0xFF23232C), line: Color(0xFFC9A961), edge: Color(0xFF2C2C36), selected: true),
           SizedBox(width: 12),
-          _Swatch(label: ArSettings.themeMidnight, fill: Color(0xFF08080D), head: Color(0xFF15151F), line: Color(0xFF6F7FD8), edge: Color(0xFF202030)),
+          _Swatch(label: t(ArSettings.themeMidnight, EnSettings.themeMidnight), fill: Color(0xFF08080D), head: Color(0xFF15151F), line: Color(0xFF6F7FD8), edge: Color(0xFF202030)),
         ],
       ),
-      const SettingsBody(ArSettings.themeNotHere, tone: DesktopTokens.meta),
+      SettingsBody(t(ArSettings.themeNotHere, EnSettings.themeNotHere), tone: DesktopTokens.meta),
     ],
   );
 }
@@ -149,20 +149,20 @@ class SettingsSleepCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SettingsCard(
-      eyebrow: ArSettings.sleepEyebrow,
-      title: ArSettings.sleepTitle,
-      action: SettingsButton(ArSettings.sleepNow, onPressed: controller.app.lockNow),
-      trailingBody: const SettingsBody(ArSettings.sleepBody),
+      eyebrow: t(ArSettings.sleepEyebrow, EnSettings.sleepEyebrow),
+      title: t(ArSettings.sleepTitle, EnSettings.sleepTitle),
+      action: SettingsButton(t(ArSettings.sleepNow, EnSettings.sleepNow), onPressed: controller.app.lockNow),
+      trailingBody: SettingsBody(t(ArSettings.sleepBody, EnSettings.sleepBody)),
       children: [
-        const SettingsCheck(
-          label: ArSettings.sleepAskPassword,
+        SettingsCheck(
+          label: t(ArSettings.sleepAskPassword, EnSettings.sleepAskPassword),
           value: true,
           onChanged: null,
         ),
-        const SettingsBody(ArSettings.sleepSavedHere, tone: DesktopTokens.meta),
+        SettingsBody(t(ArSettings.sleepSavedHere, EnSettings.sleepSavedHere), tone: DesktopTokens.meta),
         const Divider(height: 22, color: DesktopTokens.hairline),
-        const Text(
-          ArSettings.sleepStyleTitle,
+        Text(
+          t(ArSettings.sleepStyleTitle, EnSettings.sleepStyleTitle),
           style: TextStyle(
             color: DesktopTokens.ink,
             fontSize: 14,
@@ -174,15 +174,15 @@ class SettingsSleepCard extends StatelessWidget {
           spacing: 10,
           runSpacing: 10,
           children: [
-            _StyleTile(label: ArSettings.sleepStyleAurora, code: 'aurora', selected: controller.sleepStyle == 'aurora'),
-            _StyleTile(label: ArSettings.sleepStyleOrbit, code: 'orbit', selected: controller.sleepStyle == 'orbit'),
-            _StyleTile(label: ArSettings.sleepStyleStars, code: 'stars', selected: controller.sleepStyle == 'stars'),
-            _StyleTile(label: ArSettings.sleepStyleClock, code: 'clock', selected: controller.sleepStyle == 'clock'),
-            _StyleTile(label: ArSettings.sleepStyleImage, code: 'image', selected: controller.sleepStyle == 'image', icon: Icons.image_outlined),
+            _StyleTile(label: t(ArSettings.sleepStyleAurora, EnSettings.sleepStyleAurora), code: 'aurora', selected: controller.sleepStyle == 'aurora'),
+            _StyleTile(label: t(ArSettings.sleepStyleOrbit, EnSettings.sleepStyleOrbit), code: 'orbit', selected: controller.sleepStyle == 'orbit'),
+            _StyleTile(label: t(ArSettings.sleepStyleStars, EnSettings.sleepStyleStars), code: 'stars', selected: controller.sleepStyle == 'stars'),
+            _StyleTile(label: t(ArSettings.sleepStyleClock, EnSettings.sleepStyleClock), code: 'clock', selected: controller.sleepStyle == 'clock'),
+            _StyleTile(label: t(ArSettings.sleepStyleImage, EnSettings.sleepStyleImage), code: 'image', selected: controller.sleepStyle == 'image', icon: Icons.image_outlined),
           ],
         ),
-        const SettingsBody(ArSettings.sleepStyleImageBody, tone: DesktopTokens.meta),
-        const SettingsBody(ArSettings.sleepStyleNotHere, tone: DesktopTokens.meta),
+        SettingsBody(t(ArSettings.sleepStyleImageBody, EnSettings.sleepStyleImageBody), tone: DesktopTokens.meta),
+        SettingsBody(t(ArSettings.sleepStyleNotHere, EnSettings.sleepStyleNotHere), tone: DesktopTokens.meta),
       ],
     );
   }
