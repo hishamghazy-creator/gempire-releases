@@ -26,6 +26,7 @@ import '../screens/finance/periods_page.dart';
 import '../screens/finance/payroll_records_page.dart';
 import '../screens/finance/transaction_pages.dart';
 import '../screens/home/company_today_page.dart';
+import '../screens/home/my_day_page.dart';
 import '../screens/leave_page.dart';
 import '../screens/notifications.dart';
 import '../screens/performance/kpi_performance_page.dart';
@@ -63,6 +64,10 @@ const kScreenRoutes = <String>{
   // own (الرئيسية), so it belongs in the set.
   '/',
   '/production-board',
+  // أعمال اليوم: the work station group's second row. The web draws one card
+  // on it - the eyebrow, the title and the day's work - and so does this
+  // build, so the row appears instead of being hidden.
+  '/my-day',
   '/clients',
   // "مشاريعي" on the web: a rail row, and the list every project page is
   // reached from.
@@ -380,6 +385,11 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
         switch (destination.route) {
           case '/':
             return CompanyTodayPage(app: app, api: api, onOpen: open);
+          case '/my-day':
+            return MyDayPage(
+              api: api,
+              userId: app.account?['user_id'] as int?,
+            );
           case '/projects':
             return ProjectsListPage(
               api: api,

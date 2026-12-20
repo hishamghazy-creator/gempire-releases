@@ -22,6 +22,7 @@ import 'package:gempire_desktop/src/screens/hr/departments_page.dart';
 import 'package:gempire_desktop/src/screens/hr/employees_page.dart';
 import 'package:gempire_desktop/src/screens/hr/hr_overview_page.dart';
 import 'package:gempire_desktop/src/screens/home/company_today_page.dart';
+import 'package:gempire_desktop/src/screens/home/my_day_page.dart';
 import 'package:gempire_desktop/src/screens/hr/my_card_page.dart';
 import 'package:gempire_desktop/src/screens/finance/expense_categories_page.dart';
 import 'package:gempire_desktop/src/screens/finance/finance_overview_page.dart';
@@ -50,6 +51,8 @@ import 'nav_manifest_test.dart' show payload;
 const pageRoutes = <String, Type>{
   // The Home page carries a rail row of its own (الرئيسية).
   '/': CompanyTodayPage,
+  // The workstation group's second row: one card, the day's work.
+  '/my-day': MyDayPage,
   '/clients': ClientsListPage,
   '/projects': ProjectsListPage,
   '/settings': SettingsScreen,
@@ -113,7 +116,6 @@ const gapRoutes = <String>{
   '/finance/reports/receivables',
   '/finance/reports/revenue',
   '/follow-ups',
-  '/my-day',
   '/production-board',
   '/employee-logins',
 };
