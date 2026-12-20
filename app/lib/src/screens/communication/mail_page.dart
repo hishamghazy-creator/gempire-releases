@@ -445,6 +445,33 @@ class _InternalMailPageState extends State<InternalMailPage> {
     await _load();
   }
 
+  /// The web's Discard draft: delete the saved draft on the server (the route
+  /// is DELETE /internal/mail/drafts/{id}) and close the window. A window with
+  /// nothing saved yet has nothing to discard, so it just closes.
+  Future<void> _discardDraft(_Compose compose) async {
+    final draftId = compose.draftId ?? compose.existingDraftId;
+    if (draftId == null) {
+      setState(() => _compose = null);
+      return;
+    }
+    setState(() => compose.saving = true);
+    final result = await widget.api.delete('/internal/mail/drafts/$draftId');
+    if (!mounted) return;
+    if (result.kind != ApiResultKind.ok && result.kind != ApiResultKind.notFound) {
+      setState(() {
+        compose.saving = false;
+        compose.error = _readFailure(result);
+      });
+      return;
+    }
+    setState(() {
+      _compose = null;
+      _toast = _t('تم تجاهل المسودة.', 'Draft discarded.');
+    });
+    _undo = null;
+    await _load();
+  }
+
   void unawaitedAction(Future<void> Function() work) {
     work();
   }
@@ -496,11 +523,25 @@ class _InternalMailPageState extends State<InternalMailPage> {
           ),
         ),
         if (_compose != null)
-          PositionedDirectional(
-            end: 28,
-            bottom: 22,
-            child: _composeWindow(_compose!),
-          ),
+          if (_compose!.maximized)
+            Positioned.fill(
+              child: ColoredBox(
+                color: DesktopTokens.canvas.withValues(alpha: 0.82),
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: _composeWindow(_compose!),
+                  ),
+                ),
+              ),
+            )
+          else
+            PositionedDirectional(
+              end: 28,
+              bottom: 22,
+              child: _composeWindow(_compose!),
+            ),
         if (_toast != null)
           PositionedDirectional(
             start: 38,
@@ -1327,13 +1368,15 @@ class _InternalMailPageState extends State<InternalMailPage> {
       'draft' => _t('مسودة', 'Draft'),
       _ => _t('رسالة جديدة', 'New message'),
     };
+    final maximized = compose.maximized;
+    final minimized = compose.minimized;
     return Material(
       color: DesktopTokens.overlay,
       borderRadius: BorderRadius.circular(DesktopTokens.radiusSheet),
       elevation: 14,
       child: SizedBox(
-        width: 468,
-        height: 486,
+        width: maximized ? 980 : 468,
+        height: minimized ? 48 : (maximized ? 640 : 486),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1356,14 +1399,32 @@ class _InternalMailPageState extends State<InternalMailPage> {
                       style: const TextStyle(color: DesktopTokens.meta, fontSize: 11.5),
                     ),
                   ),
+                  // The web's three window controls: minimise to the header,
+                  // full screen, and save & close.
+                  CommIconButton(
+                    icon: minimized ? Icons.open_in_full : Icons.remove,
+                    tooltip: minimized ? _t('توسيع', 'Expand') : _t('تصغير', 'Minimize'),
+                    onPressed: () => setState(() => compose.minimized = !compose.minimized),
+                  ),
+                  CommIconButton(
+                    icon: maximized ? Icons.close_fullscreen : Icons.open_in_full,
+                    tooltip: maximized
+                        ? _t('الخروج من ملء الشاشة', 'Exit full screen')
+                        : _t('ملء الشاشة', 'Full screen'),
+                    onPressed: () => setState(() {
+                      compose.maximized = !compose.maximized;
+                      compose.minimized = false;
+                    }),
+                  ),
                   CommIconButton(
                     icon: Icons.close,
-                    tooltip: _t('إغلاق', 'Close'),
+                    tooltip: _t('حفظ وإغلاق', 'Save & close'),
                     onPressed: () => setState(() => _compose = null),
                   ),
                 ],
               ),
             ),
+            if (minimized) const SizedBox.shrink() else ...[
             const Divider(height: 1, color: DesktopTokens.hairline),
             Expanded(
               child: Padding(
@@ -1468,9 +1529,19 @@ class _InternalMailPageState extends State<InternalMailPage> {
                     selected: _signature.isNotEmpty,
                     onPressed: () => _editSignature(compose),
                   ),
+                  const SizedBox(width: 4),
+                  // The web ends the footer with the trash that throws the
+                  // draft away; it sits apart from Save draft on purpose.
+                  CommIconButton(
+                    icon: Icons.delete_outline,
+                    tooltip: _t('تجاهل المسودة', 'Discard draft'),
+                    danger: true,
+                    onPressed: compose.sending ? null : () => _discardDraft(compose),
+                  ),
                 ],
               ),
             ),
+            ],
           ],
         ),
       ),
@@ -1668,6 +1739,11 @@ class _Compose {
   bool showBcc = false;
   bool sending = false;
   bool saving = false;
+
+  /// The web's compose window has three states: open, minimised to its
+  /// header, and full screen. They are the window's, not the mailbox's.
+  bool minimized = false;
+  bool maximized = false;
   int? inReplyTo;
   int? forwardOf;
   int? draftId;
