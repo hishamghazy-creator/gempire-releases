@@ -72,7 +72,7 @@ class _CommunicationNotificationsPageState extends State<CommunicationNotificati
       eyebrow: _t('التواصل', 'Communication'),
       title: _t('إشعارات التواصل', 'Communication notifications'),
       subtitle: _t(
-        'اللي مركز التواصل طلّعه بس: محادثة، جلسة، أو رسالة.',
+        'بس اللي مركز التواصل عمله: غرفة، جلسة، رسالة.',
         'Only what the communication center raised: a room, a session, a message.',
       ),
       trailing: [
@@ -207,7 +207,7 @@ class _ArchivedRoomsPageState extends State<ArchivedRoomsPage> {
       eyebrow: _t('التواصل', 'Communication'),
       title: _t('المحادثات المؤرشفة', 'Archived rooms'),
       subtitle: _t(
-        'محادثات اتشالت من القايمة. رجّع واحدة وترجع مكانها.',
+        'غرف اتشالت من القائمة. رجّع واحدة ترجع مكانها.',
         'Rooms taken out of the list. Restore one and it comes back where it was.',
       ),
       trailing: [

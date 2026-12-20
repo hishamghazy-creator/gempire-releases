@@ -410,8 +410,8 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
             eyebrow: _t('التواصل', 'Communication'),
             title: _t('مركز التواصل', 'Communication Center'),
             subtitle: _t(
-              'محادثات بين الموظفين وبين الشركة والعملاء، واجتماعات، كلها على الصلاحيات اللي انت عليها.',
-              'Chat between employees and with clients, plus meetings, all scoped to who you may reach.',
+              'الاتصال الداخلي ومع العملاء — الدردشة، والدردشة الجماعية، والاجتماعات، وكلها مرتبطة بمن يُسمح لك بالتواصل معه.',
+              'Internal and client communication -- chat, group chat, and meetings, all connected to who you are authorized to reach.',
             ),
             trailing: [
               CommIconButton(
