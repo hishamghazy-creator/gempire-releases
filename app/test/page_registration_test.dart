@@ -30,6 +30,15 @@ import 'package:gempire_desktop/src/screens/finance/invoices_page.dart';
 import 'package:gempire_desktop/src/screens/finance/periods_page.dart';
 import 'package:gempire_desktop/src/screens/finance/payroll_records_page.dart';
 import 'package:gempire_desktop/src/screens/finance/transaction_pages.dart';
+import 'package:gempire_desktop/src/screens/control_panel/assignment_exceptions_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/audit_log_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/backup_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/backup_schedule_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/communication_settings_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/escalations_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/follow_ups_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/system_page.dart';
+import 'package:gempire_desktop/src/screens/control_panel/workspace_modules_page.dart';
 import 'package:gempire_desktop/src/screens/leave_page.dart';
 import 'package:gempire_desktop/src/screens/notifications.dart';
 import 'package:gempire_desktop/src/screens/performance/kpi_performance_page.dart';
@@ -82,6 +91,15 @@ const pageRoutes = <String, Type>{
   '/finance/payroll/records': PayrollRecordsPage,
   '/finance/periods': FinancialPeriodsPage,
   '/finance/reports': FinancialReportsPage,
+  '/control-panel/communication': ControlPanelCommunicationPage,
+  '/control-panel/backup': ControlPanelBackupPage,
+  '/control-panel/backup-schedule': ControlPanelBackupSchedulePage,
+  '/control-panel/workspace-modules': ControlPanelWorkspaceModulesPage,
+  '/control-panel/system': ControlPanelSystemPage,
+  '/escalations': EscalationsPage,
+  '/follow-ups': FollowUpsPage,
+  '/assignment-exceptions': AssignmentExceptionsPage,
+  '/audit-log': AuditLogPage,
 };
 
 
@@ -92,18 +110,10 @@ const pageRoutes = <String, Type>{
 /// deleting the row from here, which is what keeps this list honest.
 const gapRoutes = <String>{
   '/access',
-  '/assignment-exceptions',
-  '/audit-log',
   '/control-panel',
   '/control-panel/access-permissions',
-  '/control-panel/backup',
-  '/control-panel/backup-schedule',
-  '/control-panel/communication',
   '/control-panel/roles',
   '/control-panel/service-lines',
-  '/control-panel/system',
-  '/control-panel/workspace-modules',
-  '/escalations',
   '/finance/payroll/advances',
   '/finance/payroll/bonuses',
   '/finance/payroll/deductions',
@@ -112,7 +122,6 @@ const gapRoutes = <String>{
   '/finance/reports/expenses',
   '/finance/reports/receivables',
   '/finance/reports/revenue',
-  '/follow-ups',
   '/my-day',
   '/production-board',
   '/employee-logins',
