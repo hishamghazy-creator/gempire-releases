@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gempire_desktop/src/app_state.dart';
 import 'package:gempire_desktop/src/page_api.dart';
+import 'package:gempire_desktop/src/screens/communication/communication_center_page.dart';
 import 'package:gempire_desktop/src/screens/communication/mail_page.dart';
 import 'package:gempire_desktop/src/shell/desktop_workspace.dart';
 import 'package:gempire_desktop/src/shell/nav_presentation.dart';
@@ -313,6 +314,15 @@ Future<void> _open(WidgetTester tester, String route) async {
 }
 
 void main() {
+  // The communication center draws a sync stamp from the clock. Pinned, so a
+  // golden here is true tomorrow as well as in the minute it was cut.
+  setUp(() {
+    communicationClock = () => DateTime(2026, 12, 20, 3, 0);
+  });
+  tearDown(() {
+    communicationClock = DateTime.now;
+  });
+
   setUpAll(() async {
     await (FontLoader('Cairo')..addFont(rootBundle.load('assets/fonts/cairo-variable.ttf'))).load();
     final sdk = Platform.environment['FLUTTER_ROOT'];

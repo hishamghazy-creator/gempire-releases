@@ -20,6 +20,15 @@ import 'comm_models.dart';
 /// delete (the page seam sends GET and POST only, and the route is DELETE), and
 /// an embedded video call (the desktop has no browser frame; the session's
 /// provider room name is shown so it can be opened where the provider runs).
+/// The one clock this page reads when it stamps a moment.
+///
+/// The sync stamp ("محدث · 3:13 م") is drawn, so a page that reads
+/// [DateTime.now] directly can only ever match a golden cut in the same minute.
+/// Tests pin this; production leaves it as [DateTime.now] and behaviour does
+/// not change. The message id below still uses the real clock on purpose: it is
+/// never drawn, and pinning it would hand two sends the same id.
+DateTime Function() communicationClock = DateTime.now;
+
 class CommunicationCenterPage extends StatefulWidget {
   const CommunicationCenterPage({
     super.key,
@@ -129,7 +138,7 @@ class _CommunicationCenterPageState extends State<CommunicationCenterPage> {
       _loading = false;
       if (rooms.kind == ApiResultKind.ok) {
         _rooms = CommRoom.listFromJson(rooms.json);
-        _syncedAt = DateTime.now();
+        _syncedAt = communicationClock();
         _note = null;
       } else {
         _note = _failure(rooms);
