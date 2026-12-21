@@ -1,0 +1,232 @@
+# Builds the Google Play upload bundle (AAB) for the G-Empire app, signed with the
+# G-Empire release key, and - only when "publish" is ticked - uploads it to the
+# Play closed-testing track "alpha" through the Google Play Developer API.
+#
+# Why this exists next to 2-build-aab.yml: that workflow uploads an UNSIGNED
+# bundle, and Play rejects those. Gradle signs the bundle itself when
+# GEMPIRE_KS_PATH and GEMPIRE_KS_PASSWORD are set (android/app/build.gradle.kts),
+# so this job decodes the same keystore 1-build-apk.yml already uses and lets
+# gradle sign. A bundle that does not carry the G-Empire certificate fails the
+# job instead of reaching Play.
+#
+# The upload authenticates as a service account through Workload Identity
+# Federation: no key file is stored in the repo or in a secret. Until that
+# service account has Play Console permission, the upload job fails with Play's
+# own error and the build job still passes - that is the expected state before
+# the one-time invite.
+#
+# publish = false is a real dry run: it builds, signs, verifies, opens a Play
+# edit, reads the tracks and deletes the edit again. Nothing is released.
+name: Play release
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "branch of gempire-mobile to build"
+        required: false
+        default: "main"
+      publish:
+        description: "Upload to the Play alpha track (off = dry run)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: play-release
+  cancel-in-progress: false
+
+env:
+  APP_REPO: hishamghazy-creator/gempire-mobile
+  PACKAGE: com.gempire.gempire_mobile
+  TRACK: alpha
+  SERVICE_ACCOUNT: play-release@g-empire-c4dc6.iam.gserviceaccount.com
+  WIF_PROVIDER: projects/193909003012/locations/global/workloadIdentityPools/github-actions/providers/gempire-releases
+
+jobs:
+  bundle:
+    name: build and sign the AAB
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.stamp.outputs.name }}
+      code: ${{ steps.stamp.outputs.code }}
+    steps:
+      - name: Check out the app repo
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.APP_REPO }}
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Tune Gradle for CI
+        run: |
+          set -eu
+          cp android/gradle-ci.properties android/gradle.properties
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError/' android/gradle.properties
+          grep jvmargs android/gradle.properties
+
+      - name: Read the version from version.txt
+        id: stamp
+        run: |
+          set -eu
+          NAME="$(cut -d+ -f1 version.txt | tr -d '[:space:]')"
+          CODE="$(cut -d+ -f2 version.txt | tr -d '[:space:]')"
+          test -n "$NAME" && test -n "$CODE"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "building $NAME ($CODE)"
+
+      - name: Put the release keystore where gradle looks for it
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          set -eu
+          test -n "$KEYSTORE_B64" || { echo "no KEYSTORE_B64 secret: the bundle would be debug-signed"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/gempire-release.jks"
+          echo "GEMPIRE_KS_PATH=$RUNNER_TEMP/gempire-release.jks" >> "$GITHUB_ENV"
+          ls -la "$RUNNER_TEMP/gempire-release.jks"
+
+      - name: Build the bundle
+        env:
+          GEMPIRE_KS_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -eu
+          flutter pub get
+          flutter build appbundle --release \
+            --build-name="${{ steps.stamp.outputs.name }}" \
+            --build-number="${{ steps.stamp.outputs.code }}" \
+            --target-platform android-arm,android-arm64 \
+            --dart-define=GEMPIRE_API_URL=https://gempire-api.fastapicloud.dev \
+            --dart-define=GEMPIRE_BUILD="${{ steps.stamp.outputs.code }}" \
+            --dart-define=GEMPIRE_VERSION="${{ steps.stamp.outputs.name }}" \
+            --dart-define=GEMPIRE_SELF_UPDATE=false
+
+      - name: The bundle must carry the G-Empire key, not the debug key
+        run: |
+          set -eu
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          ls -la "$AAB"
+          jarsigner -verify -verbose -certs "$AAB" > /tmp/aab-verify.txt 2>&1 || { tail -30 /tmp/aab-verify.txt; exit 1; }
+          grep -q 'jar verified' /tmp/aab-verify.txt || { echo 'the bundle signature does not verify'; tail -30 /tmp/aab-verify.txt; exit 1; }
+          grep -q 'CN=G-Empire' /tmp/aab-verify.txt || { echo 'the bundle is not signed with the G-Empire key'; tail -30 /tmp/aab-verify.txt; exit 1; }
+          if grep -qi 'CN=Android Debug' /tmp/aab-verify.txt; then echo 'the bundle also carries the debug key'; exit 1; fi
+          grep -m2 'CN=' /tmp/aab-verify.txt || true
+          sha256sum "$AAB"
+
+      - name: Upload the bundle as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gempire-play-aab-${{ steps.stamp.outputs.name }}-${{ steps.stamp.outputs.code }}
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
+  play:
+    name: ${{ inputs.publish && 'upload to the alpha track' || 'dry run: prove the credential' }}
+    needs: bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: gempire-play-aab-${{ needs.bundle.outputs.version }}-${{ needs.bundle.outputs.code }}
+          path: aab
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.SERVICE_ACCOUNT }}
+
+      - name: Ask Play who we are, then open and discard an edit
+        env:
+          PUBLISH: ${{ inputs.publish }}
+          VERSION_NAME: ${{ needs.bundle.outputs.version }}
+          VERSION_CODE: ${{ needs.bundle.outputs.code }}
+        run: |
+          set -eu
+          TOKEN="$(gcloud auth print-access-token)"
+          export TOKEN
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+
+          TOKEN = os.environ["TOKEN"]
+          PKG = os.environ["PACKAGE"]
+          TRACK = os.environ["TRACK"]
+          PUBLISH = os.environ.get("PUBLISH", "false").lower() == "true"
+          VERSION_NAME = os.environ["VERSION_NAME"]
+          VERSION_CODE = os.environ["VERSION_CODE"]
+          BASE = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" + PKG
+
+          def call(url, method="GET", body=None, ctype="application/json", raw=None):
+              data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+              req = urllib.request.Request(url, data=data, method=method)
+              req.add_header("Authorization", "Bearer " + TOKEN)
+              if data is not None:
+                  req.add_header("Content-Type", ctype)
+              try:
+                  with urllib.request.urlopen(req, timeout=120) as r:
+                      payload = r.read().decode() or "{}"
+                      return r.status, json.loads(payload)
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read().decode()
+
+          status, body = call(BASE + "/edits", method="POST", body={})
+          print("create edit ->", status)
+          if status >= 300:
+              print(json.dumps(body, indent=2) if not isinstance(body, str) else body)
+              raise SystemExit("Play refused the edit: the service account has no permission yet, or the API is not enabled")
+          edit = body["id"]
+
+          status, tracks = call(BASE + "/edits/" + edit + "/tracks")
+          print("read tracks ->", status)
+          if status < 300:
+              for t in tracks.get("tracks", []):
+                  rels = ", ".join(r.get("versionCodes", [""])[0] + " (" + r.get("status", "") + ")" for r in t.get("releases", []))
+                  print("  track", t.get("track"), "->", rels or "no releases")
+
+          if not PUBLISH:
+              status, _ = call(BASE + "/edits/" + edit, method="DELETE")
+              print("dry run: deleted the edit ->", status)
+              print("nothing was uploaded and no release state changed")
+              raise SystemExit(0)
+
+          with open("aab/app-release.aab", "rb") as f:
+              raw = f.read()
+          status, body = call(BASE + "/edits/" + edit + "/bundles?uploadType=media", method="POST",
+                              ctype="application/octet-stream", raw=raw)
+          print("upload bundle ->", status, body if status >= 300 else body.get("versionCode"))
+          if status >= 300:
+              call(BASE + "/edits/" + edit, method="DELETE")
+              raise SystemExit("upload failed")
+          code = str(body["versionCode"])
+
+          release = {"versionCodes": [code], "status": "completed",
+                     "releaseNotes": [{"language": "ar", "text": "نسخة " + VERSION_NAME}]}
+          status, body = call(BASE + "/edits/" + edit + "/tracks/" + TRACK, method="PUT",
+                              body={"track": TRACK, "releases": [release]})
+          print("set track " + TRACK + " ->", status, body if status >= 300 else "ok")
+          if status >= 300:
+              call(BASE + "/edits/" + edit, method="DELETE")
+              raise SystemExit("could not set the track")
+
+          status, body = call(BASE + "/edits/" + edit + ":commit", method="POST", body={})
+          print("commit ->", status, body if status >= 300 else "ok")
+          if status >= 300:
+              raise SystemExit("commit failed")
+          print("uploaded " + VERSION_NAME + " (" + code + ") to the " + TRACK + " track; Play now processes it")
+          PY
