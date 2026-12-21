@@ -185,7 +185,12 @@ void main() {
       expect(board.canMove(101), isTrue);
       expect(board.canMove(999), isFalse);
       expect(board.canAssign(101), isTrue);
-      expect(board.dragTarget(post), isNull);
+      // The drag now has a destination: this card's row carries the Review
+      // template row (501's template_stage_id is 15), so the free run offers
+      // Ready to Publish. Until 2026-12-21 dragTarget was a stub returning
+      // null and this line asserted that nothing could ever be dragged.
+      expect(board.dragTarget(post),
+          (kind: BoardDropKind.stage, stageId: 16));
       board.selectMonth('8');
       board.setArabic(false);
       expect(board.cards.map((p) => p.postId), [102]);
