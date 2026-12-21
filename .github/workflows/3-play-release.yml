@@ -1,6 +1,10 @@
-# Builds the Google Play upload bundle (AAB) for the G-Empire app, signed with the
-# G-Empire release key, and - only when "publish" is ticked - uploads it to the
-# Play closed-testing track "alpha" through the Google Play Developer API.
+# Builds the Google Play upload bundle (AAB) for the G-Empire app and - only when
+# "publish" is ticked - uploads it to the Play closed-testing track "alpha"
+# through the Google Play Developer API.
+#
+# The bundle is built here but signed in the release run, which holds the
+# G-Empire keystore (Drive + vault). That keeps the signing key out of this
+# public repository and out of GitHub secrets entirely.
 #
 # Why this exists next to 2-build-aab.yml: that workflow uploads an UNSIGNED
 # bundle, and Play rejects those. Gradle signs the bundle itself when
@@ -139,16 +143,9 @@ jobs:
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "building $NAME ($CODE)"
 
-      - name: Put the release keystore where gradle looks for it
-        env:
-          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
-        run: |
-          set -eu
-          test -n "$KEYSTORE_B64" || { echo "no KEYSTORE_B64 secret: the bundle would be debug-signed"; exit 1; }
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/gempire-release.jks"
-          echo "GEMPIRE_KS_PATH=$RUNNER_TEMP/gempire-release.jks" >> "$GITHUB_ENV"
-          ls -la "$RUNNER_TEMP/gempire-release.jks"
-
+      # The release keystore is NOT in this repository or in a secret: it lives in
+      # Drive and the release run signs the bundle with it before uploading to
+      # Play (see docs/release-run.md). CI only builds and verifies the bundle.
       - name: Build the bundle
         env:
           GEMPIRE_KS_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -164,17 +161,14 @@ jobs:
             --dart-define=GEMPIRE_VERSION="${{ steps.stamp.outputs.name }}" \
             --dart-define=GEMPIRE_SELF_UPDATE=false
 
-      - name: The bundle must carry the G-Empire key, not the debug key
+      - name: Record what was built
         run: |
           set -eu
           AAB=build/app/outputs/bundle/release/app-release.aab
           ls -la "$AAB"
-          jarsigner -verify -verbose -certs "$AAB" > /tmp/aab-verify.txt 2>&1 || { tail -30 /tmp/aab-verify.txt; exit 1; }
-          grep -q 'jar verified' /tmp/aab-verify.txt || { echo 'the bundle signature does not verify'; tail -30 /tmp/aab-verify.txt; exit 1; }
-          grep -q 'CN=G-Empire' /tmp/aab-verify.txt || { echo 'the bundle is not signed with the G-Empire key'; tail -30 /tmp/aab-verify.txt; exit 1; }
-          if grep -qi 'CN=Android Debug' /tmp/aab-verify.txt; then echo 'the bundle also carries the debug key'; exit 1; fi
-          grep -m2 'CN=' /tmp/aab-verify.txt || true
           sha256sum "$AAB"
+          echo "This bundle is UNSIGNED on purpose: the release run signs it with the G-Empire key"
+          echo "before uploading it to Play, so the key never enters this public repository."
 
       - name: Upload the bundle as an artifact
         uses: actions/upload-artifact@v4
@@ -194,6 +188,16 @@ jobs:
           name: gempire-play-aab-${{ needs.bundle.outputs.version }}-${{ needs.bundle.outputs.code }}
           path: aab
 
+      - name: Play takes a signed bundle - refuse to send an unsigned one
+        run: |
+          set -eu
+          AAB=aab/app-release.aab
+          jarsigner -verify -certs "$AAB" > /tmp/verify.txt 2>&1 || true
+          if ! grep -q 'CN=G-Empire' /tmp/verify.txt; then
+            echo "This bundle is not signed with the G-Empire key."
+            echo "Sign it in the release run before dispatching with publish=true."
+            exit 1
+          fi
       - id: auth
         uses: google-github-actions/auth@v2
         with:
