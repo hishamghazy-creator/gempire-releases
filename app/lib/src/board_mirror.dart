@@ -695,8 +695,30 @@ class MirrorBoardData extends BoardData {
     return people;
   }
 
+  /// The template's first stage, which is where a new card starts.
+  ///
+  /// The server numbers a card's stages from 1, and the web always creates the
+  /// first one as stage 1 carrying the template's own first stage name
+  /// (web-erp/Features/ProductionBoard/Services/ProductionBoardApiService.cs,
+  /// CreateCardAsync). The name is the template's, not the column's label: the
+  /// label is translated for the window, and a card must not be filed under a
+  /// stage called "Content" just because the window was in English.
+  StageTemplateEntry? get _firstTemplateStage {
+    final live = _livePayload;
+    if (live == null) return null;
+    final template = stageTemplateFrom(live['template']);
+    return template.isEmpty ? null : template.first;
+  }
+
+  /// The "+" writes a new card, and it is offered only on the stage where a
+  /// card actually starts. Pressing it on another column would file the card
+  /// somewhere the person did not press, so it stays off there.
   @override
-  bool canCreate(int stageId) => false;
+  bool canCreate(int stageId) {
+    if (!_canMutate || _projectId == null) return false;
+    final first = _firstTemplateStage;
+    return first != null && first.templateStageId == stageId;
+  }
 
   @override
   bool canAssign(int postId) => (_canMutate || _queuesAssign) && _hasPost(postId);
@@ -1171,9 +1193,65 @@ class MirrorBoardData extends BoardData {
   @override
   bool canAddLink(int postId) => _canMutate && _hasPost(postId);
 
+  /// Creates a content card the way the web does it, in the two calls the
+  /// server actually has: the post, then its first stage.
+  ///
+  /// The month on screen goes as `monthly_plan_id`. Without one the server
+  /// refuses a project that already has an active plain workflow ("An active
+  /// workflow already exists for this project"), and that refusal is passed on
+  /// rather than worked around.
+  ///
+  /// The first stage goes to the project's account manager, as the web does:
+  /// the card belongs to him until somebody real is put on it. When the project
+  /// has no account manager the stage is created with nobody on it, and the
+  /// board's own Assign puts someone there - the server accepts that, and it is
+  /// better than refusing to create the card at all.
   @override
-  Future<void> createContent(int stageId, String title) async =>
-      throw UnsupportedError('Board creation unavailable');
+  Future<void> createContent(int stageId, String title) async {
+    final api = _api;
+    final project = _projectId;
+    final first = _firstTemplateStage;
+    if (api == null || project == null || first == null || !canCreate(stageId)) {
+      throw StateError('The board is not open for this account.');
+    }
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) throw StateError('A card needs a title.');
+    final plan = int.tryParse(_monthId ?? '');
+    final performer = await _projectAccountManager(api, project);
+    final created = await api.post(
+      '/projects/$project/workflows',
+      body: {
+        'status': 'Draft',
+        'title': trimmed,
+        if (plan != null) 'monthly_plan_id': plan,
+      },
+    );
+    if (created.kind != ApiResultKind.ok) throw StateError(_refusal(created));
+    final workflow = _id(created.map?['workflow_instance_id']);
+    if (workflow == null) throw StateError('Creating the card returned no id.');
+    final stage = await api.post(
+      '/workflows/$workflow/stages',
+      body: {
+        'stage_number': 1,
+        'stage_name': first.name,
+        'status': 'Assigned',
+        'performer_user_id': performer,
+      },
+    );
+    if (stage.kind != ApiResultKind.ok) throw StateError(_refusal(stage));
+    await _refreshLive();
+  }
+
+  /// The project's account manager, or null when the project has none.
+  ///
+  /// One read, at the moment a card is created: the board's own payload carries
+  /// the project's name but not its manager, and guessing a performer would put
+  /// somebody's name on a card they never asked for.
+  Future<int?> _projectAccountManager(PageApi api, int projectId) async {
+    final result = await api.get('/internal/projects/$projectId');
+    if (result.kind != ApiResultKind.ok) return null;
+    return _id(result.map?['account_manager_user_id']);
+  }
 
   // The web creates a plan with POST projects/{id}/monthly-plans carrying the
   // plan's period (MonthlyPlanCreate in the web bundle). The button is drawn
