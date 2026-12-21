@@ -12,7 +12,7 @@
   After this, updates happen from inside the app. See docs/desktop-updates.md.
 #>
 param(
-  [string]$Channel = 'https://github.com/hishamghazy-creator/gempire-releases/releases/download/desktop-latest/latest.json',
+  [string]$Channel = 'https://gempire-dist.pages.dev/latest.json',
   [switch]$NoShortcuts
 )
 

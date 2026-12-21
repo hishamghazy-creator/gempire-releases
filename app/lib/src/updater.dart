@@ -30,13 +30,16 @@ import 'data_location.dart';
 
 /// Where the channel pointer lives.
 ///
-/// A release asset, so it is a plain file that can be edited from Cairo without
-/// touching a PC, and it downloads without authentication because the release
-/// repository is public. Overridable at build time for a test channel.
+/// A static file on the project's own public distribution site, so it is a
+/// plain file that can be edited from Cairo without touching a PC, and it
+/// downloads without authentication and without any account. It deliberately
+/// no longer points at the release repository: that repository carries the
+/// desktop source and is closed, and a URL inside it would stop answering.
+/// Overridable at build time for a test channel.
 const String kDefaultManifestUrl = String.fromEnvironment(
   'GEMPIRE_UPDATE_URL',
   defaultValue:
-      'https://github.com/hishamghazy-creator/gempire-releases/releases/download/desktop-latest/latest.json',
+      'https://gempire-dist.pages.dev/latest.json',
 );
 
 /// A version as the ERP counts it: three numbers plus this app's own build
