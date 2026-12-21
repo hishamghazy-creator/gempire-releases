@@ -1,0 +1,33 @@
+# Temporary, narrow check: the content "+" tests only.
+#
+# The full integration gate cannot answer this one: its app step runs every
+# test, and the golden tests in this tree write into /downloads, which does not
+# exist on a runner, so that job is red for reasons that have nothing to do with
+# any change. This runs the one file the change is about.
+name: board-add check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  one-file:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: System SQLite
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libsqlite3-0 libsqlite3-dev
+      - name: Dependencies
+        working-directory: app
+        run: flutter pub get
+      - name: The content "+" tests
+        working-directory: app
+        run: flutter test test/board_mirror_post_test.dart --reporter expanded
