@@ -295,4 +295,91 @@ void main() {
       },
     );
   }
+
+  // The "+" on the content column. It used to be drawn and switched off -
+  // BoardMirror answered false from canCreate and threw from createContent -
+  // so pressing it did nothing at all. It now makes the two calls the web
+  // makes (web-erp ProductionBoardApiService.CreateCardAsync): the post, then
+  // its first stage.
+  group('the content "+"', () {
+    _BoardTransport transportThat({
+      ApiResult Function(ApiRequest request)? onPost,
+      ApiResult? projectReply,
+    }) {
+      final project = projectReply ??
+          const ApiResult.ok({'project_id': 29, 'account_manager_user_id': 44});
+      return _BoardTransport((request) async {
+        if (request.method == 'GET' && request.path == '/production-board') {
+          return ApiResult.ok(_board());
+        }
+        if (request.method == 'GET' && request.path == '/internal/projects/29') {
+          return project;
+        }
+        if (request.method == 'POST') {
+          return onPost?.call(request) ?? const ApiResult.ok({'workflow_instance_id': 900, 'stage_instance_id': 901});
+        }
+        return const ApiResult.failed(500);
+      });
+    }
+
+    test('creates the card through the two calls the web uses', () async {
+      final transport = transportThat();
+      final app = await signedIn(transport);
+      final board = MirrorBoardData(app, arabic: true);
+      addTearDown(board.dispose);
+      await settle();
+
+      final content = board.stages.firstWhere((s) => s.isContent);
+      expect(board.canCreate(content.id), isTrue,
+          reason: 'a card starts on the template\'s first stage');
+      expect(board.canCreate(15), isFalse,
+          reason: 'the review column is not where a card starts');
+
+      await board.createContent(content.id, '  كارت جديد  ');
+
+      final posts = transport.requests.where((r) => r.method == 'POST').toList();
+      expect(posts, hasLength(2));
+      expect(posts[0].path, '/projects/29/workflows');
+      expect(posts[0].body, {
+        'status': 'Draft',
+        'title': 'كارت جديد',
+        'monthly_plan_id': 7,
+      });
+      expect(posts[1].path, '/workflows/900/stages');
+      expect(posts[1].body, {
+        'stage_number': 1,
+        'stage_name': 'كونتنت',
+        'status': 'Assigned',
+        'performer_user_id': 44,
+      });
+    });
+
+    test('a refused create throws, and no stage is sent', () async {
+      final transport = transportThat(
+        onPost: (request) => request.path == '/projects/29/workflows'
+            ? const ApiResult.failed(409,
+                message: 'An active workflow already exists for this project.')
+            : const ApiResult.ok({'stage_instance_id': 901}),
+      );
+      final app = await signedIn(transport);
+      final board = MirrorBoardData(app, arabic: true);
+      addTearDown(board.dispose);
+      await settle();
+      final content = board.stages.firstWhere((s) => s.isContent);
+      await expectLater(
+        board.createContent(content.id, 'كارت جديد'),
+        throwsA(isA<StateError>()),
+      );
+      expect(transport.requests.where((r) => r.method == 'POST'), hasLength(1));
+    });
+
+    test('a board the server refuses offers no "+"', () async {
+      final transport = _BoardTransport((_) async => const ApiResult.failed(403));
+      final app = await signedIn(transport);
+      final board = MirrorBoardData(app, arabic: true);
+      addTearDown(board.dispose);
+      await settle();
+      expect(board.canCreate(14), isFalse);
+    });
+  });
 }
