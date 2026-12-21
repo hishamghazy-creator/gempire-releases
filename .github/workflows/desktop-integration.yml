@@ -66,4 +66,4 @@ jobs:
 
       - name: "App: tests"
         working-directory: app
-        run: flutter test test/board_mirror_post_test.dart --reporter expanded
+        run: flutter test test/board_mirror_post_test.dart test/board_move_rule_test.dart --reporter expanded
