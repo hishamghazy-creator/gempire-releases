@@ -179,10 +179,17 @@ class _BoardScreenState extends State<BoardScreen> {
     return gateway.dragTarget(post);
   }
 
+  bool _acceptsDrop(BoardPost post, BoardDropTarget target) {
+    if (!kBoardDragEnabled || _busy.contains(post.postId)) return false;
+    final gateway = data;
+    if (gateway == null) return false;
+    return gateway.acceptsDrop(post, target);
+  }
+
   Future<void> _drop(BoardPost post, BoardDropTarget target) async {
     final gateway = data;
     if (gateway == null ||
-        _dragDestination(post) != target ||
+        !_acceptsDrop(post, target) ||
         !_busy.add(post.postId)) {
       return;
     }
@@ -205,7 +212,7 @@ class _BoardScreenState extends State<BoardScreen> {
       );
       if (confirmed == null ||
           !_stillHere(post.postId, scope, gateway) ||
-          gateway.dragTarget(post) != target) {
+          !gateway.acceptsDrop(post, target)) {
         return;
       }
       // The immutable post snapshot carries the starting stage and status.
@@ -1396,7 +1403,7 @@ class _BoardScreenState extends State<BoardScreen> {
         ? (kind: BoardDropKind.publish, stageId: null)
         : (kind: BoardDropKind.stage, stageId: stage!.id);
     return DragTarget<BoardPost>(
-      onWillAcceptWithDetails: (drag) => _dragDestination(drag.data) == target,
+      onWillAcceptWithDetails: (drag) => _acceptsDrop(drag.data, target),
       onAcceptWithDetails: (drag) => _drop(drag.data, target),
       builder: (context, candidates, _) => DecoratedBox(
         position: DecorationPosition.foreground,
