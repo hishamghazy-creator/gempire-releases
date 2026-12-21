@@ -15,7 +15,6 @@ import 'package:gempire_desktop/src/strings.dart';
 import 'package:gempire_desktop/src/screens/attendance.dart';
 import 'package:gempire_desktop/src/screens/board.dart';
 import 'package:gempire_desktop/src/shell/desktop_workspace.dart';
-import 'package:gempire_desktop/src/screens/home/company_today_page.dart';
 import 'package:gempire_desktop/src/theme.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 

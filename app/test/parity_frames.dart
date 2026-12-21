@@ -145,24 +145,6 @@ final _projects = page([
   },
 ]);
 
-final _team = page([
-  {
-    'user_id': 1,
-    'name': 'HISHAM GHAZY',
-    'department': 'MANAGMENT TEAM',
-    'metrics': <Object?>[],
-    'assigned': 2,
-    'approved': 1,
-    'on_time': 1,
-    'late_open': 0,
-    'revisions': 0,
-    'avg_score': null,
-    'on_time_pct': 100,
-    'avg_delay_days': null,
-    'active': 1,
-  },
-]);
-
 /// The app's own Cairo, so Arabic draws as Arabic and not as boxes.
 Future<void> loadFonts() async {
   await (FontLoader('Cairo')

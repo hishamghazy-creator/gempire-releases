@@ -240,21 +240,18 @@ class _StyleTile extends StatelessWidget {
     required this.code,
     required this.selected,
     this.icon,
-    this.onPressed,
   });
 
   final String label;
   final String code;
   final bool selected;
   final IconData? icon;
-  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     return Opacity(
       opacity: selected ? 1 : 0.55,
       child: InkWell(
-        onTap: onPressed,
         borderRadius: BorderRadius.circular(11),
         child: Container(
         width: 118,
