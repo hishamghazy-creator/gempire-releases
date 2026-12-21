@@ -11,6 +11,8 @@ import 'package:sqlite3/open.dart';
 
 import 'app_wiring_test.dart' show FakeSecureStore, FakeServer;
 
+late _Transport lastTransport;
+
 class _Transport implements ApiTransport {
   _Transport(this.payload);
   final Map<String, dynamic> payload;
@@ -111,7 +113,8 @@ void main() {
     addTearDown(app.dispose);
     app.account = {'user_id': 9, 'name': 'Test'};
     await app.choosePin('1234');
-    app.pageApi = PageApi(app: app, transport: _Transport(_payload()));
+    lastTransport = _Transport(_payload());
+    app.pageApi = PageApi(app: app, transport: lastTransport);
     app.store!.upsertEntity(
       const ChangeItem(
         entityType: 'project',
@@ -192,5 +195,35 @@ void main() {
         );
       }
     }
+  });
+
+  test('the published column takes the card standing on the publish row, and '
+      'nothing else', () async {
+    final b = await board();
+    final ready = b.cards.firstWhere((c) => c.postId == 204);
+    expect(b.acceptsDrop(ready, (kind: BoardDropKind.publish, stageId: null)),
+        isTrue,
+        reason: 'this is the only route to publishing the web has');
+    expect(b.acceptsDrop(ready, (kind: BoardDropKind.publish, stageId: 16)),
+        isFalse);
+    final design = b.cards.firstWhere((c) => c.postId == 202);
+    expect(design.postId, 202);
+    expect(b.acceptsDrop(design, (kind: BoardDropKind.publish, stageId: null)),
+        isFalse,
+        reason: 'only a card at Ready to Publish may be published');
+  });
+
+  test('dropping into Published completes the card through the transitions '
+      'route', () async {
+    final b = await board();
+    final ready = b.cards.firstWhere((c) => c.postId == 204);
+    await b.drop(ready, (kind: BoardDropKind.publish, stageId: null));
+    final sent = lastTransport.requests.lastWhere((r) => r.method == 'POST');
+    expect(sent.path, '/workflows/204/transitions');
+    expect(sent.body, {
+      'status': 'Completed',
+      'reason': null,
+      'expected_status': 'In Progress',
+    });
   });
 }

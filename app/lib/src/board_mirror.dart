@@ -797,6 +797,11 @@ class MirrorBoardData extends BoardData {
   /// never disagree about where a card may go.
   @override
   bool acceptsDrop(BoardPost post, BoardDropTarget target) {
+    if (target.kind == BoardDropKind.publish) {
+      // The published column is a real destination, not a decoration: the web
+      // has no other way to complete a card.
+      return target.stageId == null && _canPublish(post.postId);
+    }
     if (target.kind != BoardDropKind.stage || target.stageId == null) {
       return false;
     }
@@ -815,14 +820,63 @@ class MirrorBoardData extends BoardData {
 
   @override
   Future<void> drop(BoardPost snapshot, BoardDropTarget target) async {
-    final stageId = target.stageId;
-    if (target.kind != BoardDropKind.stage || stageId == null) {
-      throw StateError('Only a stage is a drop target on this board.');
-    }
     if (!acceptsDrop(snapshot, target)) {
-      throw StateError('That stage is not one this card may move to.');
+      throw StateError('That is not a stage this card may go to.');
     }
-    await move(snapshot.postId, stageId);
+    if (target.kind == BoardDropKind.publish) {
+      await _publish(snapshot.postId);
+      return;
+    }
+    await move(snapshot.postId, target.stageId!);
+  }
+
+  /// Whether the card is standing on the publishing row, which is the only
+  /// place a publish can start from.
+  bool _standsOnPublishing(int postId) {
+    final here = _hereIndex(postId);
+    if (here == null) return false;
+    return _roleOf(_templateRows[here]) == 'publishing';
+  }
+
+  bool _canPublish(int postId) =>
+      _canMutate && _hasPost(postId) && _standsOnPublishing(postId);
+
+  /// Publishing IS the post's Completed status. "Published" is not in the
+  /// server's vocabulary and it refuses it - the web learned that on
+  /// 2026-12-06 and its PublishAsync sends "Completed" for exactly this
+  /// reason. The expected status is the one the card carries now, so a card
+  /// somebody else changed in the meantime is refused instead of overwritten.
+  ///
+  /// This is the one step on the board that has no button anywhere: the web
+  /// completes a card by dragging it into the published column and by nothing
+  /// else, so on the desktop it only becomes reachable once the drag works.
+  Future<void> _publish(int postId) async {
+    final api = _api;
+    if (api == null || !_canPublish(postId)) {
+      throw StateError('The board is not open for this account.');
+    }
+    final status = '${_postRow(postId)?['status'] ?? ''}'.trim();
+    final result = await api.post(
+      '/workflows/$postId/transitions',
+      body: {
+        'status': 'Completed',
+        'reason': null,
+        if (status.isNotEmpty) 'expected_status': status,
+      },
+    );
+    if (!result.ok) throw StateError(_refusal(result));
+    await _refreshLive();
+  }
+
+  Map<String, dynamic>? _postRow(int postId) {
+    final posts = _livePayload?['posts'];
+    if (posts is! List) return null;
+    for (final row in posts) {
+      if (row is Map && _rowInt(row['workflow_instance_id']) == postId) {
+        return Map<String, dynamic>.from(row);
+      }
+    }
+    return null;
   }
 
   /// Assign lists the work stages ahead: Review is not offered, because it
