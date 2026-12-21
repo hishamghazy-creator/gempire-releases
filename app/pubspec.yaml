@@ -8,7 +8,7 @@ publish_to: 'none'
 #   the exe's Properties -> Details, and the app itself.
 #   Change them here and nowhere else: the workflow reads this line for the
 #   artifact name, the exe's version stamp and the update manifest.
-version: 1.3.144+7
+version: 1.3.147+10
 
 environment:
   sdk: ^3.9.0
