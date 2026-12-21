@@ -47,6 +47,52 @@ env:
   WIF_PROVIDER: projects/193909003012/locations/global/workloadIdentityPools/github-actions/providers/gempire-releases
 
 jobs:
+  credential:
+    name: prove the Play credential
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.SERVICE_ACCOUNT }}
+
+      - name: Open a Play edit and discard it
+        run: |
+          set -eu
+          TOKEN="$(gcloud auth print-access-token)"
+          export TOKEN
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          TOKEN = os.environ["TOKEN"]
+          PKG = os.environ["PACKAGE"]
+          BASE = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" + PKG
+          def call(url, method="GET", body=None):
+              data = json.dumps(body).encode() if body is not None else None
+              req = urllib.request.Request(url, data=data, method=method)
+              req.add_header("Authorization", "Bearer " + TOKEN)
+              if data is not None: req.add_header("Content-Type", "application/json")
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as r:
+                      return r.status, r.read().decode() or "{}"
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read().decode()
+          status, body = call(BASE + "/edits", method="POST", body={})
+          print("create edit ->", status)
+          if status >= 300:
+              print(body[:800])
+              raise SystemExit(0)
+          edit = json.loads(body)["id"]
+          status, tracks = call(BASE + "/edits/" + edit + "/tracks")
+          print("read tracks ->", status)
+          if status < 300:
+              for t in json.loads(tracks).get("tracks", []):
+                  print("  track", t.get("track"), "->", [r.get("status") for r in t.get("releases", [])])
+          status, _ = call(BASE + "/edits/" + edit, method="DELETE")
+          print("discard edit ->", status)
+          PY
+
   bundle:
     name: build and sign the AAB
     runs-on: ubuntu-latest
