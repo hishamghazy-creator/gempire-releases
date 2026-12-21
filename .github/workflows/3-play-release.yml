@@ -57,11 +57,13 @@ jobs:
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
 
       - name: Open a Play edit and discard it
         run: |
           set -eu
-          TOKEN="$(gcloud auth print-access-token)"
+          TOKEN="${{ steps.auth.outputs.access_token }}"
           export TOKEN
           python3 - <<'PY'
           import json, os, urllib.request, urllib.error
@@ -197,6 +199,8 @@ jobs:
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
 
       - name: Ask Play who we are, then open and discard an edit
         env:
@@ -205,7 +209,7 @@ jobs:
           VERSION_CODE: ${{ needs.bundle.outputs.code }}
         run: |
           set -eu
-          TOKEN="$(gcloud auth print-access-token)"
+          TOKEN="${{ steps.auth.outputs.access_token }}"
           export TOKEN
           python3 - <<'PY'
           import json, os, urllib.request, urllib.error
