@@ -136,7 +136,7 @@ jobs:
           retention-days: 30
 
   play:
-    name: ${{ inputs.publish && 'upload to the alpha track' || 'dry run: prove the credential' }}
+    name: play credential and upload
     needs: bundle
     runs-on: ubuntu-latest
     timeout-minutes: 30
