@@ -250,7 +250,7 @@ class BoardServer implements SyncTransport {
     }
     for (final row in rows['stage']!.values) {
       if (row['workflow_instance_id'] == post['workflow_instance_id'] &&
-          row['stage_instance_id'] != target!['stage_instance_id'] &&
+          row['stage_instance_id'] != target['stage_instance_id'] &&
           row['stage_status'] == 'InProgress') {
         row['stage_status'] = 'Completed';
       }
