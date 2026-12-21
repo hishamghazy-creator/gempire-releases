@@ -180,6 +180,7 @@ jobs:
   play:
     name: play credential and upload
     needs: bundle
+    if: ${{ inputs.publish }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
