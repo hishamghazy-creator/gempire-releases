@@ -6,6 +6,8 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:gempire_sync/gempire_sync.dart';
 
 import 'app_state.dart';
@@ -641,18 +643,82 @@ class MirrorBoardData extends BoardData {
       if (_rowInt(row['workflow_instance_id']) == postId) row,
   ];
 
-  /// Where the card stands in the template: its first open stage, else its last
-  /// row. -1 when it has no row at all (a card the app created and nobody has
-  /// opened), which is the same place the web treats as "before the first".
-  int _hereIndex(List<Map<String, dynamic>> rows) {
+  /// Where the card stands in the template, or null when that cannot be known.
+  ///
+  /// Null is a real answer and it does NOT mean "the beginning": a card whose
+  /// stage cannot be placed must be offered no move at all. The first version
+  /// answered -1, every caller read that as "before the first stage", and a
+  /// card in Review was therefore offered the three columns behind it while
+  /// the column ahead was withheld (Hisham, 2026-12-21: it goes backwards and
+  /// will not go forwards).
+  ///
+  /// It is resolved from what the payload states, in this order, and nothing is
+  /// inferred from a position:
+  ///   1. the card's current stage row's `template_stage_id`, which is the
+  ///      relation the server carries for exactly this (migration 115);
+  ///   2. the row's own stage name, either language, trimmed and without case,
+  ///      against the template's.
+  int? _hereIndex(int postId) {
     final template = _templateRows;
-    if (rows.isEmpty) return -1;
+    if (template.isEmpty) return null;
+    final rows = _rowsOf(postId);
+    if (rows.isEmpty) return null;
     final open = [
       for (final row in rows)
         if (!_done(row)) row,
     ]..sort((a, b) => (_rowInt(a['stage_number']) ?? 0).compareTo(_rowInt(b['stage_number']) ?? 0));
-    final name = _label(open.isNotEmpty ? open.first : rows.last);
-    return template.indexWhere((row) => _label(row) == name);
+    final here = open.isNotEmpty ? open.first : rows.last;
+    final templateId = _rowInt(here['template_stage_id']);
+    if (templateId != null) {
+      final byId = template.indexWhere(
+        (row) => _rowInt(row['template_stage_id']) == templateId,
+      );
+      if (byId >= 0) return byId;
+    }
+    final name = _label(here).toLowerCase();
+    if (name.isNotEmpty) {
+      final byName = template.indexWhere(
+        (row) =>
+            _label(row).toLowerCase() == name ||
+            '${row['stage_name_en'] ?? ''}'.trim().toLowerCase() == name,
+      );
+      if (byName >= 0) return byName;
+    }
+    debugPrint(
+      'board: card $postId stands on a stage this board cannot place; '
+      'no move is offered for it',
+    );
+    return null;
+  }
+
+  static String _roleOf(Map<String, dynamic> row) =>
+      '${row['role'] ?? ''}'.trim().toLowerCase();
+
+  /// The stages this card may be moved to, by the server's own rule: forward
+  /// only, plus the free run between the review row and the publishing row in
+  /// both directions (backend production_board.py, move_post). Derived from
+  /// the template's ROLES, never from positions - a rule that counts positions
+  /// changes meaning the moment a stage is added.
+  ///
+  /// The last template row is left out of the forward run on purpose: that
+  /// column is reached by the publish action, which is what the free run is.
+  List<int> _moveTargets(int postId) {
+    final here = _hereIndex(postId);
+    if (here == null) return const [];
+    final template = _templateRows;
+    final hereRole = _roleOf(template[here]);
+    final targets = <int>[];
+    for (var i = 0; i < template.length; i++) {
+      if (i == here) continue;
+      final role = _roleOf(template[i]);
+      final forward = i > here && i < template.length - 1;
+      final lane = (hereRole == 'review' && role == 'publishing') ||
+          (hereRole == 'publishing' && role == 'review');
+      if (!forward && !lane) continue;
+      final id = _rowInt(template[i]['template_stage_id']);
+      if (id != null) targets.add(id);
+    }
+    return targets;
   }
 
   /// The stage's own departments, from the payload the board already carries.
@@ -726,6 +792,39 @@ class MirrorBoardData extends BoardData {
   @override
   bool canMove(int postId) => (_canMutate || _queuesMove) && _hasPost(postId);
 
+  /// Whether a drag of this card may land on this column. The columns and the
+  /// Move picker answer from one function, so the gesture and the button can
+  /// never disagree about where a card may go.
+  @override
+  bool acceptsDrop(BoardPost post, BoardDropTarget target) {
+    if (target.kind != BoardDropKind.stage || target.stageId == null) {
+      return false;
+    }
+    if (!canMove(post.postId)) return false;
+    return _moveTargets(post.postId).contains(target.stageId);
+  }
+
+  /// The one column a drag lights up, for the older single-target contract.
+  @override
+  BoardDropTarget? dragTarget(BoardPost post) {
+    if (!canMove(post.postId)) return null;
+    final targets = _moveTargets(post.postId);
+    if (targets.isEmpty) return null;
+    return (kind: BoardDropKind.stage, stageId: targets.first);
+  }
+
+  @override
+  Future<void> drop(BoardPost snapshot, BoardDropTarget target) async {
+    final stageId = target.stageId;
+    if (target.kind != BoardDropKind.stage || stageId == null) {
+      throw StateError('Only a stage is a drop target on this board.');
+    }
+    if (!acceptsDrop(snapshot, target)) {
+      throw StateError('That stage is not one this card may move to.');
+    }
+    await move(snapshot.postId, stageId);
+  }
+
   /// Assign lists the work stages ahead: Review is not offered, because it
   /// belongs to top management and has no assignee at all, and the last column
   /// is publishing, not work (the same two exclusions as the web and the phone).
@@ -733,7 +832,8 @@ class MirrorBoardData extends BoardData {
   Future<List<BoardDestination>> assignmentStages(int postId) async {
     if (!canAssign(postId)) return const [];
     final template = _templateRows;
-    final here = _hereIndex(_rowsOf(postId));
+    final here = _hereIndex(postId);
+    if (here == null) return const [];
     final stages = <BoardDestination>[];
     for (var i = here + 1; i < template.length - 1; i++) {
       final name = _label(template[i]);
@@ -860,12 +960,13 @@ class MirrorBoardData extends BoardData {
   Future<List<BoardDestination>> moveStages(int postId) async {
     if (!canMove(postId)) return const [];
     final template = _templateRows;
-    final here = _hereIndex(_rowsOf(postId));
     final stages = <BoardDestination>[];
-    for (var i = here + 1; i < template.length - 1; i++) {
-      final name = _label(template[i]);
-      if (name.isEmpty) continue;
-      stages.add(BoardDestination(_rowInt(template[i]['template_stage_id']) ?? i, name));
+    for (final id in _moveTargets(postId)) {
+      for (final row in template) {
+        if (_rowInt(row['template_stage_id']) != id) continue;
+        final name = _label(row);
+        if (name.isNotEmpty) stages.add(BoardDestination(id, name));
+      }
     }
     return stages;
   }

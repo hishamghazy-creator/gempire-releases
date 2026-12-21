@@ -26,6 +26,13 @@ abstract class BoardData extends ChangeNotifier {
   /// Missing unless the server can verify both this source and this exact
   /// target atomically. The gesture alone does not authorize an operation.
   BoardDropTarget? dragTarget(BoardPost post) => null;
+
+  /// Whether a drag of [post] may land on [target]. The default keeps the older
+  /// single-target contract: a gateway that names one destination accepts only
+  /// that one. A gateway that knows the whole set overrides this, so a drag and
+  /// the Move picker answer from the same rule.
+  bool acceptsDrop(BoardPost post, BoardDropTarget target) =>
+      dragTarget(post) == target;
   Future<void> drop(BoardPost snapshot, BoardDropTarget target) async =>
       throw UnsupportedError('No verified board drop');
   BoardCardDetails? details(int postId);
