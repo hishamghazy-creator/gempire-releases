@@ -9,6 +9,7 @@
 /// and reported as new.
 library;
 
+import '../../i18n/loc.dart';
 typedef Word = ({String ar, String en});
 
 abstract final class Pj {
@@ -182,9 +183,9 @@ abstract final class Pj {
   // Arabic table; draft is the one this data carries.
   static String planStatus(String status, bool arabic) =>
       switch (status.toLowerCase()) {
-        'draft' => arabic ? 'مسودة' : 'Draft',
-        'approved' => arabic ? 'معتمدة' : 'Approved',
-        'archived' => arabic ? 'مؤرشفة' : 'Archived',
+        'draft' => webAr('Draft', arabic: arabic),
+        'approved' => webAr('Approved', arabic: arabic),
+        'archived' => webAr('Archived', arabic: arabic),
         _ => status,
       };
   // The month's own name. The web writes the month in English even inside the

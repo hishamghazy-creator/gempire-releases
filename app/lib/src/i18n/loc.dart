@@ -31,11 +31,17 @@ const underReview = 'Under Review';
 
 /// Arabic for [english], or [english] itself when there is no translation.
 ///
+/// [arabic] is the language the caller already knows it is drawing in - a page
+/// that takes an `arabic` flag passes it, so the page and the table cannot
+/// disagree. Omit it to use [webArabicActive], which the shell keeps in step
+/// with the rail's switch.
+///
 /// Never returns null: an empty or null key is the empty string, exactly as
 /// `Loc.cs` answers.
-String webAr(String? english) {
+String webAr(String? english, {bool? arabic}) {
   final key = english == pendingApproval ? underReview : english;
-  if (key == null || key.isEmpty || !webArabicActive) return key ?? '';
+  final active = arabic ?? webArabicActive;
+  if (key == null || key.isEmpty || !active) return key ?? '';
   final direct = webArabic[key];
   if (direct != null) return direct;
   final trimmed = key.trim();

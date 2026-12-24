@@ -387,7 +387,7 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
               : '${app.queued} waiting to sync')
         : app.lastSync == null
         ? (_arabic ? 'المزامنة لسه ما تمتّش' : 'Not synced yet')
-        : (_arabic ? 'تمت مزامنة كل التغييرات' : 'All changes synced');
+        : (webAr('All changes synced', arabic: _arabic));
     if (!_prefs.syncDiagnostics) return base;
     // عرض تشخيصات المزامنة: the same line, plus when it last landed and what
     // is still queued. The bar carries it, so the switch has a visible effect
@@ -690,12 +690,12 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
   Future<void> _syncDetails(BuildContext context) => showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text(_arabic ? 'المزامنة' : 'Synchronization'),
+      title: Text(webAr('Synchronization', arabic: _arabic)),
       content: Text(_syncLabel),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(_arabic ? 'إغلاق' : 'Close'),
+          child: Text(webAr('Close', arabic: _arabic)),
         ),
         FilledButton(
           onPressed: () {

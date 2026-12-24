@@ -17,6 +17,7 @@
 library;
 
 /// What one row of the day is, in one word.
+import '../../i18n/loc.dart';
 enum AttendanceRowState { present, late, absent, notYet, leave }
 
 /// The day's filters, in the order the web draws its five counters.
@@ -338,8 +339,8 @@ abstract final class AttendanceRegisterRules {
   /// Hours and minutes once it passes an hour, minutes below that — the web's
   /// own format, with its own two letters.
   static String late(int minutes, {required bool arabic}) {
-    final h = arabic ? 'س' : 'h';
-    final m = arabic ? 'د' : 'm';
+    final h = webAr('h', arabic: arabic);
+    final m = webAr('m', arabic: arabic);
     if (minutes <= 0) return '—';
     if (minutes >= 60) {
       final hours = minutes ~/ 60;

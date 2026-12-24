@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'nav_presentation.dart';
+import '../i18n/loc.dart';
 
 /// The theme owner supplies semantic colors and the shared icon renderer.
 /// Widths and row geometry belong here, not in the catalog or page bodies.
@@ -116,7 +117,7 @@ class SidebarRail extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(8, 12, 8, 0),
                   child: Text(
-                    '${arabic ? 'الإصدار' : 'Version'} \u2066${version ?? '…'}\u2069',
+                    '${webAr('Version', arabic: arabic)} \u2066${version ?? '…'}\u2069',
                     style: TextStyle(color: muted, fontSize: 11, height: 1.6),
                   ),
                 ),
@@ -257,7 +258,7 @@ class SidebarRail extends StatelessWidget {
               key: ValueKey('${link.linkId}:disclose'),
               onTap: () => onToggleProjects(link),
               child: Tooltip(
-                message: arabic ? 'إظهار المشاريع' : 'Show the projects',
+                message: webAr('Show the projects', arabic: arabic),
                 child: Semantics(
                   expanded: expandedProjectsId == link.linkId,
                   button: true,
@@ -289,9 +290,7 @@ class SidebarRail extends StatelessWidget {
             ? 'المشاريع مش متاحة دلوقتي'
             : 'Projects are not available right now.',
       ProjectDisclosureStatus.ready when projects.isEmpty =>
-        arabic
-            ? 'لا توجد مشاريع ظاهرة لك حتى الآن.'
-            : 'No projects are visible to you yet.',
+        webAr('No projects are visible to you yet.', arabic: arabic),
       _ => null,
     };
     if (note != null) {
