@@ -25,7 +25,10 @@ void main() {
       const ProductionBoardCard(task: post, ar: true, isContent: false, queued: true),
     ));
     expect(find.byKey(const ValueKey('board-queued-chip')), findsOneWidget);
-    expect(find.text('في الانتظار'), findsOneWidget);
+    // Hisham, 25 Dec 2026: the card takes the web's own wording for this
+    // marker. The web's key is "Waiting", and its Arabic for that key is what
+    // the chip now draws - see the change list in the round's notes.
+    expect(find.text('مستني'), findsOneWidget);
   });
 
   testWidgets('a card that cannot delete says why instead of hiding the button', (tester) async {

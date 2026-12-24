@@ -23,6 +23,7 @@ import '../design/desktop_tokens.dart';
 import 'board_data.dart';
 import 'board_stage_panel.dart' show BoardActionButton;
 import 'post_files.dart';
+import '../i18n/loc.dart';
 
 class BoardWideCard extends StatefulWidget {
   const BoardWideCard({
@@ -260,7 +261,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
   ) {
     final who = assignment == null
         ? null
-        : '${ar ? 'مُسند إلى' : 'Assigned to'} ${assignment.name}'
+        : '${webAr('Assigned to', arabic: ar)} ${assignment.name}'
               '${assignment.stageLabel == null || assignment.stageLabel!.isEmpty ? '' : ' · ${assignment.stageLabel}'}';
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -531,7 +532,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
           ),
           const SizedBox(width: 6),
           Text(
-            ar ? 'إيموجي' : 'Emoji',
+            webAr('Emoji', arabic: ar),
             style: TextStyle(
               fontSize: ar ? 13 : 12,
               fontWeight: FontWeight.w600,
@@ -804,7 +805,7 @@ class _BoardWideCardState extends State<BoardWideCard> {
     );
     if (!mounted || value == null || value.isEmpty) return;
     if (_links.length >= 10) {
-      _tell(ar ? 'بحد أقصى 10 لينكات.' : 'Up to 10 links.');
+      _tell(webAr('Up to 10 links.', arabic: ar));
       return;
     }
     setState(() => _links.add(value));

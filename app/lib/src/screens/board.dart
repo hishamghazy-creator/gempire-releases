@@ -16,6 +16,7 @@ import 'board_wide_card.dart';
 import 'board_role_gate.dart';
 import 'post_files.dart';
 import 'board_data.dart';
+import '../i18n/loc.dart';
 
 class BoardScreen extends StatefulWidget {
   const BoardScreen({
@@ -95,7 +96,7 @@ class _BoardScreenState extends State<BoardScreen> {
     if (options.isEmpty) {
       // One refusal per condition, in the words the web and the phone use:
       // "no options available" told him nothing about why there were none.
-      _tell(whenEmpty ?? (ar ? 'اختار اسم الأول.' : 'Pick a name first.'));
+      _tell(whenEmpty ?? (webAr('Pick a name first.', arabic: ar)));
       return Future.value(null);
     }
     return showDialog<T>(
@@ -190,7 +191,7 @@ class _BoardScreenState extends State<BoardScreen> {
     try {
       final publishing = target.kind == BoardDropKind.publish;
       final label = publishing
-          ? (ar ? 'تم النشر' : 'Published')
+          ? (webAr('Published', arabic: ar))
           : gateway.stages
                 .where((stage) => stage.id == target.stageId)
                 .firstOrNull
@@ -199,7 +200,7 @@ class _BoardScreenState extends State<BoardScreen> {
       final confirmed = await _choose(
         publishing
             ? (ar ? 'نشر الكارت؟' : 'Publish post?')
-            : (ar ? 'نقل إلى مرحلة: اختار المرحلة' : 'Move to: pick the stage'),
+            : (webAr('Move to: pick the stage', arabic: ar)),
         [label],
         (choice) => choice,
       );
@@ -230,7 +231,7 @@ class _BoardScreenState extends State<BoardScreen> {
       final choices = await gateway.moveStages(post.postId);
       if (!_stillHere(post.postId, scope, gateway)) return;
       final stage = await _choose(
-        ar ? 'نقل إلى مرحلة: اختار المرحلة' : 'Move to: pick the stage',
+        webAr('Move to: pick the stage', arabic: ar),
         choices,
         (value) => value.label,
         whenEmpty: ar
@@ -274,22 +275,22 @@ class _BoardScreenState extends State<BoardScreen> {
     final value = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(ar ? 'كارت جديد' : 'New card'),
+        title: Text(webAr('New card', arabic: ar)),
         content: TextField(
           autofocus: true,
           onChanged: (value) => title = value,
-          decoration: InputDecoration(labelText: ar ? 'عنوان الكارت' : 'Card title'),
+          decoration: InputDecoration(labelText: webAr('Card title', arabic: ar)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(ar ? 'إلغاء' : 'Cancel'),
+            child: Text(webAr('Cancel', arabic: ar)),
           ),
           TextButton(
             onPressed: () {
               if (title.trim().isNotEmpty) Navigator.of(ctx).pop(title.trim());
             },
-            child: Text(ar ? 'أضف' : 'Add'),
+            child: Text(webAr('Add', arabic: ar)),
           ),
         ],
       ),
@@ -379,7 +380,7 @@ class _BoardScreenState extends State<BoardScreen> {
     final gateway = data;
     if (gateway == null) return null;
     if (post.status == 'Completed' || post.status == 'Published') {
-      return ar ? 'تم النشر' : 'Published';
+      return webAr('Published', arabic: ar);
     }
     for (final stage in gateway.stages) {
       if (stage.stageInstanceIds.contains(post.columnStageId)) return stage.label;
@@ -487,11 +488,9 @@ class _BoardScreenState extends State<BoardScreen> {
 
   String get _emptyMessage => switch (data?.viewState) {
     BoardViewState.forbidden =>
-      ar
-          ? 'مش من صلاحياتك تعمل الإجراء ده.'
-          : 'You are not allowed to do this.',
+      webAr('You are not allowed to do this.', arabic: ar),
     BoardViewState.loading =>
-      ar ? 'بنحمّل اللوحة...' : 'Loading the board...',
+      webAr('Loading the board...', arabic: ar),
     // The offline line is not here: it is the amber notice, drawn below, with
     // the same words as every other screen.
     BoardViewState.offline => '',
@@ -529,7 +528,7 @@ class _BoardScreenState extends State<BoardScreen> {
     final months = data?.months ?? const <BoardMonth>[];
     final project = data?.activeProject;
     final monthLabel = data?.activeMonth?.label;
-    final monthText = ar ? 'الشهور' : 'Months';
+    final monthText = webAr('Months', arabic: ar);
     final monthStrip = monthLabel == null
         ? monthText
         : '$monthText · $monthLabel';
@@ -554,7 +553,7 @@ class _BoardScreenState extends State<BoardScreen> {
                 alignment: AlignmentDirectional.centerStart,
                 child: PopupMenuButton<int>(
                   key: const ValueKey('board-project-picker'),
-                  tooltip: ar ? 'كل المشاريع' : 'All projects',
+                  tooltip: webAr('All projects', arabic: ar),
                   color: DesktopTokens.raised,
                   offset: const Offset(0, 46),
                   shape: RoundedRectangleBorder(
@@ -647,7 +646,7 @@ class _BoardScreenState extends State<BoardScreen> {
                   if (showPublished)
                     BoardPill(
                       key: const ValueKey('stage-pill-published'),
-                      text: ar ? 'تم النشر' : 'Published',
+                      text: webAr('Published', arabic: ar),
                       onTap: () {
                         if (_scroll.hasClients &&
                             _scroll.position.hasContentDimensions) {
@@ -869,7 +868,7 @@ class _BoardScreenState extends State<BoardScreen> {
     }
   }
 
-  String get _saved => ar ? 'اتحفظ.' : 'Saved.';
+  String get _saved => webAr('Saved.', arabic: ar);
 
   /// "البوست خلص": the writing is done, so the card is saved and its content
   /// stage handed in.
@@ -1064,7 +1063,7 @@ class _BoardScreenState extends State<BoardScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(ar ? 'شهر جديد' : 'New month'),
+        title: Text(webAr('New month', arabic: ar)),
         content: Text(
           ar
               ? 'هيتم إنشاء خطة ${arMonths[month - 1]} $year للمشروع ده.'
@@ -1073,11 +1072,11 @@ class _BoardScreenState extends State<BoardScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(ar ? 'إلغاء' : 'Cancel'),
+            child: Text(webAr('Cancel', arabic: ar)),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(ar ? 'اعمل الشهر' : 'Create the month'),
+            child: Text(webAr('Create the month', arabic: ar)),
           ),
         ],
       ),
@@ -1103,7 +1102,7 @@ class _BoardScreenState extends State<BoardScreen> {
     final atStage = index < 0 || stages.isEmpty
         ? null
         : index >= stages.length
-        ? (ar ? 'اتنشر' : 'Published')
+        ? (webAr('Published', arabic: ar))
         : stages[index].label;
     return Container(
       key: ValueKey('board-plan-post-${post.postId}'),
@@ -1145,7 +1144,7 @@ class _BoardScreenState extends State<BoardScreen> {
                   child: Text(
                     index >= stages.length && stages.isNotEmpty
                         ? atStage
-                        : '${ar ? 'في' : 'At'} $atStage',
+                        : '${webAr('At', arabic: ar)} $atStage',
                     style: const TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w900,
@@ -1202,7 +1201,7 @@ class _BoardScreenState extends State<BoardScreen> {
                   Expanded(
                     child: Text(
                       published
-                          ? (ar ? 'تم النشر' : 'Published')
+                          ? (webAr('Published', arabic: ar))
                           : (stage?.label ?? (ar ? Ar.noStage : 'No stage')),
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
@@ -1235,7 +1234,7 @@ class _BoardScreenState extends State<BoardScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 5),
                 child: Text(
-                  ar ? 'مفيش كروت هنا' : 'No cards here',
+                  webAr('No cards here', arabic: ar),
                   style: const TextStyle(fontSize: 14, color: DesktopTokens.meta),
                 ),
               )
@@ -1291,7 +1290,7 @@ class _BoardScreenState extends State<BoardScreen> {
                               : null,
                           onMove: canMove ? () => _move(task) : null,
                           columnLabel: published
-                              ? (ar ? 'تم النشر' : 'Published')
+                              ? (webAr('Published', arabic: ar))
                               : stage?.label,
                           onSave: canSave
                               ? () => _save(task, _draftFor(task))
@@ -1540,7 +1539,7 @@ class _MonthsPanel extends StatelessWidget {
                             children: [
                               Flexible(
                                 child: Text(
-                                  active?.label ?? (ar ? 'الشهور' : 'Months'),
+                                  active?.label ?? (webAr('Months', arabic: ar)),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -1672,7 +1671,7 @@ class _MonthsPanel extends StatelessWidget {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    '${ar ? 'خطة' : 'Plan'} ${active.label}',
+                                    '${webAr('Plan', arabic: ar)} ${active.label}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
@@ -1684,7 +1683,7 @@ class _MonthsPanel extends StatelessWidget {
                                 ),
                                 if (postCount != null)
                                   Text(
-                                    '$postCount ${ar ? 'بوست' : 'posts'}',
+                                    '$postCount ${webAr('posts', arabic: ar)}',
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
@@ -1797,7 +1796,7 @@ class _MonthsPanel extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '$count ${ar ? 'بوست' : 'posts'}',
+                        '$count ${webAr('posts', arabic: ar)}',
                         style: const TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w700,

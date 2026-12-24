@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../board_posts.dart';
 import '../design/desktop_tokens.dart';
+import '../i18n/loc.dart';
 
 /// What a file tile needs from the signed-in account: where the bytes are, the
 /// session that may read them, and a way to hand a file to the operating
@@ -297,7 +298,7 @@ class _PostFilesGalleryState extends State<PostFilesGallery> {
                   ),
                 IconButton(
                   key: const ValueKey('post-file-close'),
-                  tooltip: widget.ar ? 'إغلاق' : 'Close',
+                  tooltip: webAr('Close', arabic: widget.ar),
                   onPressed: () => Navigator.of(context).maybePop(),
                   icon: const Icon(Icons.close, size: 18, color: DesktopTokens.ink),
                   style: IconButton.styleFrom(

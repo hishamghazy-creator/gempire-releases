@@ -6,6 +6,7 @@ import '../strings.dart';
 import 'board_data.dart';
 import 'board_stage_panel.dart';
 import 'post_files.dart';
+import '../i18n/loc.dart';
 
 
 class BoardPill extends StatelessWidget {
@@ -165,7 +166,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
     final custom = widget.details?.statusLabel;
     if (custom != null) return custom;
     if (widget.details?.signal == BoardCardSignal.warning) {
-      return widget.ar ? 'اتنقل ومفيش مسؤول' : 'Moved, not assigned';
+      return webAr('Moved, not assigned', arabic: widget.ar);
     }
     if (widget.ar && widget.isContent && widget.task.status == 'In Progress') {
       return 'بيتكتب، لسه ما خلصش';
@@ -302,7 +303,7 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
                   ),
                 ),
                 IconButton(
-                  tooltip: widget.ar ? 'افتح الكارت عريض' : 'Open the card wide',
+                  tooltip: webAr('Open the card wide', arabic: widget.ar),
                   key: ValueKey('board-open-${task.postId}'),
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
@@ -710,7 +711,7 @@ class _QueuedChip extends StatelessWidget {
           border: Border.all(color: DesktopTokens.warning.withValues(alpha: 0.5)),
         ),
         child: Text(
-          ar ? 'في الانتظار' : 'Waiting',
+          webAr('Waiting', arabic: ar),
           style: const TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w700,

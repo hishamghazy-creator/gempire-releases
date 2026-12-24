@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:gempire_sync/gempire_sync.dart';
 
 import '../board_posts.dart';
+import '../i18n/loc.dart';
 
 enum BoardViewState { ready, loading, forbidden, offline, unavailable }
 
@@ -318,23 +319,23 @@ class BoardPostStage {
   /// an unknown state reads as جديد rather than as a fifth word.
   String chipWord(bool ar) {
     final value = (stageStatus ?? status ?? '').trim();
-    if (done) return ar ? '✓ خلص' : '✓ Done';
+    if (done) return webAr('✓ Done', arabic: ar);
     if (const {
       'Modification Required',
       'Returned',
       'Rejected',
       'Needs Changes',
     }.contains(value)) {
-      return ar ? 'محتاج تعديل' : 'Needs changes';
+      return webAr('Needs changes', arabic: ar);
     }
-    if (waiting) return ar ? 'مستني الاعتماد' : 'Waiting for approval';
-    if (value == 'In Progress') return ar ? 'شغال عليه' : 'Working on it';
-    return ar ? 'جديد' : 'New';
+    if (waiting) return webAr('Waiting for approval', arabic: ar);
+    if (value == 'In Progress') return webAr('Working on it', arabic: ar);
+    return webAr('New', arabic: ar);
   }
 
   String stateWord(bool ar) => done
-      ? (ar ? 'المرحلة خلصت' : 'Done')
+      ? (webAr('Done', arabic: ar))
       : waiting
       ? (ar ? 'المرحلة خلصت، مستنية المراجعة' : 'Waiting for review')
-      : (ar ? 'شغالة' : 'In progress');
+      : (webAr('In progress', arabic: ar));
 }

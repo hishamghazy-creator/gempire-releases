@@ -570,10 +570,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(fixture.published, isFalse);
+      // Hisham, 25 Dec 2026: the board takes the web's own wording, so the
+      // publish action reads منشورة rather than the older تم النشر. The stage
+      // fixtures elsewhere in this suite keep their server-supplied labels.
       await tester.tap(
         find.descendant(
           of: find.byType(SimpleDialog),
-          matching: find.text('تم النشر'),
+          matching: find.text('منشورة'),
         ),
       );
       await tester.pumpAndSettle();
