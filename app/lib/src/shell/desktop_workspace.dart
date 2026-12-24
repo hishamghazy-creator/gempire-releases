@@ -57,6 +57,7 @@ import '../screens/projects/projects_list_page.dart';
 import '../screens/settings/settings_kit.dart' show settingsWhen;
 import '../screens/settings/settings_page.dart';
 import '../screens/settings/settings_strings.dart';
+import '../i18n/loc.dart';
 import '../settings/display_prefs.dart';
 import '../strings.dart';
 import 'board_mount.dart';
@@ -226,6 +227,10 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     // already loaded the preferences, so this is the stored choice rather than
     // the default; a workspace built on its own still gets English.
     _arabic = _prefs.arabic;
+    // One answer to "is the program in Arabic" for the whole program: the
+    // pages read the web's table through [webAr], and it has to agree with the
+    // rail's own switch or half a screen would be in one language.
+    webArabicActive = _arabic;
     _bindBoard();
     unawaited(app.refreshWebRailVersion());
     unawaited(_refreshMailBadge());
@@ -331,7 +336,10 @@ class _DesktopWorkspaceState extends State<DesktopWorkspace> {
     manifest: _visibleRail,
     arabic: _arabic,
     onLanguage: () {
-      setState(() => _arabic = !_arabic);
+      setState(() {
+        _arabic = !_arabic;
+        webArabicActive = _arabic;
+      });
       // Kept on this PC, so the next start opens in the language he left it in
       // rather than in the build's default.
       unawaited(_prefs.saveArabic(_arabic));

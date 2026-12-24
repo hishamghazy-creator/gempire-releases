@@ -107,6 +107,14 @@ class Source {
   final List<MapEntry<String, String>> entries;
 }
 
+/// The exact text `web_arabic.g.dart` should contain for the sources under
+/// [appDir]. Public so a test can compare it with the committed file without
+/// spawning a second Dart process.
+String generateFor(Directory appDir) {
+  final sources = _readSources(appDir);
+  return render(buildTable(sources), sources);
+}
+
 /// Reads every `ArabicStrings*.cs` in [sourceDir] plus `Loc.cs`, and refuses to
 /// run if the set is not the sixteen partials the lookup order names.
 List<Source> _readSources(Directory appDir) {
