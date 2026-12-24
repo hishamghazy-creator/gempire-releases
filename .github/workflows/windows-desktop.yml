@@ -135,6 +135,17 @@ jobs:
           Write-Host "OPENSSL_ROOT_DIR=$root"
           $libs | Select-Object -First 20 -ExpandProperty FullName | ForEach-Object { Write-Host "  $_" }
 
+      # The desktop's Arabic is generated from the web's own localization
+      # files, which are vendored under app/web_arabic_src/. If a source file
+      # changed and the table was not regenerated, the program would ship
+      # strings that no longer match the web - the hand-copy drift this was
+      # built to end - so the build stops here rather than after the exe exists.
+      #
+      # Before pub get on purpose: it needs the Dart SDK and nothing else, and
+      # a stale table should cost seconds, not a full Windows build.
+      - name: The Arabic table must match its sources
+        run: dart run tool/gen_web_arabic.dart --check
+
       - name: Dependencies
         run: flutter pub get
 
