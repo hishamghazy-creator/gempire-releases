@@ -135,8 +135,19 @@ class _BoardWideCardState extends State<BoardWideCard> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(words)));
   }
 
+  /// The card names its own font family instead of inheriting one - see the
+  /// note on ProductionBoardCard: the card's own styles set no family, and it
+  /// is the surface that was photographed with broken Arabic.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DefaultTextStyle.merge(
+    style: TextStyle(
+      fontFamily: widget.ar ? DesktopTokens.arabicFamily : DesktopTokens.cardLatinFamily,
+      fontFamilyFallback: DesktopTokens.familyFallback,
+    ),
+    child: _card(context),
+  );
+
+  Widget _card(BuildContext context) {
     final project = widget.projectLabel ?? '';
     final details = widget.details;
     final assignment = details?.assignment;

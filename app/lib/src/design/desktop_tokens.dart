@@ -5,6 +5,26 @@ import 'package:flutter/material.dart';
 
 /// Opt-in dark desktop theme under review. Does not change the shipped theme.
 abstract final class DesktopTokens {
+  /// The Arabic face the program ships, and the Latin face the pages draw in.
+  ///
+  /// Named once here so a surface that sets its own style cannot quietly pick a
+  /// different family from the rest of the program - which is exactly how the
+  /// board card ended up depending on whatever the ambient theme resolved to.
+  static const arabicFamily = 'Cairo';
+  static const latinFamily = 'Segoe UI';
+
+  /// What is behind either family: the Arabic face, so an Arabic run inside an
+  /// English string still has glyphs.
+  static const familyFallback = <String>['Cairo'];
+
+  /// The Latin face the board card's text is drawn in today.
+  ///
+  /// The theme is Proxima Nova; the tokens' own Latin face is Segoe UI. The card
+  /// keeps Proxima Nova when it starts naming its family, so naming it cannot
+  /// restyle the English card - the point is to stop inheriting, not to change
+  /// how it looks.
+  static const cardLatinFamily = 'Proxima Nova';
+
   // Depth ladder and decorative hairlines match the dark web theme.
   static const canvas = Color(0xFF080809);
   static const sunken = Color(0xFF050506);
@@ -164,8 +184,10 @@ enum DesktopType {
       meta => (arabic ? 12.0 : 11.0, arabic ? 1.55 : 1.45, FontWeight.w600),
     };
     return TextStyle(
-      fontFamily: arabic ? 'Cairo' : 'Segoe UI',
-      fontFamilyFallback: const ['Cairo'],
+      fontFamily: arabic
+          ? DesktopTokens.arabicFamily
+          : DesktopTokens.latinFamily,
+      fontFamilyFallback: DesktopTokens.familyFallback,
       fontSize: size,
       height: height,
       fontWeight: weight,

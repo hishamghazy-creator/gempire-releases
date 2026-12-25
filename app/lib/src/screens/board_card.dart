@@ -210,8 +210,25 @@ class _ProductionBoardCardState extends State<ProductionBoardCard> {
     ),
   );
 
+  /// The card names its own font family instead of inheriting one.
+  ///
+  /// Every other surface in the program sets its family from DesktopTokens;
+  /// this card set none of its sixteen styles, so it drew in whatever the
+  /// ambient theme happened to resolve to. On a build whose theme carried no
+  /// family, that is the card with no Arabic face at all - and the card is the
+  /// surface that was photographed showing broken Arabic. Naming it here is a
+  /// no-op where the theme already resolved to the same family, and the end of
+  /// an inherited dependency where it did not.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DefaultTextStyle.merge(
+    style: TextStyle(
+      fontFamily: widget.ar ? DesktopTokens.arabicFamily : DesktopTokens.cardLatinFamily,
+      fontFamilyFallback: DesktopTokens.familyFallback,
+    ),
+    child: _card(context),
+  );
+
+  Widget _card(BuildContext context) {
     final task = widget.task;
     final project = widget.details?.projectLabel ?? widget.projectLabel;
     final assigned = widget.details?.assignment;
